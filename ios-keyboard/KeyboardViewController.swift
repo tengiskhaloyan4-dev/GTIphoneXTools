@@ -326,7 +326,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func buildTeleportMap(in stack: UIStackView) {
         let mapWidth = max(UIScreen.main.bounds.width - 12, 280)
-        let mapHeight: CGFloat = 205
+        let mapHeight: CGFloat = 225
         let container = UIView()
         container.heightAnchor.constraint(equalToConstant: mapHeight + 4).isActive = true
 
@@ -349,8 +349,11 @@ final class KeyboardViewController: UIInputViewController {
 
         if let image = loadTeleportMapImage() {
             let imageView = UIImageView(image: image)
-            imageView.frame = CGRect(x: 0, y: 0, width: mapWidth, height: mapHeight)
-            imageView.contentMode = .scaleToFill
+            imageView.frame = CGRect(x: (mapWidth - mapHeight) / 2, y: 0, width: mapHeight, height: mapHeight)
+            imageView.contentMode = .scaleAspectFit
+            imageView.backgroundColor = .black
+            imageView.layer.magnificationFilter = .trilinear
+            imageView.layer.minificationFilter = .trilinear
             imageView.isUserInteractionEnabled = true
             scroll.addSubview(imageView)
             scroll.contentSize = imageView.bounds.size

@@ -230,7 +230,7 @@ const data={
  famwar:{title:'Fam-War',text:'Информация о Family War.',items:['Правила Fam-War','Расписание и заметки']},
  teleport:{title:'Телепорт',text:'Справочник мест и координат.',items:['Карта телепортов будет добавлена','Поиск координат будет добавлен']},
  replies:{title:'Быстрые ответы',text:'Создавай собственные заготовки сообщений.',items:[]},
- keyboard:{title:'T9-клавиатура',text:'Отдельная клавиатура для iPhone.',items:['Для установки потребуется отдельное iOS-приложение с расширением клавиатуры']}
+ keyboard:{title:'GTIphonexTools Keyboard',text:'Клавиатура является частью GTIphonexTools и устанавливается вместе с приложением одним IPA-файлом.',items:[]}
 };
 
 function navigate(id,btn){
@@ -334,7 +334,7 @@ scheduleKeyboardSync();
 
 function saveCustomCommands(category,items){
  let all={};try{all=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')}catch(e){}
- all[category]=items;localStorage.setItem('gtiCustomCommands',JSON.stringify(all));scheduleKeyboardSync();
+ all[category]=items;localStorage.setItem('gtiCustomCommands',JSON.stringify(all));scheduleKeyboardSync();refreshKeyboardPanel();
 }
 function renderCustomCommands(category,container){
  const section=document.createElement('div');section.className='command-section';

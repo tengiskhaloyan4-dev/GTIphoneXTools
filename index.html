@@ -307,6 +307,8 @@ function getCustomCommands(category){
 function syncKeyboardCommands(){
  try{
   const all=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}');
+  const replies=JSON.parse(localStorage.getItem('gtiReplies')||'[]');
+  all.replies=replies.map((template,index)=>({id:'reply-'+index,name:'Ответ '+(index+1),template,spectate:false}));
   const plugin=window.Capacitor?.Plugins?.SharedCommands;
   if(plugin?.save)plugin.save({json:JSON.stringify(all)}).catch(()=>{});
  }catch(e){}
@@ -426,6 +428,7 @@ function renderReplies(){
    const items=JSON.parse(localStorage.getItem('gtiReplies')||'[]');
    items.splice(index,1);
    localStorage.setItem('gtiReplies',JSON.stringify(items));
+   syncKeyboardCommands();
    renderReplies();
   };
   row.append(label,copy,remove);

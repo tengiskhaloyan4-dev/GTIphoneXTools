@@ -9,6 +9,8 @@ on:
       - 'package.json'
       - 'capacitor.config.json'
       - '.github/workflows/build-ipa.yml'
+      - 'ios-keyboard/**'
+      - 'scripts/**'
 
 permissions:
   contents: read
@@ -42,6 +44,9 @@ jobs:
         run: |
           pod --version
           pod install --project-directory=ios/App
+
+      - name: Add system keyboard extension
+        run: ruby scripts/add_keyboard_extension.rb
 
       - name: Build unsigned iOS app
         run: |

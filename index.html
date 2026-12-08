@@ -305,7 +305,7 @@ function openTool(id){
 function getCustomCommands(category){
  try{return JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')[category]||[]}catch(e){return []}
 }
-async async function syncKeyboardCommands(){
+async function syncKeyboardCommands(){
  try{
   const all=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}');
   const replies=JSON.parse(localStorage.getItem('gtiReplies')||'[]');

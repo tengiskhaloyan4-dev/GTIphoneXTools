@@ -260,6 +260,19 @@ function openTool(id){
  desc.textContent=item.text;
  content.appendChild(desc);
 
+
+ if(id==='keyboard'){
+  const panel=document.createElement('div');panel.className='keyboard-guide';panel.style.marginTop='0';
+  const heading=document.createElement('strong');heading.textContent='⌨️ Единая система GTIphonexTools';panel.appendChild(heading);
+  const intro=document.createElement('p');intro.style.margin='8px 0 12px';intro.textContent='Создавай кнопки и быстрые ответы в приложении — они будут доступны в системной клавиатуре iPhone.';panel.appendChild(intro);
+  const status=document.createElement('div');status.id='keyboardSyncStatus';status.style.cssText='padding:10px;border-radius:10px;background:#090711;border:1px solid #a65cff66;margin-bottom:12px';status.textContent='Проверяем связь с клавиатурой…';panel.appendChild(status);
+  const count=document.createElement('p');count.id='keyboardCommandCount';count.style.margin='0 0 12px';count.style.color='#c4b8ce';panel.appendChild(count);
+  const sync=document.createElement('button');sync.className='primary';sync.textContent='⟳ Синхронизировать команды';sync.onclick=async()=>{sync.disabled=true;sync.textContent='Синхронизация…';const ok=await syncKeyboardCommands();sync.disabled=false;sync.textContent='⟳ Синхронизировать команды';status.textContent=ok?'✓ Команды переданы клавиатуре.':'Клавиатура пока не подключена. Установи IPA и включи GTIphonexTools в настройках iPhone.';};panel.appendChild(sync);
+  const setup=document.createElement('button');setup.className='primary';setup.style.marginTop='9px';setup.textContent='＋ Как включить клавиатуру';setup.onclick=()=>document.getElementById('keyboardWelcome').classList.add('show');panel.appendChild(setup);
+  const note=document.createElement('p');note.style.cssText='font-size:11px;color:#a99bb8;line-height:1.5;margin-top:12px';note.textContent='После установки IPA: Настройки iPhone → Основные → Клавиатура → Клавиатуры → Новые клавиатуры → GTIphonexTools. Для работы в других приложениях переключись на неё кнопкой 🌐.';panel.appendChild(note);
+  content.appendChild(panel);refreshKeyboardPanel();
+ }
+
  if(['commands','admin','famwar','teleport'].includes(id)) renderCustomCommands(id,content);
 
  if(id==='replies'){
@@ -276,7 +289,7 @@ function openTool(id){
    const replies=JSON.parse(localStorage.getItem('gtiReplies')||'[]');
    replies.push(value);
    localStorage.setItem('gtiReplies',JSON.stringify(replies));
-   scheduleKeyboardSync();
+   scheduleKeyboardSync();refreshKeyboardPanel();
    input.value='';
    renderReplies();
   };
@@ -328,13 +341,25 @@ function scheduleKeyboardSync(){
  setTimeout(()=>syncKeyboardCommands(),700);
  setTimeout(()=>syncKeyboardCommands(),1800);
 }
+window.addEventListener('gtiSharedCommandsReady',scheduleKeyboardSync);
+function refreshKeyboardPanel(){
+ const status=document.getElementById('keyboardSyncStatus');
+ const count=document.getElementById('keyboardCommandCount');
+ if(!count)return;
+ let all={};let replies=[];
+ try{all=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')}catch(e){}
+ try{replies=JSON.parse(localStorage.getItem('gtiReplies')||'[]')}catch(e){}
+ const total=['commands','admin','famwar','teleport'].reduce((sum,key)=>sum+(Array.isArray(all[key])?all[key].length:0),0)+replies.length;
+ count.textContent='Сохранено кнопок и ответов: '+total;
+ if(status&&!window.Capacitor?.Plugins?.SharedCommands?.save)status.textContent='Ожидаем подключения системного модуля клавиатуры…';
+}
 document.addEventListener('DOMContentLoaded',scheduleKeyboardSync);
 window.addEventListener('capacitorDidLoad',scheduleKeyboardSync);
 scheduleKeyboardSync();
 
 function saveCustomCommands(category,items){
  let all={};try{all=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')}catch(e){}
- all[category]=items;localStorage.setItem('gtiCustomCommands',JSON.stringify(all));scheduleKeyboardSync();refreshKeyboardPanel();
+ all[category]=items;localStorage.setItem('gtiCustomCommands',JSON.stringify(all));scheduleKeyboardSync();refreshKeyboardPanel();refreshKeyboardPanel();
 }
 function renderCustomCommands(category,container){
  const section=document.createElement('div');section.className='command-section';

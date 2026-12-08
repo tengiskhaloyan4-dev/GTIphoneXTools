@@ -83,7 +83,7 @@ function processTrackerTranscript(raw) {
   resetTrackerDayIfNeeded();
   const lines=String(raw||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
   let added=0;
-  const nick=(chatTrackerConfig.adminNick||'').toLocaleLowerCase();
+  const nick="";
   for(const line of lines) {
     const normalized=line.toLocaleLowerCase();
     if(nick && !normalized.includes(nick)) continue;

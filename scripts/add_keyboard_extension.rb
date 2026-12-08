@@ -60,4 +60,4 @@ unless project.targets.any? { |target| target.name == 'GTKeyboard' }
 end
 
 project.save
-puts 'GTIphonexTools keyboard extension and shared bridge configured.'
+puts 'GTIphonexTools keyboard extension, shared bridge, and teleport map configured.'

@@ -24,6 +24,10 @@ final class KeyboardViewController: UIInputViewController {
     private var lastSharedCommands = ""
     private var lastTrackerReport = ""
     private var trackerReport: [String: Any]?
+    private var selectedMapCommand: String?
+    private var mapCoordinateLabel: UILabel?
+    private var mapInsertButton: UIButton?
+    private weak var teleportMapImageView: UIImageView?
     private let letters = [
         ["q","w","e","r","t","y","u","i","o","p"],
         ["a","s","d","f","g","h","j","k","l"],
@@ -132,6 +136,8 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func buildKeyboard() {
+        mapCoordinateLabel = nil
+        mapInsertButton = nil
         view.subviews.forEach { $0.removeFromSuperview() }
         let stack = UIStackView()
         stack.axis = .vertical
@@ -171,6 +177,11 @@ final class KeyboardViewController: UIInputViewController {
             tabs.addArrangedSubview(button)
         }
         stack.addArrangedSubview(tabsScroll)
+
+        if selectedCategory == "teleport" {
+            buildTeleportMap(in: stack)
+            return
+        }
 
         if let report = trackerReport,
            let playerID = report["id"] as? String,
@@ -303,6 +314,132 @@ final class KeyboardViewController: UIInputViewController {
             bottom.addArrangedSubview(button)
         }
         stack.addArrangedSubview(bottom)
+    }
+
+
+    private func loadTeleportMapImage() -> UIImage? {
+        guard let url = Bundle.main.url(forResource: "GrandMap.jpg", withExtension: "b64"),
+              let encoded = try? String(contentsOf: url, encoding: .utf8),
+              let data = Data(base64Encoded: encoded.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+            return nil
+        }
+        return UIImage(data: data)
+    }
+
+    private func buildTeleportMap(in stack: UIStackView) {
+        let side = min(max(UIScreen.main.bounds.width - 18, 190), 250)
+        let container = UIView()
+        container.heightAnchor.constraint(equalToConstant: side + 4).isActive = true
+
+        let scroll = UIScrollView()
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        scroll.minimumZoomScale = 1
+        scroll.maximumZoomScale = 3
+        scroll.zoomScale = 1
+        scroll.bouncesZoom = true
+        scroll.showsHorizontalScrollIndicator = false
+        scroll.showsVerticalScrollIndicator = false
+        scroll.delegate = self
+        container.addSubview(scroll)
+        NSLayoutConstraint.activate([
+            scroll.centerXAnchor.constraint(equalTo: container.centerXAnchor),
+            scroll.centerYAnchor.constraint(equalTo: container.centerYAnchor),
+            scroll.widthAnchor.constraint(equalToConstant: side),
+            scroll.heightAnchor.constraint(equalToConstant: side)
+        ])
+
+        if let image = loadTeleportMapImage() {
+            let imageView = UIImageView(image: image)
+            imageView.frame = CGRect(x: 0, y: 0, width: side, height: side)
+            imageView.contentMode = .scaleToFill
+            imageView.isUserInteractionEnabled = true
+            scroll.addSubview(imageView)
+            scroll.contentSize = imageView.bounds.size
+            teleportMapImageView = imageView
+            imageView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(handleTeleportMapTap(_:))))
+        } else {
+            let missing = UILabel()
+            missing.text = "Не удалось загрузить карту"
+            missing.textColor = .white
+            missing.textAlignment = .center
+            missing.frame = CGRect(x: 0, y: 0, width: side, height: side)
+            scroll.addSubview(missing)
+            scroll.contentSize = missing.bounds.size
+        }
+        stack.addArrangedSubview(container)
+
+        let hint = UILabel()
+        hint.text = "Нажми на место на карте • масштабируй двумя пальцами"
+        hint.textColor = UIColor(white: 0.78, alpha: 1)
+        hint.font = .systemFont(ofSize: 10, weight: .medium)
+        hint.textAlignment = .center
+        hint.heightAnchor.constraint(equalToConstant: 16).isActive = true
+        stack.addArrangedSubview(hint)
+
+        let coordinate = UILabel()
+        coordinate.text = "Выбери точку на карте"
+        coordinate.textColor = .white
+        coordinate.font = .systemFont(ofSize: 12, weight: .semibold)
+        coordinate.textAlignment = .center
+        coordinate.heightAnchor.constraint(equalToConstant: 22).isActive = true
+        mapCoordinateLabel = coordinate
+        stack.addArrangedSubview(coordinate)
+
+        let insert = makeTrackerKey("Вставить команду /pos", action: { [weak self] in
+            guard let self, let command = self.selectedMapCommand else { return }
+            self.textDocumentProxy.insertText(command)
+        })
+        insert.heightAnchor.constraint(equalToConstant: 30).isActive = true
+        insert.isEnabled = false
+        insert.alpha = 0.5
+        mapInsertButton = insert
+        stack.addArrangedSubview(insert)
+    }
+
+    @objc private func handleTeleportMapTap(_ recognizer: UITapGestureRecognizer) {
+        guard let imageView = recognizer.view as? UIImageView else { return }
+        let point = recognizer.location(in: imageView)
+        let width = max(imageView.bounds.width, 1)
+        let height = max(imageView.bounds.height, 1)
+        let px = point.x / width * 200
+        let py = point.y / height * 200
+
+        let anchors: [(name: String, px: Double, py: Double, x: Double, y: Double, z: Double)] = [
+            ("Тамбовская ОПГ", 182.0, 172.9, 2413, -1927, 33),
+            ("Магазин 24/7", 106.7, 78.7, 160, 747, 31),
+            ("Полиция Арзамаса", 106.9, 60.8, 167, 1254, 28),
+            ("Больница Арзамаса", 115.9, 57.6, 371, 1347, 21),
+            ("Кавказская ОПГ", 23.4, 113.1, -2323, 56, 43),
+            ("Курганская ОПГ", 115.9, 79.3, 2283, 1386, 17),
+            ("Ореховская ОПГ", 184.6, 55.7, 470, 740, 23)
+        ]
+
+        let distances = anchors.map { anchor -> Double in
+            let dx = px - anchor.px
+            let dy = py - anchor.py
+            return dx * dx + dy * dy
+        }
+        if let exact = distances.firstIndex(where: { $0 < 0.0001 }) {
+            let a = anchors[exact]
+            setMapCommand(x: Int(a.x), y: Int(a.y), z: Int(a.z), near: a.name)
+            return
+        }
+
+        let weights = distances.map { 1.0 / max($0, 0.01) }
+        let total = weights.reduce(0, +)
+        let x = zip(anchors, weights).reduce(0.0) { $0 + $1.0.x * $1.1 } / total
+        let y = zip(anchors, weights).reduce(0.0) { $0 + $1.0.y * $1.1 } / total
+        let nearestIndex = distances.enumerated().min(by: { $0.element < $1.element })?.offset ?? 0
+        let nearest = anchors[nearestIndex]
+        setMapCommand(x: Int(x.rounded()), y: Int(y.rounded()), z: Int(nearest.z), near: nearest.name)
+    }
+
+    private func setMapCommand(x: Int, y: Int, z: Int, near: String) {
+        selectedMapCommand = "/pos \(x) \(y) \(z)"
+        mapCoordinateLabel?.text = "\(selectedMapCommand!) • ориентир: \(near)"
+        mapInsertButton?.setTitle("Вставить \(selectedMapCommand!)", for: .normal)
+        mapInsertButton?.isEnabled = true
+        mapInsertButton?.alpha = 1
     }
 
     private func makeTrackerKey(_ title: String, action: @escaping () -> Void) -> UIButton {
@@ -452,5 +589,12 @@ final class KeyboardViewController: UIInputViewController {
             textDocumentProxy.insertText(isShifted ? key.uppercased() : key)
             if isShifted { isShifted = false; buildKeyboard() }
         }
+    }
+}
+
+
+extension KeyboardViewController: UIScrollViewDelegate {
+    func viewForZooming(in scrollView: UIScrollView) -> UIView? {
+        return teleportMapImageView
     }
 }

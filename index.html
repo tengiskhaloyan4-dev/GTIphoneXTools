@@ -230,7 +230,7 @@ const data={
  famwar:{title:'Fam-War',text:'Информация о Family War.',items:['Правила Fam-War','Расписание и заметки']},
  teleport:{title:'Телепорт',text:'Справочник мест и координат.',items:['Карта телепортов будет добавлена','Поиск координат будет добавлен']},
  replies:{title:'Быстрые ответы',text:'Создавай собственные заготовки сообщений.',items:[]},
- keyboard:{title:'GTIphonexTools Keyboard',text:'Клавиатура является частью GTIphonexTools и устанавливается вместе с приложением одним IPA-файлом.',items:[]}
+ keyboard:{title:'Системная клавиатура',text:'Клавиатура является частью GTIphonexTools и устанавливается вместе с приложением одним IPA-файлом.',items:[]}
 };
 
 function navigate(id,btn){
@@ -324,12 +324,15 @@ async function syncKeyboardCommands(){
   const replies=JSON.parse(localStorage.getItem('gtiReplies')||'[]');
   all.replies=replies.map((template,index)=>({id:'reply-'+index,name:'Ответ '+(index+1),template,spectate:false}));
   const plugin=window.Capacitor?.Plugins?.SharedCommands;
+  const status=document.getElementById('keyboardSyncStatus');
   if(!plugin?.save){
    console.warn('GTIphonexTools: SharedCommands native plugin is not ready yet.');
+   if(status)status.textContent='Клавиатура ещё не подключена. Проверь установку IPA и включение расширения.';
    return false;
   }
   await plugin.save({json:JSON.stringify(all)});
   console.info('GTIphonexTools: keyboard commands synced.');
+  if(status)status.textContent='✓ Команды и ответы синхронизированы с клавиатурой.';
   return true;
  }catch(e){
   console.error('GTIphonexTools: keyboard sync failed',e);

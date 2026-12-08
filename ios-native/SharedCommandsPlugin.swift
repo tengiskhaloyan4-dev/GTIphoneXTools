@@ -10,8 +10,10 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
     ]
 
     @objc func save(_ call: CAPPluginCall) {
-        guard let json = call.getString("json") else {
-            call.reject("Missing commands JSON")
+        guard let json = call.getString("json"),
+              let data = json.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: [[String: Any]]] else {
+            call.reject("Invalid commands JSON")
             return
         }
         guard let defaults = UserDefaults(suiteName: "group.com.gtiphonextools.shared") else {
@@ -19,6 +21,8 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         defaults.set(json, forKey: "commands")
-        call.resolve()
+        let synchronized = defaults.synchronize()
+        let count = object.values.reduce(0) { $0 + $1.count }
+        call.resolve(["saved": synchronized, "count": count])
     }
 }

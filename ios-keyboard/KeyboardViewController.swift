@@ -322,12 +322,20 @@ final class KeyboardViewController: UIInputViewController {
         // Try both the extension bundle and the bundle that contains this controller.
         let bundles = [Bundle.main, Bundle(for: KeyboardViewController.self)]
         for bundle in bundles {
+            if let namedImage = UIImage(named: "GrandMap", in: bundle, compatibleWith: nil) {
+                return namedImage
+            }
             if let url = bundle.url(forResource: "GrandMap", withExtension: "jpg"),
                let data = try? Data(contentsOf: url),
                let image = UIImage(data: data) {
                 return image
             }
 
+            let bundleURL = bundle.bundleURL.appendingPathComponent("GrandMap.jpg")
+            if let data = try? Data(contentsOf: bundleURL),
+               let image = UIImage(data: data) {
+                return image
+            }
             if let resourceURL = bundle.resourceURL {
                 let url = resourceURL.appendingPathComponent("GrandMap.jpg")
                 if let data = try? Data(contentsOf: url),

@@ -318,12 +318,10 @@ final class KeyboardViewController: UIInputViewController {
 
 
     private func loadTeleportMapImage() -> UIImage? {
-        guard let url = Bundle.main.url(forResource: "GrandMap.jpg", withExtension: "b64"),
-              let encoded = try? String(contentsOf: url, encoding: .utf8),
-              let data = Data(base64Encoded: encoded.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+        guard let url = Bundle.main.url(forResource: "GrandMap", withExtension: "jpg") else {
             return nil
         }
-        return UIImage(data: data)
+        return UIImage(contentsOfFile: url.path)
     }
 
     private func buildTeleportMap(in stack: UIStackView) {

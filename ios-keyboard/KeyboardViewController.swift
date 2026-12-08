@@ -318,10 +318,27 @@ final class KeyboardViewController: UIInputViewController {
 
 
     private func loadTeleportMapImage() -> UIImage? {
-        guard let url = Bundle.main.url(forResource: "GrandMap", withExtension: "jpg") else {
-            return nil
+        // Keyboard extensions can resolve resources through different bundle APIs.
+        // Try both the extension bundle and the bundle that contains this controller.
+        let bundles = [Bundle.main, Bundle(for: KeyboardViewController.self)]
+        for bundle in bundles {
+            if let url = bundle.url(forResource: "GrandMap", withExtension: "jpg"),
+               let data = try? Data(contentsOf: url),
+               let image = UIImage(data: data) {
+                return image
+            }
+
+            if let resourceURL = bundle.resourceURL {
+                let url = resourceURL.appendingPathComponent("GrandMap.jpg")
+                if let data = try? Data(contentsOf: url),
+                   let image = UIImage(data: data) {
+                    return image
+                }
+            }
         }
-        return UIImage(contentsOfFile: url.path)
+        NSLog("GTKeyboard: GrandMap.jpg was not found or could not be decoded. Main bundle: %@",
+              Bundle.main.bundleURL.path)
+        return nil
     }
 
     private func buildTeleportMap(in stack: UIStackView) {

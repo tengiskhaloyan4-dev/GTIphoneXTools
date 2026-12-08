@@ -7,7 +7,7 @@ abort 'App target not found' unless app_target
 
 unless project.targets.any? { |target| target.name == 'GTKeyboard' }
   keyboard = project.new_target(:app_extension, 'GTKeyboard', 'com.gtiphonextools.app.keyboard', '14.0')
-  group = project.main_group.new_group('GTKeyboard', 'GTKeyboard')
+  group = project.main_group.new_group('GTKeyboard', '../../ios-keyboard')
   source = group.new_file('KeyboardViewController.swift')
   keyboard.source_build_phase.add_file_reference(source)
   keyboard.build_configurations.each do |config|
@@ -16,7 +16,7 @@ unless project.targets.any? { |target| target.name == 'GTKeyboard' }
     config.build_settings['SWIFT_VERSION'] = '5.0'
     config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '14.0'
     config.build_settings['TARGETED_DEVICE_FAMILY'] = '1,2'
-    config.build_settings['INFOPLIST_FILE'] = 'ios-keyboard/Info.plist'
+    config.build_settings['INFOPLIST_FILE'] = '../../ios-keyboard/Info.plist'
     config.build_settings['GENERATE_INFOPLIST_FILE'] = 'NO'
     config.build_settings['SKIP_INSTALL'] = 'YES'
     config.build_settings['CODE_SIGNING_ALLOWED'] = 'NO'

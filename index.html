@@ -359,7 +359,7 @@ scheduleKeyboardSync();
 
 function saveCustomCommands(category,items){
  let all={};try{all=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')}catch(e){}
- all[category]=items;localStorage.setItem('gtiCustomCommands',JSON.stringify(all));scheduleKeyboardSync();refreshKeyboardPanel();refreshKeyboardPanel();
+ all[category]=items;localStorage.setItem('gtiCustomCommands',JSON.stringify(all));scheduleKeyboardSync();refreshKeyboardPanel();
 }
 function renderCustomCommands(category,container){
  const section=document.createElement('div');section.className='command-section';

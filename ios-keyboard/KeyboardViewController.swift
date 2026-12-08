@@ -211,6 +211,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func runCommand(_ item: [String: Any]) {
+        smartValues = [:]
         guard let template = item["template"] as? String else { return }
         let regex = try? NSRegularExpression(pattern: #"\{([a-zA-Zа-яА-Я0-9_]+)(\?)?\}"#)
         let ns = template as NSString

@@ -177,7 +177,7 @@ final class KeyboardViewController: UIInputViewController {
            let reportText = report["text"] as? String {
             let banner = UILabel()
             banner.numberOfLines = 2
-            banner.text = "🟢 Новый репорт от игрока (\\(playerID)): \\(reportText)"
+            banner.text = "🟢 Новый репорт от игрока (\(playerID)): \(reportText)"
             banner.textColor = .white
             banner.font = .systemFont(ofSize: 11, weight: .semibold)
             banner.backgroundColor = UIColor(red: 0.08, green: 0.48, blue: 0.25, alpha: 1)
@@ -190,11 +190,11 @@ final class KeyboardViewController: UIInputViewController {
             suggestions.spacing = 5
             suggestions.distribution = .fillEqually
             let answer = report["answer"] as? String ?? "Приветствую! Сейчас рассмотрю Ваш репорт."
-            let ansButton = makeTrackerKey("/ans \\(playerID) \\(answer)") { [weak self] in
-                self?.insertTrackerCommand("/ans \\(playerID) \\(answer)")
+            let ansButton = makeTrackerKey("/ans \(playerID) \(answer)") { [weak self] in
+                self?.insertTrackerCommand("/ans \(playerID) \(answer)")
             }
-            let specButton = makeTrackerKey("/sp \\(playerID)") { [weak self] in
-                self?.insertTrackerCommand("/sp \\(playerID)")
+            let specButton = makeTrackerKey("/sp \(playerID)") { [weak self] in
+                self?.insertTrackerCommand("/sp \(playerID)")
             }
             suggestions.addArrangedSubview(ansButton)
             suggestions.addArrangedSubview(specButton)

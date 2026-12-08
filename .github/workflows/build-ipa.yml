@@ -75,6 +75,7 @@ jobs:
           APP="build/DerivedData/Build/Products/Release-iphoneos/App.app"
           EXT="$APP/PlugIns/GTKeyboard.appex"
           test -d "$EXT"
+          test -f "$EXT/GrandMap.jpg"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$EXT/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$EXT/Info.plist"
           grep -q 'GTBridgeViewController' ios/App/App/Base.lproj/Main.storyboard || grep -R -q 'GTBridgeViewController' ios/App/App

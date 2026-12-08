@@ -17,7 +17,7 @@ final class KeyboardViewController: UIInputViewController {
     private var smartValues: [String: String] = [:]
     private var smartFieldIndex = 0
     private var smartInput = ""
-    private var pendingSpectateID: String?
+    private var pendingSpectateID: String?\n    private var keyboardHeight: CGFloat = 280\n    private var keyboardHeightConstraint: NSLayoutConstraint?
     private let letters = [
         ["q","w","e","r","t","y","u","i","o","p"],
         ["a","s","d","f","g","h","j","k","l"],
@@ -41,7 +41,7 @@ final class KeyboardViewController: UIInputViewController {
         buildKeyboard()
     }
 
-    private func savedObject() -> [String: [[String: Any]]] {
+    private func applySavedKeyboardHeight() {\n        let saved = UserDefaults(suiteName: appGroup)?.integer(forKey: "keyboardHeight") ?? 280\n        keyboardHeight = CGFloat(min(max(saved == 0 ? 280 : saved, 220), 360))\n        if let constraint = keyboardHeightConstraint { constraint.constant = keyboardHeight }\n        else {\n            let constraint = view.heightAnchor.constraint(equalToConstant: keyboardHeight)\n            constraint.priority = .defaultHigh\n            constraint.isActive = true\n            keyboardHeightConstraint = constraint\n        }\n    }\n\n    private func savedObject() -> [String: [[String: Any]]] {
         guard let raw = UserDefaults(suiteName: appGroup)?.string(forKey: "commands"),
               let data = raw.data(using: .utf8),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: [[String: Any]]] else { return [:] }

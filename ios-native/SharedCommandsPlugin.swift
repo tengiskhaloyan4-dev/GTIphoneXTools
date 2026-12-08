@@ -6,8 +6,20 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "SharedCommandsPlugin"
     public let jsName = "SharedCommands"
     public let pluginMethods: [CAPPluginMethod] = [
-        CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveKeyboardSettings", returnType: CAPPluginReturnPromise)
     ]
+
+    @objc func saveKeyboardSettings(_ call: CAPPluginCall) {
+        let height = min(max(call.getInt("height") ?? 280, 220), 360)
+        guard let defaults = UserDefaults(suiteName: "group.com.gtiphonextools.shared") else {
+            call.reject("App Group is unavailable")
+            return
+        }
+        defaults.set(height, forKey: "keyboardHeight")
+        defaults.synchronize()
+        call.resolve(["saved": true, "height": height])
+    }
 
     @objc func save(_ call: CAPPluginCall) {
         guard let json = call.getString("json"),

@@ -175,6 +175,7 @@ input{width:100%;padding:14px;margin-bottom:12px;border-radius:12px;background:#
  <div class="settings">
   <div class="setting"><span class="symbol">🔔</span><strong>Уведомления</strong><button class="switch on" onclick="toggleSwitch(this)"></button></div>
   <div class="setting"><span class="symbol">🌙</span><strong>Тёмная тема</strong><button class="switch on" onclick="toggleSwitch(this)"></button></div><div class="setting"><span class="symbol">🟩</span><strong>Включить чат-трекер</strong><button id="chatTrackerSwitch" class="switch" onclick="toggleChatTracker()"></button></div><div class="setting" onclick="openTool(&quot;chattracker&quot;)"><span class="symbol">🎯</span><strong>Настроить чат-трекер</strong><span class="setting-value">›</span></div>
+  <div class="setting" onclick="openTool(&quot;keyboardSize&quot;)"><span class="symbol">↕️</span><strong>Размер клавиатуры</strong><span class="setting-value" id="keyboardSizeValue">Средний ›</span></div>
   <div class="setting" onclick="showMessage('Доступен русский язык.')"><span class="symbol">🌐</span><strong>Язык приложения</strong><span class="setting-value">Русский　›</span></div>
   <div class="setting" onclick="showMessage('GTIphonexTools — инструменты для iPhone.')"><span class="symbol">ⓘ</span><strong>О приложении</strong><span class="setting-value">›</span></div>
   <div class="setting" onclick="showMessage('Установлена текущая версия.')"><span class="symbol">⟳</span><strong>Проверить обновления</strong><span class="setting-value">›</span></div>
@@ -231,7 +232,8 @@ const data={
  teleport:{title:'Телепорт',text:'Справочник мест и координат.',items:['Карта телепортов будет добавлена','Поиск координат будет добавлен']},
  replies:{title:'Быстрые ответы',text:'Создавай собственные заготовки сообщений.',items:[]},
  chattracker:{title:'Чат-трекер',text:'Настройка индикатора репортов и отслеживаемого игрока.',items:[]},
- keyboard:{title:'Системная клавиатура',text:'Клавиатура является частью GTIphonexTools и устанавливается вместе с приложением одним IPA-файлом.',items:[]}
+ keyboard:{title:'Системная клавиатура',text:'Клавиатура является частью GTIphonexTools и устанавливается вместе с приложением одним IPA-файлом.',items:[]},
+ keyboardSize:{title:'Размер клавиатуры',text:'Выбери высоту клавиатуры GTIphonexTools. Настройка применяется к системной клавиатуре после её повторного открытия.',items:[]}
 };
 
 function navigate(id,btn){
@@ -263,6 +265,29 @@ function openTool(id){
 
 
  if(id==='chattracker'){renderChatTrackerSettings(content);}
+
+ if(id==='keyboardSize'){
+  const panel=document.createElement('div');panel.className='keyboard-guide';panel.style.marginTop='0';
+  const heading=document.createElement('strong');heading.textContent='↕️ Размер системной клавиатуры';panel.appendChild(heading);
+  const current=Number(localStorage.getItem('gtiKeyboardHeight')||280);
+  const value=document.createElement('div');value.style.cssText='font-size:24px;font-weight:900;text-align:center;margin:16px 0 8px;color:#ff426a';value.textContent=current+' px';panel.appendChild(value);
+  const slider=document.createElement('input');slider.type='range';slider.min='220';slider.max='360';slider.step='10';slider.value=String(current);slider.style.cssText='width:100%;accent-color:#ff315b;margin:10px 0 16px';
+  slider.oninput=()=>{value.textContent=slider.value+' px';};
+  panel.appendChild(slider);
+  const labels=document.createElement('div');labels.style.cssText='display:flex;justify-content:space-between;color:#bdb1c9;font-size:11px';labels.innerHTML='<span>Компактная</span><span>Высокая</span>';panel.appendChild(labels);
+  const save=document.createElement('button');save.className='primary';save.style.marginTop='18px';save.textContent='Сохранить размер';
+  save.onclick=async()=>{
+   const height=Number(slider.value);
+   localStorage.setItem('gtiKeyboardHeight',String(height));
+   const native=window.Capacitor?.Plugins?.SharedCommands;
+   if(!native||typeof native.saveKeyboardSettings!=='function'){showMessage('Размер сохранён в приложении, но передать его системной клавиатуре пока не удалось. Переустанови обновлённую IPA.');return;}
+   try{await native.saveKeyboardSettings({height});const label=height<=250?'Компактный':height>=330?'Большой':'Средний';const el=document.getElementById('keyboardSizeValue');if(el)el.textContent=label+' ›';showMessage('Размер клавиатуры сохранён. Закрой и снова открой клавиатуру, чтобы применить изменение.');}
+   catch(e){showMessage('Не удалось передать размер клавиатуре: '+(e.message||'ошибка'));}
+  };
+  panel.appendChild(save);
+  const note=document.createElement('p');note.style.cssText='font-size:11px;color:#a99bb8;line-height:1.5;margin-top:12px';note.textContent='Изменяется высота всей клавиатуры, включая область команд и буквенные клавиши. iOS может немного корректировать доступную высоту в зависимости от приложения.';panel.appendChild(note);
+  content.appendChild(panel);
+ }
 
  if(id==='keyboard'){
   const panel=document.createElement('div');panel.className='keyboard-guide';panel.style.marginTop='0';

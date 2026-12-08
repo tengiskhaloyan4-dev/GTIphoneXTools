@@ -262,6 +262,8 @@ function openTool(id){
  content.appendChild(desc);
 
 
+ if(id==='chattracker'){renderChatTrackerSettings(content);}
+
  if(id==='keyboard'){
   const panel=document.createElement('div');panel.className='keyboard-guide';panel.style.marginTop='0';
   const heading=document.createElement('strong');heading.textContent='⌨️ Единая система GTIphonexTools';panel.appendChild(heading);

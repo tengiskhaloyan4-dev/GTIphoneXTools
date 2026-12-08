@@ -20,6 +20,8 @@ final class KeyboardViewController: UIInputViewController {
     private var pendingSpectateID: String?
     private var keyboardHeight: CGFloat = 280
     private var keyboardHeightConstraint: NSLayoutConstraint?
+    private var sharedSettingsTimer: Timer?
+    private var lastSharedCommands = ""
     private let letters = [
         ["q","w","e","r","t","y","u","i","o","p"],
         ["a","s","d","f","g","h","j","k","l"],
@@ -42,6 +44,38 @@ final class KeyboardViewController: UIInputViewController {
         super.viewWillAppear(animated)
         applySavedKeyboardHeight()
         buildKeyboard()
+        startSharedSettingsWatcher()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        sharedSettingsTimer?.invalidate()
+        sharedSettingsTimer = nil
+    }
+
+    private func startSharedSettingsWatcher() {
+        sharedSettingsTimer?.invalidate()
+        sharedSettingsTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            let defaults = UserDefaults(suiteName: self.appGroup)
+            let commands = defaults?.string(forKey: "commands") ?? ""
+            let height = defaults?.integer(forKey: "keyboardHeight") ?? 280
+            let normalizedHeight = min(max(height == 0 ? 280 : height, 220), 360)
+            let heightChanged = CGFloat(normalizedHeight) != self.keyboardHeight
+            let commandsChanged = commands != self.lastSharedCommands
+            if commandsChanged {
+                self.lastSharedCommands = commands
+            }
+            if heightChanged {
+                self.applySavedKeyboardHeight()
+            }
+            if commandsChanged || heightChanged {
+                self.buildKeyboard()
+            }
+        }
+        if let commands = UserDefaults(suiteName: appGroup)?.string(forKey: "commands") {
+            lastSharedCommands = commands
+        }
     }
 
     private func applySavedKeyboardHeight() {

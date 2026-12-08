@@ -59,5 +59,19 @@ unless project.targets.any? { |target| target.name == 'GTKeyboard' }
   build_file.settings = { 'ATTRIBUTES' => ['CodeSignOnCopy', 'RemoveHeadersOnCopy'] }
 end
 
+
+# Always include the map in the keyboard extension, including on subsequent builds.
+keyboard_target = project.targets.find { |target| target.name == 'GTKeyboard' }
+abort 'GTKeyboard target not found after setup' unless keyboard_target
+
+keyboard_group = project.main_group.groups.find { |group| group.name == 'GTKeyboard' }
+keyboard_group ||= project.main_group.new_group('GTKeyboard', '../../ios-keyboard')
+map_resource = keyboard_group.files.find { |file| File.basename(file.path.to_s) == 'GrandMap.jpg' }
+map_resource ||= keyboard_group.new_file('GrandMap.jpg')
+
+unless keyboard_target.resources_build_phase.files_references.include?(map_resource)
+  keyboard_target.resources_build_phase.add_file_reference(map_resource)
+end
+
 project.save
 puts 'GTIphonexTools keyboard extension, shared bridge, and teleport map configured.'

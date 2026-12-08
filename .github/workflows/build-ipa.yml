@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'chat-tracker.js'
+      - 'chat-tracker.json'
       - 'package.json'
       - 'capacitor.config.json'
       - '.github/workflows/build-ipa.yml'
@@ -35,6 +37,8 @@ jobs:
         run: |
           mkdir -p www
           cp index.html www/index.html
+          cp chat-tracker.js www/chat-tracker.js
+          cp chat-tracker.json www/chat-tracker.json
 
       - name: Create iOS project
         run: |

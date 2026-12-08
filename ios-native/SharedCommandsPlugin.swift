@@ -7,8 +7,25 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "SharedCommands"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "saveKeyboardSettings", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "saveKeyboardSettings", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveTrackerReport", returnType: CAPPluginReturnPromise)
     ]
+
+    @objc func saveTrackerReport(_ call: CAPPluginCall) {
+        let json = call.getString("json") ?? "{}"
+        guard let data = json.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            call.reject("Invalid tracker report JSON")
+            return
+        }
+        guard let defaults = UserDefaults(suiteName: "group.com.gtiphonextools.shared") else {
+            call.reject("App Group is unavailable")
+            return
+        }
+        defaults.set(object["id"] == nil ? "" : json, forKey: "trackerReport")
+        defaults.synchronize()
+        call.resolve(["saved": true, "hasReport": object["id"] != nil])
+    }
 
     @objc func saveKeyboardSettings(_ call: CAPPluginCall) {
         let height = min(max(call.getInt("height") ?? 280, 220), 360)

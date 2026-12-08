@@ -386,7 +386,9 @@ final class KeyboardViewController: UIInputViewController {
             imageView.layer.minificationFilter = .trilinear
             imageView.isUserInteractionEnabled = true
             scroll.addSubview(imageView)
-            scroll.contentSize = imageView.bounds.size
+            // Keep the full-width scroll viewport as the content size. The map itself is centered inside it.
+            // Previously contentSize was only 260x260 while the image started at x=51, clipping its right side.
+            scroll.contentSize = CGSize(width: mapWidth, height: mapHeight)
             teleportMapImageView = imageView
             imageView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(handleTeleportMapTap(_:))))
         } else {

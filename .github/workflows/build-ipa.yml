@@ -38,10 +38,15 @@ jobs:
           npx cap add ios
           npx cap sync ios
 
+      - name: Install iOS CocoaPods
+        run: |
+          pod --version
+          pod install --project-directory=ios/App
+
       - name: Build unsigned iOS app
         run: |
           xcodebuild \
-            -project ios/App/App.xcodeproj \
+            -workspace ios/App/App.xcworkspace \
             -scheme App \
             -configuration Release \
             -sdk iphoneos \

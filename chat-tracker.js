@@ -51,8 +51,8 @@ function renderChatTrackerWidget() {
   widget.style.width = ({small:"145px",medium:"190px",large:"230px"})[chatTrackerConfig.widget.size] || "190px";
   widget.style.opacity = String(chatTrackerConfig.widget.opacity || 0.94);
   widget.innerHTML = '<div class="tracker-head"><b>ЧАТ-ТРЕКЕР</b><span>'+(chatTrackerConfig.enabled?"● ВКЛ":"○ ВЫКЛ")+'</span></div>'+
-    '<div class="tracker-widget-note">Репорты: '+chatTrackerStats.answered+'<br>Наказания: '+chatTrackerStats.punishments+'<br>Формы: '+chatTrackerStats.forms+'</div>'+
-    '<div class="tracker-widget-note">'+(chatTrackerConfig.adminNick ? "Серверный режим без ID игроков")+'</div>';
+    '<div class="tracker-widget-note">Найдено репортов: '+chatTrackerStats.answered+'<br>Наказания: '+chatTrackerStats.punishments+'<br>Формы: '+chatTrackerStats.forms+'</div>'+
+    '<div class="tracker-widget-note">Серверный режим · без ID игрока</div>';
 }
 function renderChatTrackerSettings(container) {
   resetTrackerDayIfNeeded();
@@ -70,11 +70,11 @@ function renderChatTrackerSettings(container) {
   const opacityLabel=document.createElement("label");opacityLabel.textContent="Прозрачность индикатора";panel.appendChild(opacityLabel);
   const opacity=document.createElement("input");opacity.type="range";opacity.min="0.45";opacity.max="1";opacity.step="0.05";opacity.value=String(chatTrackerConfig.widget.opacity||0.94);panel.appendChild(opacity);
   const stats=document.createElement("div");stats.style.cssText="padding:12px;margin-top:14px;border:1px solid #35d98155;border-radius:12px;line-height:1.9;font-size:13px";
-  stats.innerHTML="<b>Статистика за сегодня</b><br>Отвеченных репортов: <b>"+chatTrackerStats.answered+"</b><br>Выданных наказаний: <b>"+chatTrackerStats.punishments+"</b><br>Принятых форм от мл. адм.: <b>"+chatTrackerStats.forms+"</b>";
+  stats.innerHTML="<b>Статистика за сегодня</b><br>Найдено репортов: <b>"+chatTrackerStats.answered+"</b><br>Выданных наказаний: <b>"+chatTrackerStats.punishments+"</b><br>Принятых форм от мл. адм.: <b>"+chatTrackerStats.forms+"</b>";
   panel.appendChild(stats);
   const inputLabel=document.createElement("label");inputLabel.textContent="Проверка/импорт сообщений чата";panel.appendChild(inputLabel);
   const transcript=document.createElement("textarea");transcript.rows=5;transcript.placeholder="Вставь сюда скопированные строки чата для распознавания…";transcript.style.cssText="width:100%;padding:12px;border-radius:10px;background:#080f0c;border:1px solid #35b97888;color:white;font:inherit";panel.appendChild(transcript);
-  const parse=document.createElement("button");parse.className="tracker-save";parse.textContent="Распознать сообщения";parse.onclick=()=>{const result=processTrackerTranscript(transcript.value);saveChatTrackerStats();renderChatTrackerWidget();stats.innerHTML="<b>Статистика за сегодня</b><br>Отвеченных репортов: <b>"+chatTrackerStats.answered+"</b><br>Выданных наказаний: <b>"+chatTrackerStats.punishments+"</b><br>Принятых форм от мл. адм.: <b>"+chatTrackerStats.forms+"</b>";showMessage("Проверено строк: "+result.lines+". Новых событий: "+result.added+".");};panel.appendChild(parse);
+  const parse=document.createElement("button");parse.className="tracker-save";parse.textContent="Распознать сообщения";parse.onclick=()=>{const result=processTrackerTranscript(transcript.value);saveChatTrackerStats();renderChatTrackerWidget();stats.innerHTML="<b>Статистика за сегодня</b><br>Найдено репортов: <b>"+chatTrackerStats.answered+"</b><br>Выданных наказаний: <b>"+chatTrackerStats.punishments+"</b><br>Принятых форм от мл. адм.: <b>"+chatTrackerStats.forms+"</b>";showMessage("Проверено строк: "+result.lines+". Новых событий: "+result.added+".");};panel.appendChild(parse);
   const save=document.createElement("button");save.className="tracker-save";save.style.marginTop="8px";save.textContent="Сохранить настройки";save.onclick=()=>{chatTrackerConfig.widget.size=size.value;chatTrackerConfig.widget.opacity=Number(opacity.value);saveChatTrackerConfig();renderChatTrackerWidget();showMessage("Настройки чат-трекера сохранены.");};panel.appendChild(save);
   const note=document.createElement("p");note.style.cssText="font-size:11px;color:#b8c8bf;line-height:1.5;margin-top:12px";note.textContent="Важно: автоматическая видеотрансляция и OCR ещё не подключены. Сейчас работает обработка вставленного текста. Трекер не должен выдавать неподтверждённые цифры за автоматическую статистику.";panel.appendChild(note);
   container.appendChild(panel);

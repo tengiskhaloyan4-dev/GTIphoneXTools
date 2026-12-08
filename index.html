@@ -302,9 +302,13 @@ function openTool(id){
   content.appendChild(panel);refreshKeyboardPanel();
  }
 
- if(['commands','admin','famwar','teleport'].includes(id)) renderCustomCommands(id,content);
+ if(['commands','admin','famwar','teleport'].includes(id)){
+  if(id==='teleport')renderJsonImportPanel(content,'teleport');
+  renderCustomCommands(id,content);
+ }
 
  if(id==='replies'){
+  renderJsonImportPanel(content,'replies');
   const input=document.createElement('input');
   input.placeholder='Напиши свой быстрый ответ...';
   input.id='replyInput';
@@ -342,6 +346,54 @@ function openTool(id){
   content.appendChild(row);
  });
  navigate('detail');
+}
+
+
+function renderJsonImportPanel(container,kind){
+ const panel=document.createElement('div');panel.className='keyboard-guide';panel.style.marginTop='14px';
+ const title=document.createElement('strong');title.textContent=kind==='replies'?'📄 Импорт быстрых ответов':'📍 Импорт координат телепорта';panel.appendChild(title);
+ const info=document.createElement('p');info.style.cssText='font-size:12px;color:#c4b8ce;line-height:1.5;margin:8px 0 12px';
+ info.textContent=kind==='replies'?'Выбери JSON-файл с готовыми ответами. Они появятся в приложении и во вкладке «Ответы на репорт» системной клавиатуры.':'Выбери JSON-файл с местами и координатами. Команды из файла появятся в разделе «Телепорты» и в системной клавиатуре.';
+ panel.appendChild(info);
+ const input=document.createElement('input');input.type='file';input.accept='.json,application/json';input.style.cssText='width:100%;padding:10px;border:1px solid #8653ad;border-radius:10px;background:#0d0a17;color:white';panel.appendChild(input);
+ const status=document.createElement('p');status.style.cssText='font-size:11px;color:#bdb1c9;margin-top:9px;line-height:1.5';status.textContent=kind==='replies'?'Формат: массив строк или объект { "replies": ["текст ответа"] }.':'Формат: массив объектов или { "teleports": [...] }. Для каждой точки укажи name и command/template либо coordinates.';
+ panel.appendChild(status);
+ input.addEventListener('change',()=>{
+  const file=input.files&&input.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+   try{
+    const parsed=JSON.parse(String(reader.result||''));
+    if(kind==='replies'){
+     const source=Array.isArray(parsed)?parsed:parsed.replies;
+     if(!Array.isArray(source))throw new Error('В файле не найден массив replies.');
+     const replies=source.map(item=>typeof item==='string'?item:(item&&String(item.text||item.reply||item.template||''))).map(x=>String(x||'').trim()).filter(Boolean);
+     if(!replies.length)throw new Error('В файле нет текстовых ответов.');
+     localStorage.setItem('gtiReplies',JSON.stringify(replies));
+     scheduleKeyboardSync();refreshKeyboardPanel();renderReplies();
+     status.textContent='✓ Импортировано быстрых ответов: '+replies.length+'. Клавиатура синхронизирована.';
+     showMessage('Импортировано ответов: '+replies.length);
+    }else{
+     const source=Array.isArray(parsed)?parsed:parsed.teleports;
+     if(!Array.isArray(source))throw new Error('В файле не найден массив teleports.');
+     const items=source.map((item,index)=>{
+      if(typeof item==='string')return {id:'import-tp-'+index,name:'Телепорт '+(index+1),template:item,spectate:false};
+      if(!item||typeof item!=='object')return null;
+      const name=String(item.name||item.title||('Телепорт '+(index+1))).trim();
+      const template=String(item.template||item.command||item.coordinates||item.coords||[item.x,item.y,item.z].filter(v=>v!==undefined&&v!==null).join(' ')||'').trim();
+      return template?{id:String(item.id||'import-tp-'+Date.now()+'-'+index),name,template,spectate:false}:null;
+     }).filter(Boolean);
+     if(!items.length)throw new Error('Не найдено точек с командой или координатами.');
+     saveCustomCommands('teleport',items);refreshKeyboardPanel();
+     status.textContent='✓ Импортировано точек: '+items.length+'. Клавиатура синхронизирована.';
+     showMessage('Импортировано точек телепорта: '+items.length);
+    }
+   }catch(error){status.textContent='Ошибка импорта: '+(error.message||'неверный JSON');showMessage('Не удалось прочитать файл: '+(error.message||'неверный JSON'));}
+  };
+  reader.onerror=()=>{status.textContent='Не удалось прочитать выбранный файл.';};
+  reader.readAsText(file);
+ });
+ container.appendChild(panel);
 }
 
 function getCustomCommands(category){

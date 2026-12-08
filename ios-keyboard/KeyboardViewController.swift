@@ -325,9 +325,10 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func buildTeleportMap(in stack: UIStackView) {
-        let side = min(max(UIScreen.main.bounds.width - 18, 155), 175)
+        let mapWidth = max(UIScreen.main.bounds.width - 12, 280)
+        let mapHeight: CGFloat = 205
         let container = UIView()
-        container.heightAnchor.constraint(equalToConstant: side + 4).isActive = true
+        container.heightAnchor.constraint(equalToConstant: mapHeight + 4).isActive = true
 
         let scroll = UIScrollView()
         scroll.translatesAutoresizingMaskIntoConstraints = false
@@ -342,13 +343,13 @@ final class KeyboardViewController: UIInputViewController {
         NSLayoutConstraint.activate([
             scroll.centerXAnchor.constraint(equalTo: container.centerXAnchor),
             scroll.centerYAnchor.constraint(equalTo: container.centerYAnchor),
-            scroll.widthAnchor.constraint(equalToConstant: side),
-            scroll.heightAnchor.constraint(equalToConstant: side)
+            scroll.widthAnchor.constraint(equalToConstant: mapWidth),
+            scroll.heightAnchor.constraint(equalToConstant: mapHeight)
         ])
 
         if let image = loadTeleportMapImage() {
             let imageView = UIImageView(image: image)
-            imageView.frame = CGRect(x: 0, y: 0, width: side, height: side)
+            imageView.frame = CGRect(x: 0, y: 0, width: mapWidth, height: mapHeight)
             imageView.contentMode = .scaleToFill
             imageView.isUserInteractionEnabled = true
             scroll.addSubview(imageView)
@@ -360,7 +361,7 @@ final class KeyboardViewController: UIInputViewController {
             missing.text = "Не удалось загрузить карту"
             missing.textColor = .white
             missing.textAlignment = .center
-            missing.frame = CGRect(x: 0, y: 0, width: side, height: side)
+            missing.frame = CGRect(x: 0, y: 0, width: mapWidth, height: mapHeight)
             scroll.addSubview(missing)
             scroll.contentSize = missing.bounds.size
         }

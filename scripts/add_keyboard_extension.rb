@@ -18,13 +18,20 @@ app_target.build_configurations.each do |config|
 end
 
 storyboard = Dir.glob('ios/App/App/**/Main.storyboard').first
-if storyboard
-  xml = File.read(storyboard)
-  xml.gsub!('customClass="CAPBridgeViewController" customModule="Capacitor"', 'customClass="GTBridgeViewController" customModule="App"')
-  File.write(storyboard, xml)
+abort 'Main.storyboard not found; cannot register shared keyboard plugin' unless storyboard
+xml = File.read(storyboard)
+match = xml.match(/<viewController\\b(?=[^>]*\\bcustomClass="CAPBridgeViewController")[^>]*>/)
+abort 'Could not find Capacitor root viewController in Main.storyboard' unless match
+controller_tag = match[0].dup
+controller_tag.sub!(/customClass="[^"]+"/, 'customClass="GTBridgeViewController"')
+if controller_tag.match?(/customModule="[^"]+"/)
+  controller_tag.sub!(/customModule="[^"]+"/, 'customModule="App"')
 else
-  abort 'Main.storyboard not found; cannot register shared keyboard plugin'
+  controller_tag.sub!(/>\\z/, ' customModule="App">')
 end
+xml.sub!(match[0], controller_tag)
+abort 'Failed to register GTBridgeViewController in Main.storyboard' unless xml.include?('customClass="GTBridgeViewController"')
+File.write(storyboard, xml)
 
 unless project.targets.any? { |target| target.name == 'GTKeyboard' }
   keyboard = project.new_target(:app_extension, 'GTKeyboard', 'com.gtiphonextools.app.keyboard', '14.0')
@@ -51,3 +58,4 @@ unless project.targets.any? { |target| target.name == 'GTKeyboard' }
 end
 
 project.save
+puts 'GTIphonexTools keyboard extension and shared bridge configured.'

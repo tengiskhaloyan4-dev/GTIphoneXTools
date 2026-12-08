@@ -20,14 +20,14 @@ end
 storyboard = Dir.glob('ios/App/App/**/Main.storyboard').first
 abort 'Main.storyboard not found; cannot register shared keyboard plugin' unless storyboard
 xml = File.read(storyboard)
-match = xml.match(/<viewController\\b(?=[^>]*\\bcustomClass="CAPBridgeViewController")[^>]*>/)
+match = xml.match(/<viewController\b(?=[^>]*\bcustomClass="CAPBridgeViewController")[^>]*>/)
 abort 'Could not find Capacitor root viewController in Main.storyboard' unless match
 controller_tag = match[0].dup
 controller_tag.sub!(/customClass="[^"]+"/, 'customClass="GTBridgeViewController"')
 if controller_tag.match?(/customModule="[^"]+"/)
   controller_tag.sub!(/customModule="[^"]+"/, 'customModule="App"')
 else
-  controller_tag.sub!(/>\\z/, ' customModule="App">')
+  controller_tag.sub!(/>\z/, ' customModule="App">')
 end
 xml.sub!(match[0], controller_tag)
 abort 'Failed to register GTBridgeViewController in Main.storyboard' unless xml.include?('customClass="GTBridgeViewController"')

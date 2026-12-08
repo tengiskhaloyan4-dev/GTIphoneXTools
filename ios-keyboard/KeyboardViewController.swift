@@ -29,6 +29,11 @@ final class KeyboardViewController: UIInputViewController {
         buildKeyboard()
     }
 
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        buildKeyboard()
+    }
+
     private func savedCommands() -> [[String: Any]] {
         guard let raw = UserDefaults(suiteName: appGroup)?.string(forKey: "commands"),
               let data = raw.data(using: .utf8),

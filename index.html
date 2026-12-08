@@ -206,6 +206,18 @@ input{width:100%;padding:14px;margin-bottom:12px;border-radius:12px;background:#
  <div class="modal"><h3>GTIphonexTools</h3><p id="modalText"></p><button onclick="closeModal()">Понятно</button></div>
 </div>
 
+<div class="command-modal-bg" id="commandModal" onclick="if(event.target===this)closeCommandModal()">
+ <div class="command-modal" id="commandModalContent"></div>
+</div>
+<div class="command-modal-bg" id="keyboardWelcome" onclick="if(event.target===this)closeKeyboardWelcome()">
+ <div class="command-modal">
+  <h3>⌨️ Включите GTIphonexTools Keyboard</h3>
+  <p class="hint">Добавьте клавиатуру, чтобы пользоваться ею в игре, Discord, Safari и других приложениях.</p>
+  <div class="keyboard-guide"><strong>Как включить:</strong><br>1. Нажмите «Открыть настройки».<br>2. Перейдите: Основные → Клавиатура → Клавиатуры.<br>3. Нажмите «Новые клавиатуры» и выберите GTIphonexTools.<br>4. При необходимости переключайте клавиатуры кнопкой 🌐.</div>
+  <div class="modal-buttons"><button onclick="closeKeyboardWelcome()">Позже</button><button class="primary-action" onclick="openKeyboardSettings()">Открыть настройки</button></div>
+ </div>
+</div>
+
 <script>
 'use strict';
 
@@ -341,13 +353,13 @@ function openCreateCommand(category){
  modalButtons(box,[{text:'Отмена',action:closeCommandModal},{text:'Сохранить кнопку',primary:true,action:()=>{
   const n=name.value.trim(),t=template.value.trim();
   if(!n||!t)return showMessage('Заполни название и шаблон команды.');
-  if(!/\\{[a-zA-Zа-яА-Я0-9_]+\\??\\}/.test(t))return showMessage('Добавь хотя бы одну переменную, например {id}.');
+  if(!/\{[a-zA-Zа-яА-Я0-9_]+\??\}/.test(t))return showMessage('Добавь хотя бы одну переменную, например {id}.');
   const items=getCustomCommands(category);items.push({id:String(Date.now()),name:n,template:t});saveCustomCommands(category,items);closeCommandModal();
   const list=document.getElementById('customCommandsList');if(list)drawCustomCommands(category,list);
  }}]);
 }
 function getTemplateFields(template){
- const found=[...template.matchAll(/\\{([a-zA-Zа-яА-Я0-9_]+)(\\?)?\\}/g)];const seen=new Set();
+ const found=[...template.matchAll(/\{([a-zA-Zа-яА-Я0-9_]+)(\?)?\}/g)];const seen=new Set();
  return found.map(m=>({token:m[0],key:m[1],optional:!!m[2]||['inicial','initial'].includes(m[1].toLowerCase())})).filter(x=>{if(seen.has(x.key))return false;seen.add(x.key);return true});
 }
 function fieldLabel(key){const k=key.toLowerCase();if(k==='id')return 'ID игрока';if(k==='time')return 'Время';if(k==='inicial'||k==='initial')return 'Инициалы (необязательно)';return key+(key.endsWith('?')?' (необязательно)':'');}
@@ -357,7 +369,7 @@ function openCommandForm(category,item){
  fields.forEach(f=>{const input=modalField(box,fieldLabel(f.key),f.optional?'Можно оставить пустым':'Введи '+fieldLabel(f.key));inputs.push({field:f,input})});
  modalButtons(box,[{text:'Отмена',action:closeCommandModal},{text:'Собрать команду',primary:true,action:()=>{
   let output=item.template;for(const x of inputs){const value=x.input.value.trim();if(!value&&!x.field.optional)return showMessage('Заполни обязательное поле: '+fieldLabel(x.field.key));output=output.split(x.field.token).join(value)}
-  output=output.replace(/\\s*\\|\\s*(?=$)/,'').replace(/[ \\t]{2,}/g,' ').replace(/\\s+([,])/g,'$1').trim();
+  output=output.replace(/\s*\|\s*(?=$)/,'').replace(/[ \t]{2,}/g,' ').replace(/\s+([,])/g,'$1').trim();
   showGeneratedCommand(item.name,output);
  }}]);
 }
@@ -448,17 +460,6 @@ if(selectedLevel){
 }
 </script>
 
-<div class="command-modal-bg" id="commandModal" onclick="if(event.target===this)closeCommandModal()">
- <div class="command-modal" id="commandModalContent"></div>
-</div>
-<div class="command-modal-bg" id="keyboardWelcome" onclick="if(event.target===this)closeKeyboardWelcome()">
- <div class="command-modal">
-  <h3>⌨️ Включите GTIphonexTools Keyboard</h3>
-  <p class="hint">Добавьте клавиатуру, чтобы пользоваться ею в игре, Discord, Safari и других приложениях.</p>
-  <div class="keyboard-guide"><strong>Как включить:</strong><br>1. Нажмите «Открыть настройки».<br>2. Перейдите: Основные → Клавиатура → Клавиатуры.<br>3. Нажмите «Новые клавиатуры» и выберите GTIphonexTools.<br>4. При необходимости переключайте клавиатуры кнопкой 🌐.</div>
-  <div class="modal-buttons"><button onclick="closeKeyboardWelcome()">Позже</button><button class="primary-action" onclick="openKeyboardSettings()">Открыть настройки</button></div>
- </div>
-</div>
 
 </body>
 </html>

@@ -335,8 +335,7 @@ final class KeyboardViewController: UIInputViewController {
         }
         switch key {
         case "⌫": textDocumentProxy.deleteBackward()
-        case "↵": textDocumentProxy.insertText("
-")
+        case "↵": textDocumentProxy.insertText("\n")
         case "space": textDocumentProxy.insertText(" ")
         case "⇧": isShifted.toggle(); buildKeyboard()
         case "123": isNumbers.toggle(); buildKeyboard()

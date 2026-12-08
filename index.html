@@ -318,33 +318,47 @@ function openTool(id){
 function getCustomCommands(category){
  try{return JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')[category]||[]}catch(e){return []}
 }
+function readKeyboardCommandData(){
+ let all={};let replies=[];
+ try{all=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')}catch(e){}
+ try{replies=JSON.parse(localStorage.getItem('gtiReplies')||'[]')}catch(e){}
+ ['commands','admin','famwar','teleport'].forEach(key=>{
+  if(!Array.isArray(all[key]))all[key]=[];
+  all[key]=all[key].filter(item=>item&&typeof item==='object'&&typeof item.template==='string')
+   .map((item,index)=>({id:String(item.id||key+'-'+index),name:String(item.name||'Кнопка '+(index+1)),template:item.template,spectate:!!item.spectate}));
+ });
+ all.replies=(Array.isArray(replies)?replies:[]).filter(x=>typeof x==='string'&&x.trim())
+  .map((template,index)=>({id:'reply-'+index,name:'Ответ '+(index+1),template,spectate:false}));
+ return all;
+}
 async function syncKeyboardCommands(){
+ const status=document.getElementById('keyboardSyncStatus');
  try{
-  const all=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}');
-  const replies=JSON.parse(localStorage.getItem('gtiReplies')||'[]');
-  all.replies=replies.map((template,index)=>({id:'reply-'+index,name:'Ответ '+(index+1),template,spectate:false}));
+  const all=readKeyboardCommandData();
   const plugin=window.Capacitor?.Plugins?.SharedCommands;
-  const status=document.getElementById('keyboardSyncStatus');
-  if(!plugin?.save){
+  if(!plugin||typeof plugin.save!=='function'){
    console.warn('GTIphonexTools: SharedCommands native plugin is not ready yet.');
-   if(status)status.textContent='Клавиатура ещё не подключена. Проверь установку IPA и включение расширения.';
+   if(status)status.textContent='Нет связи с системной клавиатурой. Открой приложение заново и повтори синхронизацию.';
    return false;
   }
-  await plugin.save({json:JSON.stringify(all)});
-  console.info('GTIphonexTools: keyboard commands synced.');
-  if(status)status.textContent='✓ Команды и ответы синхронизированы с клавиатурой.';
+  const result=await plugin.save({json:JSON.stringify(all)});
+  if(result&&result.saved===false)throw new Error('Native keyboard storage rejected the commands');
+  console.info('GTIphonexTools: keyboard commands synced',Object.fromEntries(Object.entries(all).map(([k,v])=>[k,v.length])));
+  if(status)status.textContent='✓ Передано в клавиатуру: '+Object.values(all).reduce((n,list)=>n+list.length,0)+' кнопок и ответов.';
   return true;
  }catch(e){
   console.error('GTIphonexTools: keyboard sync failed',e);
+  if(status)status.textContent='Ошибка синхронизации: '+(e?.message||'неизвестная ошибка');
   return false;
  }
 }
 function scheduleKeyboardSync(){
  syncKeyboardCommands();
- setTimeout(()=>syncKeyboardCommands(),700);
- setTimeout(()=>syncKeyboardCommands(),1800);
+ [400,1000,2200,4000].forEach(delay=>setTimeout(syncKeyboardCommands,delay));
 }
 window.addEventListener('gtiSharedCommandsReady',scheduleKeyboardSync);
+window.addEventListener('pageshow',()=>{if(document.visibilityState!=='hidden')scheduleKeyboardSync()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')scheduleKeyboardSync()});
 function refreshKeyboardPanel(){
  const status=document.getElementById('keyboardSyncStatus');
  const count=document.getElementById('keyboardCommandCount');

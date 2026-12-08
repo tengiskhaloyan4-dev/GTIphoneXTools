@@ -92,6 +92,31 @@ main{width:100%;max-width:560px;margin:auto;padding:14px 14px 110px}
 .modal p{color:#c4b8ce;font-size:13px;line-height:1.5;margin-bottom:18px}
 .modal button{padding:11px 20px;border:0;border-radius:10px;background:var(--red);font-weight:800}
 input{width:100%;padding:14px;margin-bottom:12px;border-radius:12px;background:#171020;border:1px solid #a65cff;color:white;font:inherit}
+
+.command-section{margin-top:20px;padding-top:16px;border-top:1px solid #a65cff55}
+.command-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.command-section-head strong{font-size:15px}
+.add-command{border:1px solid #ff315b;border-radius:12px;background:#260d22;color:#ff6687;padding:9px 12px;font-size:12px;font-weight:800;white-space:nowrap}
+.command-item{display:flex;align-items:center;gap:10px;padding:13px;margin:9px 0;border:1px solid #a65cff66;border-radius:14px;background:linear-gradient(110deg,#211027,#100c1b)}
+.command-item-main{flex:1;min-width:0;background:none;border:0;text-align:left}
+.command-item-main strong{display:block;font-size:14px}
+.command-item-main small{display:block;color:#bdb1c9;font-size:11px;margin-top:5px;overflow-wrap:anywhere}
+.command-delete{border:1px solid #ff315b66;background:#2b0c1b;color:#ff6687;border-radius:10px;width:34px;height:34px;font-size:18px}
+.command-modal-bg{display:none;position:fixed;inset:0;z-index:60;background:#000d;align-items:center;justify-content:center;padding:18px}
+.command-modal-bg.show{display:flex}
+.command-modal{width:100%;max-width:420px;max-height:88vh;overflow:auto;padding:20px;background:#171020;border:1px solid #ff315b;border-radius:20px;box-shadow:0 0 30px #a65cff33}
+.command-modal h3{font-size:18px;margin-bottom:8px}
+.command-modal .hint{font-size:12px;color:#c4b8ce;line-height:1.5;margin-bottom:15px}
+.command-modal label{display:block;font-size:12px;color:#e8ddec;margin:12px 0 6px}
+.command-modal input,.command-modal textarea{width:100%;padding:12px;border-radius:11px;background:#0d0a17;border:1px solid #8653ad;color:white;font:inherit;font-size:14px;margin:0}
+.command-modal textarea{min-height:90px;resize:vertical}
+.command-modal .modal-buttons{display:flex;gap:9px;margin-top:16px}
+.command-modal .modal-buttons button{flex:1;padding:12px;border-radius:11px;font-weight:800;border:1px solid #ff315b;background:#2c0c22;color:#ff6687}
+.command-modal .modal-buttons button.primary-action{background:linear-gradient(100deg,#a90d42,#5b155f);color:white}
+.command-modal .generated-command{padding:14px;background:#080711;border:1px solid #a65cff77;border-radius:12px;font-size:14px;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap}
+.keyboard-guide{margin-top:14px;padding:14px;border:1px solid #a65cff66;border-radius:14px;background:#130d20;font-size:12px;color:#d4c8df;line-height:1.6}
+.keyboard-guide strong{color:white}
+
 @media(min-width:500px){main{padding-top:22px}.hero{min-height:245px}.card{min-height:135px}}
 </style>
 </head>
@@ -223,6 +248,8 @@ function openTool(id){
  desc.textContent=item.text;
  content.appendChild(desc);
 
+ if(['commands','admin','famwar','teleport'].includes(id)) renderCustomCommands(id,content);
+
  if(id==='replies'){
   const input=document.createElement('input');
   input.placeholder='Напиши свой быстрый ответ...';
@@ -261,6 +288,91 @@ function openTool(id){
  });
  navigate('detail');
 }
+
+function getCustomCommands(category){
+ try{return JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')[category]||[]}catch(e){return []}
+}
+function saveCustomCommands(category,items){
+ let all={};try{all=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')}catch(e){}
+ all[category]=items;localStorage.setItem('gtiCustomCommands',JSON.stringify(all));
+}
+function renderCustomCommands(category,container){
+ const section=document.createElement('div');section.className='command-section';
+ const head=document.createElement('div');head.className='command-section-head';
+ const title=document.createElement('strong');title.textContent='Мои кнопки';
+ const add=document.createElement('button');add.className='add-command';add.textContent='＋ Создать кнопку';add.onclick=()=>openCreateCommand(category);
+ head.append(title,add);section.appendChild(head);
+ const list=document.createElement('div');list.id='customCommandsList';section.appendChild(list);container.appendChild(section);
+ drawCustomCommands(category,list);
+}
+function drawCustomCommands(category,list){
+ list.innerHTML='';const items=getCustomCommands(category);
+ if(!items.length){const empty=document.createElement('p');empty.style.cssText='font-size:12px;color:#a99bb8;padding:8px 2px';empty.textContent='Пока нет своих кнопок. Нажмите «Создать кнопку».';list.appendChild(empty);return;}
+ items.forEach(item=>{
+  const row=document.createElement('div');row.className='command-item';
+  const main=document.createElement('button');main.className='command-item-main';
+  const name=document.createElement('strong');name.textContent=item.name;
+  const preview=document.createElement('small');preview.textContent=item.template;
+  main.append(name,preview);main.onclick=()=>openCommandForm(category,item);
+  const del=document.createElement('button');del.className='command-delete';del.textContent='×';del.setAttribute('aria-label','Удалить кнопку');
+  del.onclick=()=>{saveCustomCommands(category,getCustomCommands(category).filter(x=>x.id!==item.id));drawCustomCommands(category,list)};
+  row.append(main,del);list.appendChild(row);
+ });
+}
+function showCommandModal(title,hint){
+ const bg=document.getElementById('commandModal'),box=document.getElementById('commandModalContent');
+ box.innerHTML='';const h=document.createElement('h3');h.textContent=title;box.appendChild(h);
+ const p=document.createElement('p');p.className='hint';p.textContent=hint;box.appendChild(p);bg.classList.add('show');return box;
+}
+function closeCommandModal(){document.getElementById('commandModal').classList.remove('show')}
+function modalField(box,labelText,placeholder,value='',multiline=false){
+ const label=document.createElement('label');label.textContent=labelText;box.appendChild(label);
+ const field=document.createElement(multiline?'textarea':'input');field.placeholder=placeholder;field.value=value;box.appendChild(field);return field;
+}
+function modalButtons(box,buttons){
+ const wrap=document.createElement('div');wrap.className='modal-buttons';
+ buttons.forEach(b=>{const el=document.createElement('button');el.textContent=b.text;if(b.primary)el.classList.add('primary-action');el.onclick=b.action;wrap.appendChild(el)});box.appendChild(wrap);
+}
+function openCreateCommand(category){
+ const box=showCommandModal('Создать свою кнопку','Укажи название и шаблон команды. Переменные в фигурных скобках автоматически станут полями для заполнения. Например: /mute {id} {time} 2.1 ОП | {inicial}');
+ const name=modalField(box,'Название кнопки','Например: Выдать мут');
+ const template=modalField(box,'Шаблон команды','/mute {id} {time} 2.1 ОП | {inicial}','',true);
+ const note=document.createElement('p');note.className='hint';note.style.marginTop='10px';note.textContent='Поддерживаются {id}, {time} и любые другие переменные. {inicial} необязателен: оставь поле пустым, чтобы не добавлять инициалы.';box.appendChild(note);
+ modalButtons(box,[{text:'Отмена',action:closeCommandModal},{text:'Сохранить кнопку',primary:true,action:()=>{
+  const n=name.value.trim(),t=template.value.trim();
+  if(!n||!t)return showMessage('Заполни название и шаблон команды.');
+  if(!/\\{[a-zA-Zа-яА-Я0-9_]+\\??\\}/.test(t))return showMessage('Добавь хотя бы одну переменную, например {id}.');
+  const items=getCustomCommands(category);items.push({id:String(Date.now()),name:n,template:t});saveCustomCommands(category,items);closeCommandModal();
+  const list=document.getElementById('customCommandsList');if(list)drawCustomCommands(category,list);
+ }}]);
+}
+function getTemplateFields(template){
+ const found=[...template.matchAll(/\\{([a-zA-Zа-яА-Я0-9_]+)(\\?)?\\}/g)];const seen=new Set();
+ return found.map(m=>({token:m[0],key:m[1],optional:!!m[2]||['inicial','initial'].includes(m[1].toLowerCase())})).filter(x=>{if(seen.has(x.key))return false;seen.add(x.key);return true});
+}
+function fieldLabel(key){const k=key.toLowerCase();if(k==='id')return 'ID игрока';if(k==='time')return 'Время';if(k==='inicial'||k==='initial')return 'Инициалы (необязательно)';return key+(key.endsWith('?')?' (необязательно)':'');}
+function openCommandForm(category,item){
+ const fields=getTemplateFields(item.template);const box=showCommandModal(item.name,'Заполни параметры команды. Необязательные поля можно оставить пустыми.');
+ const inputs=[];
+ fields.forEach(f=>{const input=modalField(box,fieldLabel(f.key),f.optional?'Можно оставить пустым':'Введи '+fieldLabel(f.key));inputs.push({field:f,input})});
+ modalButtons(box,[{text:'Отмена',action:closeCommandModal},{text:'Собрать команду',primary:true,action:()=>{
+  let output=item.template;for(const x of inputs){const value=x.input.value.trim();if(!value&&!x.field.optional)return showMessage('Заполни обязательное поле: '+fieldLabel(x.field.key));output=output.split(x.field.token).join(value)}
+  output=output.replace(/\\s*\\|\\s*(?=$)/,'').replace(/[ \\t]{2,}/g,' ').replace(/\\s+([,])/g,'$1').trim();
+  showGeneratedCommand(item.name,output);
+ }}]);
+}
+function showGeneratedCommand(name,output){
+ const box=showCommandModal('Готовая команда',name+' — команда собрана. Скопируй её и вставь в нужное приложение.');
+ const result=document.createElement('div');result.className='generated-command';result.textContent=output;box.appendChild(result);
+ modalButtons(box,[{text:'Закрыть',action:closeCommandModal},{text:'Скопировать',primary:true,action:()=>{copyText(output);closeCommandModal()}}]);
+}
+function openKeyboardSettings(){
+ closeKeyboardWelcome();
+ try{window.location.href='app-settings:'}catch(e){}
+ showMessage('В настройках iPhone открой: Основные → Клавиатура → Клавиатуры → Новые клавиатуры → GTIphonexTools. iOS не разрешает приложению автоматически выбрать стороннюю клавиатуру.');
+}
+function closeKeyboardWelcome(){document.getElementById('keyboardWelcome').classList.remove('show');localStorage.setItem('gtiKeyboardWelcomeSeen','1')}
+function showKeyboardWelcome(){if(!localStorage.getItem('gtiKeyboardWelcomeSeen'))document.getElementById('keyboardWelcome').classList.add('show')}
 
 function renderReplies(){
  const list=document.getElementById('replyList');
@@ -329,9 +441,24 @@ function copyText(text){
  }else showMessage('Копирование недоступно в этом браузере.');
 }
 
+showKeyboardWelcome();
+
 if(selectedLevel){
  document.getElementById('levelValue').textContent=selectedLevel+' уровень';
 }
 </script>
+
+<div class="command-modal-bg" id="commandModal" onclick="if(event.target===this)closeCommandModal()">
+ <div class="command-modal" id="commandModalContent"></div>
+</div>
+<div class="command-modal-bg" id="keyboardWelcome" onclick="if(event.target===this)closeKeyboardWelcome()">
+ <div class="command-modal">
+  <h3>⌨️ Включите GTIphonexTools Keyboard</h3>
+  <p class="hint">Добавьте клавиатуру, чтобы пользоваться ею в игре, Discord, Safari и других приложениях.</p>
+  <div class="keyboard-guide"><strong>Как включить:</strong><br>1. Нажмите «Открыть настройки».<br>2. Перейдите: Основные → Клавиатура → Клавиатуры.<br>3. Нажмите «Новые клавиатуры» и выберите GTIphonexTools.<br>4. При необходимости переключайте клавиатуры кнопкой 🌐.</div>
+  <div class="modal-buttons"><button onclick="closeKeyboardWelcome()">Позже</button><button class="primary-action" onclick="openKeyboardSettings()">Открыть настройки</button></div>
+ </div>
+</div>
+
 </body>
 </html>

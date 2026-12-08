@@ -433,6 +433,25 @@ async function syncKeyboardCommands(){
   return false;
  }
 }
+const DEFAULT_TELEPORTS=[
+ {id:'builtin-tp-tambov',name:'Титульник Тамбова',template:'/pos 2413 -1927 33',spectate:false},
+ {id:'builtin-tp-kurgan',name:'Титульник Кургана',template:'/pos 2283 1386 17',spectate:false},
+ {id:'builtin-tp-orekh',name:'Титульник Ореха',template:'/pos 470 740 23',spectate:false},
+ {id:'builtin-tp-caucasus',name:'Титульник Кавказа',template:'/pos -2323 56 43',spectate:false},
+ {id:'builtin-tp-police-arzamas',name:'Полиция Арзамаса',template:'/pos 167 1254 28',spectate:false},
+ {id:'builtin-tp-hospital-arzamas',name:'Больница Арзамаса',template:'/pos 371 1347 21',spectate:false},
+ {id:'builtin-tp-shop-arzamas',name:'Магазин 24/7 в Арзамасе',template:'/pos 160 747 31',spectate:false}
+];
+function seedDefaultTeleports(){
+ if(localStorage.getItem('gtiDefaultTeleportsSeeded')==='1')return;
+ let all={};try{all=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')}catch(e){}
+ const existing=Array.isArray(all.teleport)?all.teleport:[];
+ const known=new Set(existing.map(item=>item&&item.id).filter(Boolean));
+ all.teleport=existing.concat(DEFAULT_TELEPORTS.filter(item=>!known.has(item.id)));
+ localStorage.setItem('gtiCustomCommands',JSON.stringify(all));
+ localStorage.setItem('gtiDefaultTeleportsSeeded','1');
+}
+seedDefaultTeleports();
 function scheduleKeyboardSync(){
  syncKeyboardCommands();
  [400,1000,2200,4000].forEach(delay=>setTimeout(syncKeyboardCommands,delay));

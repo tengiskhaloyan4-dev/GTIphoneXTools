@@ -38,7 +38,7 @@ unless project.targets.any? { |target| target.name == 'GTKeyboard' }
   group = project.main_group.new_group('GTKeyboard', '../../ios-keyboard')
   source = group.new_file('KeyboardViewController.swift')
   keyboard.source_build_phase.add_file_reference(source)
-  map_resource = group.new_file('GrandMap.jpg.b64')
+  map_resource = group.new_file('GrandMap.jpg')
   keyboard.resources_build_phase.add_file_reference(map_resource)
   keyboard.build_configurations.each do |config|
     config.build_settings['PRODUCT_BUNDLE_IDENTIFIER'] = 'com.gtiphonextools.app.keyboard'

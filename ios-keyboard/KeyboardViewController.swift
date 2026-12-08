@@ -4,7 +4,7 @@ final class KeyboardViewController: UIInputViewController {
     private let appGroup = "group.com.gtiphonextools.shared"
     private let categoryTabs: [(String, String)] = [
         ("Обычный", "commands"), ("Admin", "admin"), ("Fam-War", "famwar"),
-        ("Телепорты", "teleport"), ("Ответы", "replies")
+        ("Телепорты", "teleport"), ("Ответы на репорт", "replies")
     ]
     private var selectedCategory = "commands"
     private var quickValues: [String: String] = ["id": "", "time": "", "inicial": ""]
@@ -32,7 +32,7 @@ final class KeyboardViewController: UIInputViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = UIColor(red: 0.035, green: 0.025, blue: 0.07, alpha: 1)
-        view.heightAnchor.constraint(equalToConstant: 330).isActive = true
+        view.heightAnchor.constraint(equalToConstant: 248).isActive = true
         buildKeyboard()
     }
 
@@ -56,19 +56,19 @@ final class KeyboardViewController: UIInputViewController {
         view.subviews.forEach { $0.removeFromSuperview() }
         let stack = UIStackView()
         stack.axis = .vertical
-        stack.spacing = 6
+        stack.spacing = 3
         stack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(stack)
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 5),
-            stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -5),
-            stack.topAnchor.constraint(equalTo: view.topAnchor, constant: 7),
-            stack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -7)
+            stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 4),
+            stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -4),
+            stack.topAnchor.constraint(equalTo: view.topAnchor, constant: 5),
+            stack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -5)
         ])
 
         let tabsScroll = UIScrollView()
         tabsScroll.showsHorizontalScrollIndicator = false
-        tabsScroll.heightAnchor.constraint(equalToConstant: 34).isActive = true
+        tabsScroll.heightAnchor.constraint(equalToConstant: 27).isActive = true
         let tabs = UIStackView()
         tabs.axis = .horizontal
         tabs.spacing = 5
@@ -87,8 +87,8 @@ final class KeyboardViewController: UIInputViewController {
                 self?.smartMode = false
                 self?.buildKeyboard()
             }
-            button.titleLabel?.font = .systemFont(ofSize: 11, weight: .bold)
-            button.widthAnchor.constraint(greaterThanOrEqualToConstant: title == "Ответы" ? 74 : 62).isActive = true
+            button.titleLabel?.font = .systemFont(ofSize: 10, weight: .bold)
+            button.widthAnchor.constraint(greaterThanOrEqualToConstant: title == "Ответы на репорт" ? 102 : 58).isActive = true
             tabs.addArrangedSubview(button)
         }
         stack.addArrangedSubview(tabsScroll)
@@ -104,14 +104,14 @@ final class KeyboardViewController: UIInputViewController {
                 self?.activeQuickField = key
                 self?.buildKeyboard()
             }
-            button.titleLabel?.font = .systemFont(ofSize: 11, weight: .semibold)
+            button.titleLabel?.font = .systemFont(ofSize: 10, weight: .semibold)
             fields.addArrangedSubview(button)
         }
         stack.addArrangedSubview(fields)
 
         let commandsScroll = UIScrollView()
         commandsScroll.showsVerticalScrollIndicator = true
-        commandsScroll.heightAnchor.constraint(equalToConstant: 62).isActive = true
+        commandsScroll.heightAnchor.constraint(equalToConstant: 38).isActive = true
         let commands = UIStackView()
         commands.axis = .horizontal
         commands.spacing = 6
@@ -127,8 +127,8 @@ final class KeyboardViewController: UIInputViewController {
         for item in savedCommands() {
             let name = item["name"] as? String ?? "Кнопка"
             let button = makeKey(name, special: true) { [weak self] in self?.runCommand(item) }
-            button.titleLabel?.font = .systemFont(ofSize: 12, weight: .semibold)
-            button.widthAnchor.constraint(greaterThanOrEqualToConstant: 82).isActive = true
+            button.titleLabel?.font = .systemFont(ofSize: 11, weight: .semibold)
+            button.widthAnchor.constraint(greaterThanOrEqualToConstant: 72).isActive = true
             commands.addArrangedSubview(button)
         }
         if let playerID = pendingSpectateID {
@@ -163,8 +163,8 @@ final class KeyboardViewController: UIInputViewController {
             actions.spacing = 6
             let next = makeKey(smartFieldIndex == smartFields.count - 1 ? "Готово ✓" : "Далее →", special: true) { [weak self] in self?.completeSmartField() }
             let skip = makeKey("Пропустить", special: true) { [weak self] in self?.skipSmartField() }
-            next.heightAnchor.constraint(equalToConstant: 29).isActive = true
-            skip.heightAnchor.constraint(equalToConstant: 29).isActive = true
+            next.heightAnchor.constraint(equalToConstant: 26).isActive = true
+            skip.heightAnchor.constraint(equalToConstant: 26).isActive = true
             actions.addArrangedSubview(next)
             if field.optional { actions.addArrangedSubview(skip) }
             stack.addArrangedSubview(actions)
@@ -174,8 +174,9 @@ final class KeyboardViewController: UIInputViewController {
         for keys in rows {
             let row = UIStackView()
             row.axis = .horizontal
-            row.spacing = 4
+            row.spacing = 3
             row.distribution = .fillEqually
+            row.heightAnchor.constraint(equalToConstant: 30).isActive = true
             for key in keys {
                 let shown = isShifted && !isNumbers ? key.uppercased() : key
                 row.addArrangedSubview(makeKey(shown, special: ["⇧","⌫"].contains(key), action: { [weak self] in self?.handle(key) }))
@@ -189,7 +190,8 @@ final class KeyboardViewController: UIInputViewController {
         for (key, width) in [("123", 42.0), ("🌐", 38.0), ("😊", 38.0), ("space", 150.0), ("↵", 42.0)] {
             let title = key == "space" ? "English" : key
             let button = makeKey(title, special: true) { [weak self] in self?.handle(key) }
-            button.widthAnchor.constraint(greaterThanOrEqualToConstant: width).isActive = true
+            button.widthAnchor.constraint(greaterThanOrEqualToConstant: width * 0.85).isActive = true
+            button.heightAnchor.constraint(equalToConstant: 32).isActive = true
             bottom.addArrangedSubview(button)
         }
         stack.addArrangedSubview(bottom)
@@ -198,12 +200,12 @@ final class KeyboardViewController: UIInputViewController {
     private func makeKey(_ title: String, special: Bool, action: @escaping () -> Void) -> UIButton {
         let button = UIButton(type: .system)
         button.setTitle(title, for: .normal)
-        button.titleLabel?.font = .systemFont(ofSize: 16, weight: .medium)
+        button.titleLabel?.font = .systemFont(ofSize: 14, weight: .medium)
         button.setTitleColor(.white, for: .normal)
         button.backgroundColor = special
             ? UIColor(red: 0.25, green: 0.10, blue: 0.34, alpha: 1)
             : UIColor(red: 0.12, green: 0.10, blue: 0.17, alpha: 1)
-        button.layer.cornerRadius = 7
+        button.layer.cornerRadius = 6
         button.layer.borderWidth = 1
         button.layer.borderColor = UIColor(red: 0.65, green: 0.30, blue: 1, alpha: 0.42).cgColor
         button.addAction(UIAction { _ in action() }, for: .touchUpInside)

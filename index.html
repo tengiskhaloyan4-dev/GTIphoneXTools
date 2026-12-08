@@ -330,6 +330,7 @@ function scheduleKeyboardSync(){
 }
 document.addEventListener('DOMContentLoaded',scheduleKeyboardSync);
 window.addEventListener('capacitorDidLoad',scheduleKeyboardSync);
+scheduleKeyboardSync();
 
 function saveCustomCommands(category,items){
  let all={};try{all=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')}catch(e){}

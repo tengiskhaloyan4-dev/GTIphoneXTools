@@ -304,9 +304,16 @@ function openTool(id){
 function getCustomCommands(category){
  try{return JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')[category]||[]}catch(e){return []}
 }
+function syncKeyboardCommands(){
+ try{
+  const all=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}');
+  const plugin=window.Capacitor?.Plugins?.SharedCommands;
+  if(plugin?.save)plugin.save({json:JSON.stringify(all)}).catch(()=>{});
+ }catch(e){}
+}
 function saveCustomCommands(category,items){
  let all={};try{all=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')}catch(e){}
- all[category]=items;localStorage.setItem('gtiCustomCommands',JSON.stringify(all));
+ all[category]=items;localStorage.setItem('gtiCustomCommands',JSON.stringify(all));syncKeyboardCommands();
 }
 function renderCustomCommands(category,container){
  const section=document.createElement('div');section.className='command-section';
@@ -350,11 +357,19 @@ function openCreateCommand(category){
  const name=modalField(box,'Название кнопки','Например: Выдать мут');
  const template=modalField(box,'Шаблон команды','/mute {id} {time} 2.1 ОП | {inicial}','',true);
  const note=document.createElement('p');note.className='hint';note.style.marginTop='10px';note.textContent='Поддерживаются {id}, {time} и любые другие переменные. {inicial} необязателен: оставь поле пустым, чтобы не добавлять инициалы.';box.appendChild(note);
+ const specLabel=document.createElement('label');specLabel.textContent='Зайти в спек после ответа?';box.appendChild(specLabel);
+ const specChoice=document.createElement('div');specChoice.className='modal-buttons';
+ let spectate=false;
+ const noBtn=document.createElement('button');noBtn.textContent='Нет';noBtn.classList.add('primary-action');
+ const yesBtn=document.createElement('button');yesBtn.textContent='Да';
+ noBtn.onclick=()=>{spectate=false;noBtn.classList.add('primary-action');yesBtn.classList.remove('primary-action')};
+ yesBtn.onclick=()=>{spectate=true;yesBtn.classList.add('primary-action');noBtn.classList.remove('primary-action')};
+ specChoice.append(noBtn,yesBtn);box.appendChild(specChoice);
  modalButtons(box,[{text:'Отмена',action:closeCommandModal},{text:'Сохранить кнопку',primary:true,action:()=>{
   const n=name.value.trim(),t=template.value.trim();
   if(!n||!t)return showMessage('Заполни название и шаблон команды.');
   if(!/\{[a-zA-Zа-яА-Я0-9_]+\??\}/.test(t))return showMessage('Добавь хотя бы одну переменную, например {id}.');
-  const items=getCustomCommands(category);items.push({id:String(Date.now()),name:n,template:t});saveCustomCommands(category,items);closeCommandModal();
+  const items=getCustomCommands(category);items.push({id:String(Date.now()),name:n,template:t,spectate});saveCustomCommands(category,items);closeCommandModal();
   const list=document.getElementById('customCommandsList');if(list)drawCustomCommands(category,list);
  }}]);
 }
@@ -385,6 +400,9 @@ function openKeyboardSettings(){
 }
 function closeKeyboardWelcome(){document.getElementById('keyboardWelcome').classList.remove('show');localStorage.setItem('gtiKeyboardWelcomeSeen','1')}
 function showKeyboardWelcome(){if(!localStorage.getItem('gtiKeyboardWelcomeSeen'))document.getElementById('keyboardWelcome').classList.add('show')}
+
+// Push existing saved buttons to the native keyboard whenever the app opens.
+syncKeyboardCommands();
 
 function renderReplies(){
  const list=document.getElementById('replyList');

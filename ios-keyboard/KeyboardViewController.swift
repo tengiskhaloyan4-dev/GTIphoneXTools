@@ -84,17 +84,24 @@ final class KeyboardViewController: UIInputViewController {
         if let constraint = keyboardHeightConstraint { constraint.constant = keyboardHeight }
         else {
             let constraint = view.heightAnchor.constraint(equalToConstant: keyboardHeight)
-            constraint.priority = .defaultHigh
+            constraint.priority = UILayoutPriority(999)
             constraint.isActive = true
             keyboardHeightConstraint = constraint
         }
+        if let inputView = view as? UIInputView { inputView.allowsSelfSizing = true }
+        preferredContentSize = CGSize(width: view.bounds.width, height: keyboardHeight)
+        view.invalidateIntrinsicContentSize()
     }
 
     private func savedObject() -> [String: [[String: Any]]] {
         guard let raw = UserDefaults(suiteName: appGroup)?.string(forKey: "commands"),
               let data = raw.data(using: .utf8),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: [[String: Any]]] else { return [:] }
-        return object
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
+        var result: [String: [[String: Any]]] = [:]
+        for (key, value) in object {
+            if let items = value as? [[String: Any]] { result[key] = items }
+        }
+        return result
     }
 
     private func savedCommands() -> [[String: Any]] {

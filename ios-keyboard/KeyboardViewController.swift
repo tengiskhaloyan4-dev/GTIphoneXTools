@@ -327,7 +327,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func buildTeleportMap(in stack: UIStackView) {
-        let side = min(max(UIScreen.main.bounds.width - 18, 190), 250)
+        let side = min(max(UIScreen.main.bounds.width - 18, 155), 175)
         let container = UIView()
         container.heightAnchor.constraint(equalToConstant: side + 4).isActive = true
 
@@ -368,16 +368,8 @@ final class KeyboardViewController: UIInputViewController {
         }
         stack.addArrangedSubview(container)
 
-        let hint = UILabel()
-        hint.text = "Нажми на место на карте • масштабируй двумя пальцами"
-        hint.textColor = UIColor(white: 0.78, alpha: 1)
-        hint.font = .systemFont(ofSize: 10, weight: .medium)
-        hint.textAlignment = .center
-        hint.heightAnchor.constraint(equalToConstant: 16).isActive = true
-        stack.addArrangedSubview(hint)
-
         let coordinate = UILabel()
-        coordinate.text = "Выбери точку на карте"
+        coordinate.text = "Коснись карты, чтобы выбрать /pos"
         coordinate.textColor = .white
         coordinate.font = .systemFont(ofSize: 12, weight: .semibold)
         coordinate.textAlignment = .center

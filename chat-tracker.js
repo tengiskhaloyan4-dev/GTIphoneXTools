@@ -1,6 +1,6 @@
 /* GTIphonexTools chat tracker: server-wide report parsing, no target player ID */
 let chatTrackerConfig = {
-  version: 2, enabled: false,
+  version: 3, enabled: false,
   widget: { size: "medium", opacity: 0.94, position: "bottom-right" },
   adminNick: "",
   patterns: {
@@ -52,16 +52,17 @@ function renderChatTrackerWidget() {
   widget.style.opacity = String(chatTrackerConfig.widget.opacity || 0.94);
   widget.innerHTML = '<div class="tracker-head"><b>ЧАТ-ТРЕКЕР</b><span>'+(chatTrackerConfig.enabled?"● ВКЛ":"○ ВЫКЛ")+'</span></div>'+
     '<div class="tracker-widget-note">Репорты: '+chatTrackerStats.answered+'<br>Наказания: '+chatTrackerStats.punishments+'<br>Формы: '+chatTrackerStats.forms+'</div>'+
-    '<div class="tracker-widget-note">'+(chatTrackerConfig.adminNick ? "Администратор: "+escapeTrackerValue(chatTrackerConfig.adminNick) : "Укажи ник администратора")+'</div>';
+    '<div class="tracker-widget-note">'+(chatTrackerConfig.adminNick ? "Серверный режим без ID игроков")+'</div>';
 }
 function renderChatTrackerSettings(container) {
   resetTrackerDayIfNeeded();
   const panel=document.createElement("div"); panel.className="tracker-setting-panel";
   const intro=document.createElement("p"); intro.style.cssText="font-size:12px;color:#cdebd9;line-height:1.5";
-  intro.textContent="Трекер рассчитан на весь сервер: он не привязывается к одному игроку или его ID. Укажи только ник администратора, чью работу считать. Игроки и их ID будут извлекаться из строк чата автоматически.";
+  intro.textContent="Трекер не требует вводить ID игроков или постоянно менять ник. Он должен анализировать события всего чата, связывать репорты с ответами и предлагать готовые ответы с клавиатуры.";
   panel.appendChild(intro);
-  const label=document.createElement("label"); label.textContent="Ник администратора"; panel.appendChild(label);
-  const admin=document.createElement("input"); admin.placeholder="Точный ник администратора"; admin.value=chatTrackerConfig.adminNick||""; panel.appendChild(admin);
+  const mode=document.createElement("div");mode.style.cssText="padding:12px;border:1px solid #35d98155;border-radius:12px;margin-top:12px;line-height:1.5;font-size:12px";
+  mode.innerHTML="<b>Режим отслеживания экрана</b><br>Автозапуск трансляции и распознавание экрана ещё не подключены. iOS требует отдельное ReplayKit-расширение и подтверждение запуска трансляции пользователем.";
+  panel.appendChild(mode);
   const sizeLabel=document.createElement("label"); sizeLabel.textContent="Размер индикатора"; panel.appendChild(sizeLabel);
   const size=document.createElement("select");
   [["small","Маленький"],["medium","Средний"],["large","Большой"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;size.appendChild(o);});
@@ -73,8 +74,8 @@ function renderChatTrackerSettings(container) {
   panel.appendChild(stats);
   const inputLabel=document.createElement("label");inputLabel.textContent="Проверка/импорт сообщений чата";panel.appendChild(inputLabel);
   const transcript=document.createElement("textarea");transcript.rows=5;transcript.placeholder="Вставь сюда скопированные строки чата для распознавания…";transcript.style.cssText="width:100%;padding:12px;border-radius:10px;background:#080f0c;border:1px solid #35b97888;color:white;font:inherit";panel.appendChild(transcript);
-  const parse=document.createElement("button");parse.className="tracker-save";parse.textContent="Распознать сообщения";parse.onclick=()=>{if(!chatTrackerConfig.adminNick.trim()){showMessage("Сначала укажи ник администратора.");return;}const result=processTrackerTranscript(transcript.value);saveChatTrackerStats();renderChatTrackerWidget();stats.innerHTML="<b>Статистика за сегодня</b><br>Отвеченных репортов: <b>"+chatTrackerStats.answered+"</b><br>Выданных наказаний: <b>"+chatTrackerStats.punishments+"</b><br>Принятых форм от мл. адм.: <b>"+chatTrackerStats.forms+"</b>";showMessage("Проверено строк: "+result.lines+". Новых событий: "+result.added+".");};panel.appendChild(parse);
-  const save=document.createElement("button");save.className="tracker-save";save.style.marginTop="8px";save.textContent="Сохранить настройки";save.onclick=()=>{chatTrackerConfig.adminNick=admin.value.trim();chatTrackerConfig.widget.size=size.value;chatTrackerConfig.widget.opacity=Number(opacity.value);saveChatTrackerConfig();renderChatTrackerWidget();showMessage("Настройки чат-трекера сохранены.");};panel.appendChild(save);
+  const parse=document.createElement("button");parse.className="tracker-save";parse.textContent="Распознать сообщения";parse.onclick=()=>{const result=processTrackerTranscript(transcript.value);saveChatTrackerStats();renderChatTrackerWidget();stats.innerHTML="<b>Статистика за сегодня</b><br>Отвеченных репортов: <b>"+chatTrackerStats.answered+"</b><br>Выданных наказаний: <b>"+chatTrackerStats.punishments+"</b><br>Принятых форм от мл. адм.: <b>"+chatTrackerStats.forms+"</b>";showMessage("Проверено строк: "+result.lines+". Новых событий: "+result.added+".");};panel.appendChild(parse);
+  const save=document.createElement("button");save.className="tracker-save";save.style.marginTop="8px";save.textContent="Сохранить настройки";save.onclick=()=>{chatTrackerConfig.widget.size=size.value;chatTrackerConfig.widget.opacity=Number(opacity.value);saveChatTrackerConfig();renderChatTrackerWidget();showMessage("Настройки чат-трекера сохранены.");};panel.appendChild(save);
   const note=document.createElement("p");note.style.cssText="font-size:11px;color:#b8c8bf;line-height:1.5;margin-top:12px";note.textContent="Важно: автоматическая видеотрансляция и OCR ещё не подключены. Сейчас работает обработка вставленного текста. Трекер не должен выдавать неподтверждённые цифры за автоматическую статистику.";panel.appendChild(note);
   container.appendChild(panel);
 }
@@ -82,10 +83,10 @@ function processTrackerTranscript(raw) {
   resetTrackerDayIfNeeded();
   const lines=String(raw||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
   let added=0;
-  const nick=chatTrackerConfig.adminNick.toLocaleLowerCase();
+  const nick=(chatTrackerConfig.adminNick||'').toLocaleLowerCase();
   for(const line of lines) {
     const normalized=line.toLocaleLowerCase();
-    if(!normalized.includes(nick)) continue;
+    if(nick && !normalized.includes(nick)) continue;
     const id=line.trim();
     if(chatTrackerStats.seen.includes(id)) continue;
     let type="";

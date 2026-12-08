@@ -276,6 +276,7 @@ function openTool(id){
    const replies=JSON.parse(localStorage.getItem('gtiReplies')||'[]');
    replies.push(value);
    localStorage.setItem('gtiReplies',JSON.stringify(replies));
+   scheduleKeyboardSync();
    input.value='';
    renderReplies();
   };
@@ -304,18 +305,35 @@ function openTool(id){
 function getCustomCommands(category){
  try{return JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')[category]||[]}catch(e){return []}
 }
-function syncKeyboardCommands(){
+async function syncKeyboardCommands(){
  try{
   const all=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}');
   const replies=JSON.parse(localStorage.getItem('gtiReplies')||'[]');
   all.replies=replies.map((template,index)=>({id:'reply-'+index,name:'Ответ '+(index+1),template,spectate:false}));
   const plugin=window.Capacitor?.Plugins?.SharedCommands;
-  if(plugin?.save)plugin.save({json:JSON.stringify(all)}).catch(()=>{});
- }catch(e){}
+  if(!plugin?.save){
+   console.warn('GTIphonexTools: SharedCommands native plugin is not ready yet.');
+   return false;
+  }
+  await plugin.save({json:JSON.stringify(all)});
+  console.info('GTIphonexTools: keyboard commands synced.');
+  return true;
+ }catch(e){
+  console.error('GTIphonexTools: keyboard sync failed',e);
+  return false;
+ }
 }
+function scheduleKeyboardSync(){
+ syncKeyboardCommands();
+ setTimeout(()=>syncKeyboardCommands(),700);
+ setTimeout(()=>syncKeyboardCommands(),1800);
+}
+document.addEventListener('DOMContentLoaded',scheduleKeyboardSync);
+window.addEventListener('capacitorDidLoad',scheduleKeyboardSync);
+
 function saveCustomCommands(category,items){
  let all={};try{all=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')}catch(e){}
- all[category]=items;localStorage.setItem('gtiCustomCommands',JSON.stringify(all));syncKeyboardCommands();
+ all[category]=items;localStorage.setItem('gtiCustomCommands',JSON.stringify(all));scheduleKeyboardSync();
 }
 function renderCustomCommands(category,container){
  const section=document.createElement('div');section.className='command-section';
@@ -371,7 +389,7 @@ function openCreateCommand(category){
   const n=name.value.trim(),t=template.value.trim();
   if(!n||!t)return showMessage('Заполни название и шаблон команды.');
   if(!/\{[a-zA-Zа-яА-Я0-9_]+\??\}/.test(t))return showMessage('Добавь хотя бы одну переменную, например {id}.');
-  const items=getCustomCommands(category);items.push({id:String(Date.now()),name:n,template:t,spectate});saveCustomCommands(category,items);closeCommandModal();
+  const items=getCustomCommands(category);items.push({id:String(Date.now()),name:n,template:t,spectate});saveCustomCommands(category,items);scheduleKeyboardSync();closeCommandModal();
   const list=document.getElementById('customCommandsList');if(list)drawCustomCommands(category,list);
  }}]);
 }

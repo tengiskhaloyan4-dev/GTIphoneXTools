@@ -95,7 +95,10 @@ final class KeyboardViewController: UIInputViewController {
 
     private func applySavedKeyboardHeight() {
         let saved = UserDefaults(suiteName: appGroup)?.integer(forKey: "keyboardHeight") ?? 280
-        keyboardHeight = CGFloat(min(max(saved == 0 ? 280 : saved, 220), 360))
+        // Give the square teleport map enough vertical room while keeping the other tabs unchanged.
+        keyboardHeight = selectedCategory == "teleport"
+            ? 360
+            : CGFloat(min(max(saved == 0 ? 280 : saved, 220), 360))
         if let constraint = keyboardHeightConstraint { constraint.constant = keyboardHeight }
         else {
             let constraint = view.heightAnchor.constraint(equalToConstant: keyboardHeight)
@@ -170,6 +173,7 @@ final class KeyboardViewController: UIInputViewController {
             let button = makeKey(title, special: selectedCategory == key) { [weak self] in
                 self?.selectedCategory = key
                 self?.smartMode = false
+                self?.applySavedKeyboardHeight()
                 self?.buildKeyboard()
             }
             button.titleLabel?.font = .systemFont(ofSize: 10, weight: .bold)
@@ -330,7 +334,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func buildTeleportMap(in stack: UIStackView) {
         let mapWidth = max(UIScreen.main.bounds.width - 12, 280)
-        let mapHeight: CGFloat = 180
+        let mapHeight = min(mapWidth, 260)
         let container = UIView()
         container.heightAnchor.constraint(equalToConstant: mapHeight + 4).isActive = true
 
@@ -356,6 +360,7 @@ final class KeyboardViewController: UIInputViewController {
             imageView.frame = CGRect(x: (mapWidth - mapHeight) / 2, y: 0, width: mapHeight, height: mapHeight)
             imageView.contentMode = .scaleAspectFit
             imageView.backgroundColor = .black
+            imageView.autoresizingMask = []
             imageView.layer.magnificationFilter = .trilinear
             imageView.layer.minificationFilter = .trilinear
             imageView.isUserInteractionEnabled = true

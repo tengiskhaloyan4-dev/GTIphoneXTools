@@ -122,5 +122,4 @@ function renderChatTrackerSettings(container) {
   container.appendChild(panel);
 }
 
-document.addEventListener("DOMContentLoaded", loadChatTrackerConfig);
 loadChatTrackerConfig();

@@ -61,6 +61,14 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
+      - name: Verify embedded keyboard extension
+        run: |
+          APP="build/DerivedData/Build/Products/Release-iphoneos/App.app"
+          EXT="$APP/PlugIns/GTKeyboard.appex"
+          test -d "$EXT"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$EXT/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$EXT/Info.plist"
+          grep -q 'GTBridgeViewController' ios/App/App/Base.lproj/Main.storyboard || grep -R -q 'GTBridgeViewController' ios/App/App
       - name: Package unsigned IPA
         run: |
           mkdir -p build/Payload

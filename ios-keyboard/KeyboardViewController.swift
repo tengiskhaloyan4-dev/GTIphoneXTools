@@ -22,6 +22,8 @@ final class KeyboardViewController: UIInputViewController {
     private var keyboardHeightConstraint: NSLayoutConstraint?
     private var sharedSettingsTimer: Timer?
     private var lastSharedCommands = ""
+    private var lastTrackerReport = ""
+    private var trackerReport: [String: Any]?
     private let letters = [
         ["q","w","e","r","t","y","u","i","o","p"],
         ["a","s","d","f","g","h","j","k","l"],
@@ -60,6 +62,12 @@ final class KeyboardViewController: UIInputViewController {
             let defaults = UserDefaults(suiteName: self.appGroup)
             let commands = defaults?.string(forKey: "commands") ?? ""
             let height = defaults?.integer(forKey: "keyboardHeight") ?? 280
+            let report = defaults?.string(forKey: "trackerReport") ?? ""
+            let reportChanged = report != self.lastTrackerReport
+            if reportChanged {
+                self.lastTrackerReport = report
+                self.trackerReport = self.decodeTrackerReport(report)
+            }
             let normalizedHeight = min(max(height == 0 ? 280 : height, 220), 360)
             let heightChanged = CGFloat(normalizedHeight) != self.keyboardHeight
             let commandsChanged = commands != self.lastSharedCommands
@@ -69,13 +77,16 @@ final class KeyboardViewController: UIInputViewController {
             if heightChanged {
                 self.applySavedKeyboardHeight()
             }
-            if commandsChanged || heightChanged {
+            if commandsChanged || heightChanged || reportChanged {
                 self.buildKeyboard()
             }
         }
         if let commands = UserDefaults(suiteName: appGroup)?.string(forKey: "commands") {
             lastSharedCommands = commands
         }
+        let report = UserDefaults(suiteName: appGroup)?.string(forKey: "trackerReport") ?? ""
+        lastTrackerReport = report
+        trackerReport = decodeTrackerReport(report)
     }
 
     private func applySavedKeyboardHeight() {
@@ -91,6 +102,18 @@ final class KeyboardViewController: UIInputViewController {
         if let inputView = view as? UIInputView { inputView.allowsSelfSizing = true }
         preferredContentSize = CGSize(width: view.bounds.width, height: keyboardHeight)
         view.invalidateIntrinsicContentSize()
+    }
+
+    private func decodeTrackerReport(_ raw: String) -> [String: Any]? {
+        guard !raw.isEmpty, let data = raw.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let id = object["id"] as? String, !id.isEmpty,
+              let text = object["text"] as? String, !text.isEmpty else { return nil }
+        return object
+    }
+
+    private func insertTrackerCommand(_ command: String) {
+        textDocumentProxy.insertText(command)
     }
 
     private func savedObject() -> [String: [[String: Any]]] {
@@ -148,6 +171,35 @@ final class KeyboardViewController: UIInputViewController {
             tabs.addArrangedSubview(button)
         }
         stack.addArrangedSubview(tabsScroll)
+
+        if let report = trackerReport,
+           let playerID = report["id"] as? String,
+           let reportText = report["text"] as? String {
+            let banner = UILabel()
+            banner.numberOfLines = 2
+            banner.text = "🟢 Новый репорт от игрока (\\(playerID)): \\(reportText)"
+            banner.textColor = .white
+            banner.font = .systemFont(ofSize: 11, weight: .semibold)
+            banner.backgroundColor = UIColor(red: 0.08, green: 0.48, blue: 0.25, alpha: 1)
+            banner.layer.cornerRadius = 7
+            banner.clipsToBounds = true
+            banner.textAlignment = .center
+            stack.addArrangedSubview(banner)
+            let suggestions = UIStackView()
+            suggestions.axis = .horizontal
+            suggestions.spacing = 5
+            suggestions.distribution = .fillEqually
+            let answer = report["answer"] as? String ?? "Приветствую! Сейчас рассмотрю Ваш репорт."
+            let ansButton = makeTrackerKey("/ans \\(playerID) \\(answer)") { [weak self] in
+                self?.insertTrackerCommand("/ans \\(playerID) \\(answer)")
+            }
+            let specButton = makeTrackerKey("/sp \\(playerID)") { [weak self] in
+                self?.insertTrackerCommand("/sp \\(playerID)")
+            }
+            suggestions.addArrangedSubview(ansButton)
+            suggestions.addArrangedSubview(specButton)
+            stack.addArrangedSubview(suggestions)
+        }
 
         let fields = UIStackView()
         fields.axis = .horizontal
@@ -251,6 +303,20 @@ final class KeyboardViewController: UIInputViewController {
             bottom.addArrangedSubview(button)
         }
         stack.addArrangedSubview(bottom)
+    }
+
+    private func makeTrackerKey(_ title: String, action: @escaping () -> Void) -> UIButton {
+        let button = UIButton(type: .system)
+        button.setTitle(title, for: .normal)
+        button.titleLabel?.font = .systemFont(ofSize: 10, weight: .bold)
+        button.titleLabel?.numberOfLines = 2
+        button.setTitleColor(.white, for: .normal)
+        button.backgroundColor = UIColor(red: 0.08, green: 0.42, blue: 0.22, alpha: 1)
+        button.layer.cornerRadius = 7
+        button.layer.borderWidth = 1
+        button.layer.borderColor = UIColor(red: 0.25, green: 0.9, blue: 0.5, alpha: 0.8).cgColor
+        button.addAction(UIAction { _ in action() }, for: .touchUpInside)
+        return button
     }
 
     private func makeKey(_ title: String, special: Bool, action: @escaping () -> Void) -> UIButton {

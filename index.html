@@ -610,8 +610,11 @@ function openKeyboardSettings(){
 function closeKeyboardWelcome(){document.getElementById('keyboardWelcome').classList.remove('show');localStorage.setItem('gtiKeyboardWelcomeSeen','1')}
 function showKeyboardWelcome(){if(!localStorage.getItem('gtiKeyboardWelcomeSeen'))document.getElementById('keyboardWelcome').classList.add('show')}
 
-// Push existing saved buttons to the native keyboard whenever the app opens.
-syncKeyboardCommands();
+// Push commands after the native bridge reports readiness; retry on app return too.
+window.addEventListener('gtiSharedCommandsReady',scheduleKeyboardSync);
+window.addEventListener('pageshow',scheduleKeyboardSync);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleKeyboardSync();});
+scheduleKeyboardSync();
 
 function renderReplies(){
  const list=document.getElementById('replyList');

@@ -1,22 +1,6 @@
 
 import UIKit
 
-private final class InputModeSwitchButton: UIButton {
-    weak var inputController: UIInputViewController?
-
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        super.touchesBegan(touches, with: event)
-        guard let event else { return }
-        inputController?.handleInputModeList(from: self, with: event)
-    }
-
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        super.touchesEnded(touches, with: event)
-        guard let event else { return }
-        inputController?.handleInputModeList(from: self, with: event)
-    }
-}
-
 final class KeyboardViewController: UIInputViewController {
     private let appGroup = "group.com.gtiphonextools.shared"
 
@@ -844,13 +828,14 @@ final class KeyboardViewController: UIInputViewController {
         _ title: String,
         action: @escaping () -> Void
     ) -> UIButton {
-        let button: UIButton
+        let button = UIButton(type: .system)
+
         if title == "🌐" {
-            let switchButton = InputModeSwitchButton(type: .system)
-            switchButton.inputController = self
-            button = switchButton
-        } else {
-            button = UIButton(type: .system)
+            button.addTarget(
+                self,
+                action: #selector(handleInputModeList(from:with:)),
+                for: .allTouchEvents
+            )
         }
 
         button.setTitle(title, for: .normal)
@@ -871,10 +856,18 @@ final class KeyboardViewController: UIInputViewController {
             red: 0.25, green: 0.9, blue: 0.5, alpha: 0.8
         ).cgColor
 
-        button.addAction(
-            UIAction { _ in action() },
-            for: .touchUpInside
-        )
+        if title == "🌐" {
+            button.addTarget(
+                self,
+                action: #selector(handleInputModeList(from:with:)),
+                for: .allTouchEvents
+            )
+        } else {
+            button.addAction(
+                UIAction { _ in action() },
+                for: .touchUpInside
+            )
+        }
 
         return button
     }

@@ -1091,7 +1091,7 @@ final class KeyboardViewController: UIInputViewController {
                 buildKeyboard()
 
             case "🌐":
-                advanceToNextInputMode()
+                break
 
             case "😊":
                 smartInput.append("😊")
@@ -1137,7 +1137,7 @@ final class KeyboardViewController: UIInputViewController {
                 buildKeyboard()
 
             case "🌐":
-                advanceToNextInputMode()
+                break
 
             case "😊":
                 quickValues[activeQuickField, default: ""] += "😊"
@@ -1176,7 +1176,7 @@ final class KeyboardViewController: UIInputViewController {
             buildKeyboard()
 
         case "🌐":
-            advanceToNextInputMode()
+                break
 
         case "😊":
             textDocumentProxy.insertText("😊")

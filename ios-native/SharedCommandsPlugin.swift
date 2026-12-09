@@ -28,7 +28,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func saveKeyboardSettings(_ call: CAPPluginCall) {
-        let height = min(max(call.getInt("height") ?? 280, 220), 360)
+        let height = min(max(call.getInt("height") ?? 220, 210), 220)
         guard let defaults = UserDefaults(suiteName: "group.com.gtiphonextools.shared") else {
             call.reject("App Group is unavailable")
             return

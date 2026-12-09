@@ -101,7 +101,7 @@ input{width:100%;padding:14px;margin-bottom:12px;border-radius:12px;background:#
 .command-item-main{flex:1;min-width:0;background:none;border:0;text-align:left}
 .command-item-main strong{display:block;font-size:14px}
 .command-item-main small{display:block;color:#bdb1c9;font-size:11px;margin-top:5px;overflow-wrap:anywhere}
-.command-delete{border:1px solid #ff315b66;background:#2b0c1b;color:#ff6687;border-radius:10px;width:34px;height:34px;font-size:18px}
+.command-delete,.command-edit{border:1px solid #ff315b66;background:#2b0c1b;color:#ff6687;border-radius:10px;width:34px;height:34px;font-size:16px;flex:0 0 34px}.command-edit{border-color:#a65cff88;background:#1d1230;color:#d6b7ff}
 .command-modal-bg{display:none;position:fixed;inset:0;z-index:60;background:#000d;align-items:center;justify-content:center;padding:18px}
 .command-modal-bg.show{display:flex}
 .command-modal{width:100%;max-width:420px;max-height:88vh;overflow:auto;padding:20px;background:#171020;border:1px solid #ff315b;border-radius:20px;box-shadow:0 0 30px #a65cff33}
@@ -404,18 +404,20 @@ function getCustomCommands(category){
  try{return JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')[category]||[]}catch(e){return []}
 }
 function readKeyboardCommandData(){
- let all={};let replies=[];
- try{all=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')}catch(e){}
+ let stored={};let replies=[];
+ try{stored=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')}catch(e){}
  try{replies=JSON.parse(localStorage.getItem('gtiReplies')||'[]')}catch(e){}
+ const all={};
  ['commands','admin','famwar','teleport'].forEach(key=>{
-  if(!Array.isArray(all[key]))all[key]=[];
-  all[key]=all[key].filter(item=>item&&typeof item==='object'&&typeof item.template==='string')
+  const items=Array.isArray(stored?.[key])?stored[key]:[];
+  all[key]=items.filter(item=>item&&typeof item==='object'&&typeof item.template==='string')
    .map((item,index)=>({id:String(item.id||key+'-'+index),name:String(item.name||'Кнопка '+(index+1)),template:item.template,spectate:!!item.spectate}));
  });
  all.replies=(Array.isArray(replies)?replies:[]).filter(x=>typeof x==='string'&&x.trim())
   .map((template,index)=>({id:'reply-'+index,name:'Ответ '+(index+1),template,spectate:false}));
  return all;
 }
+
 // Serialize writes to the shared App Group so rapid edits cannot overwrite
 // a newer command list with an older in-flight save.
 let keyboardSyncQueue=Promise.resolve();
@@ -468,13 +470,16 @@ function seedDefaultTeleports(){
  localStorage.setItem('gtiDefaultTeleportsSeeded','1');
 }
 seedDefaultTeleports();
+let keyboardSyncRetryTimers=[];
 function scheduleKeyboardSync(){
- syncKeyboardCommands();
- [400,1000,2200,4000].forEach(delay=>setTimeout(syncKeyboardCommands,delay));
+ keyboardSyncRetryTimers.forEach(timer=>clearTimeout(timer));
+ keyboardSyncRetryTimers=[];
+ syncKeyboardCommands().then(ok=>{
+  if(ok)return;
+  [800,2000].forEach(delay=>keyboardSyncRetryTimers.push(setTimeout(()=>syncKeyboardCommands(),delay)));
+ });
 }
-window.addEventListener('gtiSharedCommandsReady',scheduleKeyboardSync);
-window.addEventListener('pageshow',()=>{if(document.visibilityState!=='hidden')scheduleKeyboardSync()});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')scheduleKeyboardSync()});
+
 function refreshKeyboardPanel(){
  const status=document.getElementById('keyboardSyncStatus');
  const count=document.getElementById('keyboardCommandCount');
@@ -512,9 +517,11 @@ function drawCustomCommands(category,list){
   const name=document.createElement('strong');name.textContent=item.name;
   const preview=document.createElement('small');preview.textContent=item.template;
   main.append(name,preview);main.onclick=()=>openCommandForm(category,item);
+  const edit=document.createElement('button');edit.className='command-edit';edit.textContent='✎';edit.setAttribute('aria-label','Редактировать кнопку');edit.title='Редактировать';
+  edit.onclick=()=>openEditCommand(category,item);
   const del=document.createElement('button');del.className='command-delete';del.textContent='×';del.setAttribute('aria-label','Удалить кнопку');
   del.onclick=()=>{saveCustomCommands(category,getCustomCommands(category).filter(x=>x.id!==item.id));drawCustomCommands(category,list)};
-  row.append(main,del);list.appendChild(row);
+  row.append(main,edit,del);list.appendChild(row);
  });
 }
 function showCommandModal(title,hint){
@@ -547,10 +554,33 @@ function openCreateCommand(category){
  modalButtons(box,[{text:'Отмена',action:closeCommandModal},{text:'Сохранить кнопку',primary:true,action:()=>{
   const n=name.value.trim(),t=template.value.trim();
   if(!n||!t)return showMessage('Заполни название и шаблон команды.');
-  if(!/\{[a-zA-Zа-яА-Я0-9_]+\??\}/.test(t))return showMessage('Добавь хотя бы одну переменную, например {id}.');
-  const items=getCustomCommands(category);items.push({id:String(Date.now()),name:n,template:t,spectate});saveCustomCommands(category,items);scheduleKeyboardSync();closeCommandModal();
+  const items=getCustomCommands(category);items.push({id:String(Date.now())+'-'+Math.random().toString(36).slice(2,7),name:n,template:t,spectate});saveCustomCommands(category,items);closeCommandModal();
   const list=document.getElementById('customCommandsList');if(list)drawCustomCommands(category,list);
  }}]);
+}
+function openEditCommand(category,item){
+ const box=showCommandModal('Редактировать кнопку','Измени название, шаблон или настройку перехода в режим наблюдения. Изменения автоматически появятся в клавиатуре.');
+ const name=modalField(box,'Название кнопки','Название',item.name||'');
+ const template=modalField(box,'Шаблон команды','Например: /mute {id} {time}',item.template||'',true);
+ const note=document.createElement('p');note.className='hint';note.style.marginTop='10px';note.textContent='Можно использовать переменные в фигурных скобках, например {id}, {time}, {inicial}. Можно также сохранить обычную команду без переменных.';box.appendChild(note);
+ const specLabel=document.createElement('label');specLabel.textContent='Зайти в спек после ответа?';box.appendChild(specLabel);
+ const specChoice=document.createElement('div');specChoice.className='modal-buttons';
+ let spectate=!!item.spectate;
+ const noBtn=document.createElement('button');noBtn.textContent='Нет';noBtn.classList.toggle('primary-action',!spectate);
+ const yesBtn=document.createElement('button');yesBtn.textContent='Да';yesBtn.classList.toggle('primary-action',spectate);
+ noBtn.onclick=()=>{spectate=false;noBtn.classList.add('primary-action');yesBtn.classList.remove('primary-action')};
+ yesBtn.onclick=()=>{spectate=true;yesBtn.classList.add('primary-action');noBtn.classList.remove('primary-action')};
+ specChoice.append(noBtn,yesBtn);box.appendChild(specChoice);
+ modalButtons(box,[
+  {text:'Отмена',action:closeCommandModal},
+  {text:'Сохранить',primary:true,action:()=>{
+   const n=name.value.trim(),t=template.value.trim();
+   if(!n||!t)return showMessage('Название и шаблон команды не могут быть пустыми.');
+   const updated=getCustomCommands(category).map(entry=>entry.id===item.id?{...entry,name:n,template:t,spectate}:entry);
+   saveCustomCommands(category,updated);closeCommandModal();
+   const list=document.getElementById('customCommandsList');if(list)drawCustomCommands(category,list);
+  }}
+ ]);
 }
 function getTemplateFields(template){
  const found=[...template.matchAll(/\{([a-zA-Zа-яА-Я0-9_]+)(\?)?\}/g)];const seen=new Set();

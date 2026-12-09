@@ -37,6 +37,7 @@ final class KeyboardViewController: UIInputViewController {
     private var mapInsertButton: UIButton?
     private weak var teleportMapImageView: UIImageView?
     private weak var teleportMapScrollView: UIScrollView?
+    private var teleportMapZoomScale: CGFloat = 1
 
     private let letters = [
         ["q","w","e","r","t","y","u","i","o","p"],
@@ -609,8 +610,7 @@ final class KeyboardViewController: UIInputViewController {
         scroll.translatesAutoresizingMaskIntoConstraints = false
         scroll.minimumZoomScale = 1
         scroll.maximumZoomScale = 5
-        scroll.zoomScale = 1
-        scroll.bouncesZoom = true
+        scroll.bouncesZoom = false
         scroll.showsHorizontalScrollIndicator = false
         scroll.showsVerticalScrollIndicator = false
         scroll.contentInsetAdjustmentBehavior = .never
@@ -640,6 +640,9 @@ final class KeyboardViewController: UIInputViewController {
             scroll.contentSize = imageView.bounds.size
             teleportMapImageView = imageView
             teleportMapScrollView = scroll
+            scroll.minimumZoomScale = 1
+            scroll.maximumZoomScale = 5
+            scroll.zoomScale = min(max(teleportMapZoomScale, 1), 5)
 
             imageView.addGestureRecognizer(
                 UITapGestureRecognizer(target: self, action: #selector(handleTeleportMapTap(_:)))
@@ -667,9 +670,11 @@ final class KeyboardViewController: UIInputViewController {
             let button = makeTrackerKey(title) { [weak self] in
                 guard let self, let scroll = self.teleportMapScrollView else { return }
                 if delta == 0 {
+                    self.teleportMapZoomScale = 1
                     scroll.setZoomScale(1, animated: true)
                 } else {
                     let next = min(max(scroll.zoomScale + delta, scroll.minimumZoomScale), scroll.maximumZoomScale)
+                    self.teleportMapZoomScale = next
                     scroll.setZoomScale(next, animated: true)
                 }
             }
@@ -708,6 +713,7 @@ final class KeyboardViewController: UIInputViewController {
     @objc private func handleTeleportMapDoubleTap(_ recognizer: UITapGestureRecognizer) {
         guard let scroll = teleportMapScrollView else { return }
         let next: CGFloat = scroll.zoomScale > 1.1 ? 1 : 2.5
+        teleportMapZoomScale = next
         scroll.setZoomScale(next, animated: true)
     }
 
@@ -1160,6 +1166,17 @@ final class KeyboardViewController: UIInputViewController {
 
 extension KeyboardViewController: UIScrollViewDelegate {
     func viewForZooming(in scrollView: UIScrollView) -> UIView? {
+        guard scrollView === teleportMapScrollView else { return nil }
         return teleportMapImageView
+    }
+
+    func scrollViewDidZoom(_ scrollView: UIScrollView) {
+        guard scrollView === teleportMapScrollView else { return }
+        teleportMapZoomScale = scrollView.zoomScale
+    }
+
+    func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
+        guard scrollView === teleportMapScrollView else { return }
+        teleportMapZoomScale = scale
     }
 }

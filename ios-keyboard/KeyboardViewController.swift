@@ -683,12 +683,13 @@ Pxa90P1ivD4vfHUQT1UGubJ71snvRwj9Byl9nTHxa4FjYh/7Dmgb4rqGEKwX
     }
 
     private func buildTeleportMap(in stack: UIStackView) {
-        // Use the keyboard's available width and keep the complete square map visible.
-        let mapWidth = max(min(UIScreen.main.bounds.width - 12, 420), 260)
-        let mapSide = min(mapWidth, 260)
+        // Compact map sized to the highlighted area in the user's screenshot.
+        // Keep the entire square image inside the visible frame without cropping.
+        let mapSide = min(UIScreen.main.bounds.width * 0.46, 170)
         let container = UIView()
         container.translatesAutoresizingMaskIntoConstraints = false
         container.heightAnchor.constraint(equalToConstant: mapSide + 4).isActive = true
+        container.widthAnchor.constraint(equalToConstant: mapSide).isActive = true
 
         let scroll = UIScrollView()
         scroll.translatesAutoresizingMaskIntoConstraints = false
@@ -704,13 +705,13 @@ Pxa90P1ivD4vfHUQT1UGubJ71snvRwj9Byl9nTHxa4FjYh/7Dmgb4rqGEKwX
         NSLayoutConstraint.activate([
             scroll.centerXAnchor.constraint(equalTo: container.centerXAnchor),
             scroll.centerYAnchor.constraint(equalTo: container.centerYAnchor),
-            scroll.widthAnchor.constraint(equalToConstant: mapWidth),
+            scroll.widthAnchor.constraint(equalToConstant: mapSide),
             scroll.heightAnchor.constraint(equalToConstant: mapSide)
         ])
 
         if let image = loadTeleportMapImage() {
             let imageView = UIImageView(image: image)
-            imageView.frame = CGRect(x: (mapWidth - mapSide) / 2, y: 0, width: mapSide, height: mapSide)
+            imageView.frame = CGRect(x: 0, y: 0, width: mapSide, height: mapSide)
             imageView.contentMode = .scaleAspectFit
             imageView.backgroundColor = .black
             imageView.isOpaque = true
@@ -719,7 +720,7 @@ Pxa90P1ivD4vfHUQT1UGubJ71snvRwj9Byl9nTHxa4FjYh/7Dmgb4rqGEKwX
             imageView.isUserInteractionEnabled = true
             imageView.accessibilityLabel = "Карта телепортов"
             scroll.addSubview(imageView)
-            scroll.contentSize = CGSize(width: mapWidth, height: mapSide)
+            scroll.contentSize = CGSize(width: mapSide, height: mapSide)
             teleportMapImageView = imageView
             imageView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(handleTeleportMapTap(_:))))
         } else {
@@ -727,7 +728,7 @@ Pxa90P1ivD4vfHUQT1UGubJ71snvRwj9Byl9nTHxa4FjYh/7Dmgb4rqGEKwX
             missing.text = "Карта не декодирована"
             missing.textColor = .white
             missing.textAlignment = .center
-            missing.frame = CGRect(x: 0, y: 0, width: mapWidth, height: mapSide)
+            missing.frame = CGRect(x: 0, y: 0, width: mapSide, height: mapSide)
             scroll.addSubview(missing)
             scroll.contentSize = missing.bounds.size
         }

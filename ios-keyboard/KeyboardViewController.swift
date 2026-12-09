@@ -268,10 +268,12 @@ final class KeyboardViewController: UIInputViewController {
                 title,
                 special: selectedCategory == key
             ) { [weak self] in
-                self?.selectedCategory = key
-                self?.smartMode = false
-                self?.applySavedKeyboardHeight()
-                self?.buildKeyboard()
+                guard let self else { return }
+                // Switching tabs must not renegotiate the iOS keyboard height:
+                // doing so can make the host input view dismiss itself.
+                self.selectedCategory = key
+                self.smartMode = false
+                self.buildKeyboard()
             }
 
             button.titleLabel?.font = .systemFont(

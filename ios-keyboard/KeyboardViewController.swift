@@ -26,7 +26,7 @@ final class KeyboardViewController: UIInputViewController {
     private var smartFieldIndex = 0
     private var smartInput = ""
     private var pendingSpectateID: String?
-    private var keyboardHeight: CGFloat = 280
+    private var keyboardHeight: CGFloat = 200
     private var keyboardHeightConstraint: NSLayoutConstraint?
     private var sharedSettingsTimer: Timer?
     private var lastSharedCommands = ""
@@ -85,7 +85,7 @@ final class KeyboardViewController: UIInputViewController {
 
             let defaults = UserDefaults(suiteName: self.appGroup)
             let commands = defaults?.string(forKey: "commands") ?? ""
-            let height = defaults?.integer(forKey: "keyboardHeight") ?? 280
+            let height = defaults?.integer(forKey: "keyboardHeight") ?? 200
             let report = defaults?.string(forKey: "trackerReport") ?? ""
 
             let reportChanged = report != self.lastTrackerReport
@@ -96,7 +96,7 @@ final class KeyboardViewController: UIInputViewController {
             }
 
             let normalizedHeight = min(
-                max(height == 0 ? 280 : height, 220),
+                max(height == 0 ? 200 : height, 200),
                 360
             )
 
@@ -132,11 +132,9 @@ final class KeyboardViewController: UIInputViewController {
 
     private func applySavedKeyboardHeight() {
         let saved = UserDefaults(suiteName: appGroup)?
-            .integer(forKey: "keyboardHeight") ?? 280
+            .integer(forKey: "keyboardHeight") ?? 200
 
-        keyboardHeight = selectedCategory == "teleport"
-            ? 360
-            : CGFloat(min(max(saved == 0 ? 280 : saved, 220), 360))
+        keyboardHeight = CGFloat(min(max(saved == 0 ? 200 : saved, 200), 360))
 
         if let constraint = keyboardHeightConstraint {
             constraint.constant = keyboardHeight
@@ -615,6 +613,7 @@ final class KeyboardViewController: UIInputViewController {
         scroll.showsVerticalScrollIndicator = false
         scroll.contentInsetAdjustmentBehavior = .never
         scroll.clipsToBounds = true
+        scroll.bounces = false
         scroll.delegate = self
         scroll.backgroundColor = .black
         container.addSubview(scroll)
@@ -804,9 +803,9 @@ final class KeyboardViewController: UIInputViewController {
         y: Int,
         z: Int
     ) {
-        selectedMapCommand = "/pos \\(x) \\(y) \\(z)"
+        selectedMapCommand = "/pos \(x) \(y) \(z)"
         UserDefaults(suiteName: appGroup)?.set(selectedMapCommand, forKey: "lastSelectedMapCommand")
-        mapCoordinateLabel?.text = "Координаты: \\(selectedMapCommand!)"
+        mapCoordinateLabel?.text = "Координаты: \(selectedMapCommand!)"
 
         mapInsertButton?.setTitle(
             "Вставить команду /pos",
@@ -1173,10 +1172,19 @@ extension KeyboardViewController: UIScrollViewDelegate {
     func scrollViewDidZoom(_ scrollView: UIScrollView) {
         guard scrollView === teleportMapScrollView else { return }
         teleportMapZoomScale = scrollView.zoomScale
+        centerZoomedMap(in: scrollView)
+    }
+
+    private func centerZoomedMap(in scroll: UIScrollView) {
+        guard let imageView = teleportMapImageView else { return }
+        let horizontal = max(0, (scroll.bounds.width - imageView.frame.width) / 2)
+        let vertical = max(0, (scroll.bounds.height - imageView.frame.height) / 2)
+        scroll.contentInset = UIEdgeInsets(top: vertical, left: horizontal, bottom: vertical, right: horizontal)
     }
 
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
         guard scrollView === teleportMapScrollView else { return }
         teleportMapZoomScale = scale
+        centerZoomedMap(in: scrollView)
     }
 }

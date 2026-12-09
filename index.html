@@ -230,7 +230,7 @@ const data={
  commands:{title:'Обычные команды',text:'Справочник обычных команд.',items:['Список команд будет добавлен','Поиск команд будет добавлен']},
  admin:{title:'Администрация',text:'Информация для сотрудников.',items:['Справочник админ-команд','Инструкции администрации','Полезная информация']},
  famwar:{title:'Fam-War',text:'Информация о Family War.',items:['Правила Fam-War','Расписание и заметки']},
- teleport:{title:'Телепорт',text:'Справочник мест и координат.',items:['Карта телепортов будет добавлена','Поиск координат будет добавлен']},
+ teleport:{title:'Телепорт',text:'Игровая карта. Нажми на нужную точку, чтобы выбрать место.',items:[]},
  replies:{title:'Быстрые ответы',text:'Создавай собственные заготовки сообщений.',items:[]},
  chattracker:{title:'Чат-трекер',text:'Настройка индикатора репортов и отслеживаемого игрока.',items:[]},
  keyboard:{title:'Системная клавиатура',text:'Клавиатура является частью GTIphonexTools и устанавливается вместе с приложением одним IPA-файлом.',items:[]},
@@ -270,9 +270,9 @@ function openTool(id){
  if(id==='keyboardSize'){
   const panel=document.createElement('div');panel.className='keyboard-guide';panel.style.marginTop='0';
   const heading=document.createElement('strong');heading.textContent='↕️ Размер системной клавиатуры';panel.appendChild(heading);
-  const current=Number(localStorage.getItem('gtiKeyboardHeight')||280);
+  const current=Number(localStorage.getItem('gtiKeyboardHeight')||200);
   const value=document.createElement('div');value.style.cssText='font-size:24px;font-weight:900;text-align:center;margin:16px 0 8px;color:#ff426a';value.textContent=current+' px';panel.appendChild(value);
-  const slider=document.createElement('input');slider.type='range';slider.min='220';slider.max='360';slider.step='10';slider.value=String(current);slider.style.cssText='width:100%;accent-color:#ff315b;margin:10px 0 16px';
+  const slider=document.createElement('input');slider.type='range';slider.min='200';slider.max='360';slider.step='10';slider.value=String(current);slider.style.cssText='width:100%;accent-color:#ff315b;margin:10px 0 16px';
   slider.oninput=()=>{value.textContent=slider.value+' px';};
   panel.appendChild(slider);
   const labels=document.createElement('div');labels.style.cssText='display:flex;justify-content:space-between;color:#bdb1c9;font-size:11px';labels.innerHTML='<span>Компактная</span><span>Высокая</span>';panel.appendChild(labels);
@@ -302,10 +302,14 @@ function openTool(id){
   content.appendChild(panel);refreshKeyboardPanel();
  }
 
- if(['commands','admin','famwar','teleport'].includes(id)){
-  if(id==='teleport')renderJsonImportPanel(content,'teleport');
-  renderCustomCommands(id,content);
+ if(id==='teleport'){
+  const map=document.createElement('div');map.className='keyboard-guide';map.style.cssText='padding:8px;margin:0';
+  const image=document.createElement('img');image.src='ios-keyboard/GrandMap.jpg';image.alt='Игровая карта';image.style.cssText='display:block;width:100%;height:auto;max-height:70vh;object-fit:contain;border-radius:12px;background:#080710;touch-action:pan-x pan-y';
+  map.appendChild(image);
+  const hint=document.createElement('p');hint.style.cssText='font-size:12px;color:#c4b8ce;margin:10px 2px 2px';hint.textContent='Карта игры. Для точных координат каждой точки требуется калибровка карты.';map.appendChild(hint);
+  content.appendChild(map);
  }
+ if(['commands','admin','famwar'].includes(id)){renderCustomCommands(id,content);}
 
  if(id==='replies'){
   renderJsonImportPanel(content,'replies');

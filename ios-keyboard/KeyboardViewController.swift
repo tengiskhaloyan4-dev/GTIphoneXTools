@@ -6,15 +6,12 @@ private final class InputModeSwitchButton: UIButton {
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesBegan(touches, with: event)
-        if let event {
-            if let event {
-            inputController?.handleInputModeList(from: self, with: event)
-        }
-        }
+        inputController?.handleInputModeList(from: self, with: event)
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesEnded(touches, with: event)
+        guard let event else { return }
         inputController?.handleInputModeList(from: self, with: event)
     }
 }

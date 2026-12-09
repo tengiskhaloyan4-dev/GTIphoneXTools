@@ -1,0 +1,98 @@
+name: Build unsigned iOS IPA
+
+concurrency:
+  group: unsigned-ipa-${{ github.ref }}
+  cancel-in-progress: false
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'chat-tracker.js'
+      - 'chat-tracker.json'
+      - 'package.json'
+      - 'capacitor.config.json'
+      - '.github/workflows/build-ipa.yml'
+      - 'ios-keyboard/**'
+      - 'ios-native/**'
+      - 'scripts/**'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Prepare web app
+        run: |
+          mkdir -p www
+          cp index.html www/index.html
+          cp chat-tracker.js www/chat-tracker.js
+          cp chat-tracker.json www/chat-tracker.json
+
+      - name: Create iOS project
+        run: |
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Install iOS CocoaPods
+        run: |
+          pod --version
+          pod install --project-directory=ios/App
+
+      - name: Add system keyboard extension
+        run: ruby scripts/add_keyboard_extension.rb
+
+      - name: Build unsigned iOS app
+        run: |
+          xcodebuild \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Verify embedded keyboard extension
+        run: |
+          APP="build/DerivedData/Build/Products/Release-iphoneos/App.app"
+          EXT="$APP/PlugIns/GTKeyboard.appex"
+          test -d "$EXT"
+          # Force-copy the map into the final extension bundle; do not rely only on Xcode resource indexing.
+          cp ios-keyboard/GrandMap.jpg "$EXT/GrandMap.jpg"
+          test -s "$EXT/GrandMap.jpg"
+          file "$EXT/GrandMap.jpg"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$EXT/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$EXT/Info.plist"
+          grep -q 'GTBridgeViewController' ios/App/App/Base.lproj/Main.storyboard || grep -R -q 'GTBridgeViewController' ios/App/App
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p build/Payload
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/App.app build/Payload/
+          cd build
+          /usr/bin/zip -r GTIphonexTools-unsigned.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: GTIphonexTools-unsigned-IPA
+          path: build/GTIphonexTools-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30

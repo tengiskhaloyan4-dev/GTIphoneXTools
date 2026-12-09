@@ -1,0 +1,18 @@
+
+{
+  "id": "/",
+  "name": "GTIphonexTools",
+  "short_name": "GTI Tools",
+  "description": "Инструменты для администрации Grand Mobile",
+  "lang": "ru",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090611",
+  "theme_color": "#090611",
+  "categories": [
+    "utilities",
+    "tools"
+  ]
+}

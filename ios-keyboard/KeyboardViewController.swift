@@ -830,14 +830,6 @@ final class KeyboardViewController: UIInputViewController {
     ) -> UIButton {
         let button = UIButton(type: .system)
 
-        if title == "🌐" {
-            button.addTarget(
-                self,
-                action: #selector(handleInputModeList(from:with:)),
-                for: .allTouchEvents
-            )
-        }
-
         button.setTitle(title, for: .normal)
         button.titleLabel?.font = .systemFont(
             ofSize: 10, weight: .bold
@@ -896,7 +888,15 @@ final class KeyboardViewController: UIInputViewController {
             red: 0.65, green: 0.30, blue: 1, alpha: 0.42
         ).cgColor
 
-        if title != "🌐" {
+        if title == "🌐" {
+            // iOS requires the input-mode list handler on every touch event
+            // of the actual globe key shown in the keyboard.
+            button.addTarget(
+                self,
+                action: #selector(handleInputModeList(from:with:)),
+                for: .allTouchEvents
+            )
+        } else {
             button.addAction(
                 UIAction { _ in action() },
                 for: .touchUpInside

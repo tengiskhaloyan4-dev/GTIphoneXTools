@@ -679,8 +679,10 @@ final class KeyboardViewController: UIInputViewController {
         stack.addArrangedSubview(zoomRow)
 
         let coordinate = UILabel()
-        coordinate.text = selectedMapCommand.map { "Координаты: \\( $0 )" }
-            ?? "Коснись карты, чтобы выбрать /pos"
+        coordinate.text = "Коснись карты, чтобы выбрать /pos"
+        if let command = selectedMapCommand {
+            coordinate.text = "Координаты: " + command
+        }
         coordinate.textColor = .white
         coordinate.font = .systemFont(ofSize: 12, weight: .semibold)
         coordinate.textAlignment = .center

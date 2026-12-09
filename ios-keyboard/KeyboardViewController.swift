@@ -744,21 +744,20 @@ final class KeyboardViewController: UIInputViewController {
 
         let anchors: [
             (
-                name: String,
-                px: Double,
+                    px: Double,
                 py: Double,
                 x: Double,
                 y: Double,
                 z: Double
             )
         ] = [
-            ("Тамбовская ОПГ", 182.0, 172.9, 2413, -1927, 33),
-            ("Магазин 24/7", 106.7, 78.7, 160, 747, 31),
-            ("Полиция Арзамаса", 106.9, 60.8, 167, 1254, 28),
-            ("Больница Арзамаса", 115.9, 57.6, 371, 1347, 21),
-            ("Кавказская ОПГ", 23.4, 113.1, -2323, 56, 43),
-            ("Курганская ОПГ", 115.9, 79.3, 2283, 1386, 17),
-            ("Ореховская ОПГ", 184.6, 55.7, 470, 740, 23)
+            (182.0, 172.9, 2413, -1927, 33),
+            (106.7, 78.7, 160, 747, 31),
+            (106.9, 60.8, 167, 1254, 28),
+            (115.9, 57.6, 371, 1347, 21),
+            (23.4, 113.1, -2323, 56, 43),
+            (115.9, 79.3, 2283, 1386, 17),
+            (184.6, 55.7, 470, 740, 23)
         ]
 
         let distances = anchors.map { anchor -> Double in
@@ -776,7 +775,6 @@ final class KeyboardViewController: UIInputViewController {
                 x: Int(a.x),
                 y: Int(a.y),
                 z: Int(a.z),
-                near: a.name
             )
 
             return
@@ -796,17 +794,10 @@ final class KeyboardViewController: UIInputViewController {
             $0 + $1.0.y * $1.1
         } / total
 
-        let nearestIndex = distances.enumerated().min {
-            $0.element < $1.element
-        }?.offset ?? 0
-
-        let nearest = anchors[nearestIndex]
-
         setMapCommand(
             x: Int(x.rounded()),
             y: Int(y.rounded()),
             z: Int(nearest.z),
-            near: nearest.name
         )
     }
 
@@ -814,7 +805,6 @@ final class KeyboardViewController: UIInputViewController {
         x: Int,
         y: Int,
         z: Int,
-        near: String
     ) {
         selectedMapCommand = "/pos \(x) \(y) \(z)"
 

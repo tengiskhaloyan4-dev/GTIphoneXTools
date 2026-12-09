@@ -233,6 +233,8 @@ final class KeyboardViewController: UIInputViewController {
 
         let tabsScroll = UIScrollView()
         tabsScroll.showsHorizontalScrollIndicator = false
+        // Keep the category bar full-width even while the teleport map is centered.
+        tabsScroll.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         tabsScroll.heightAnchor.constraint(
             equalToConstant: 27
         ).isActive = true

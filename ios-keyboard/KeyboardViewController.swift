@@ -361,6 +361,10 @@ final class KeyboardViewController: UIInputViewController {
             button.titleLabel?.font = .systemFont(
                 ofSize: 10, weight: .semibold
             )
+            button.titleLabel?.adjustsFontSizeToFitWidth = true
+            button.titleLabel?.minimumScaleFactor = 0.8
+            button.heightAnchor.constraint(equalToConstant: 32).isActive = true
+            button.contentEdgeInsets = UIEdgeInsets(top: 5, left: 8, bottom: 5, right: 8)
 
             fields.addArrangedSubview(button)
         }

@@ -1,6 +1,20 @@
 
 import UIKit
 
+private final class InputModeSwitchButton: UIButton {
+    weak var inputController: UIInputViewController?
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesBegan(touches, with: event)
+        inputController?.handleInputModeList(from: self, with: event)
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesEnded(touches, with: event)
+        inputController?.handleInputModeList(from: self, with: event)
+    }
+}
+
 final class KeyboardViewController: UIInputViewController {
     private let appGroup = "group.com.gtiphonextools.shared"
 
@@ -828,7 +842,14 @@ final class KeyboardViewController: UIInputViewController {
         _ title: String,
         action: @escaping () -> Void
     ) -> UIButton {
-        let button = UIButton(type: .system)
+        let button: UIButton
+        if title == "🌐" {
+            let switchButton = InputModeSwitchButton(type: .system)
+            switchButton.inputController = self
+            button = switchButton
+        } else {
+            button = UIButton(type: .system)
+        }
 
         button.setTitle(title, for: .normal)
         button.titleLabel?.font = .systemFont(
@@ -880,10 +901,12 @@ final class KeyboardViewController: UIInputViewController {
             red: 0.65, green: 0.30, blue: 1, alpha: 0.42
         ).cgColor
 
-        button.addAction(
-            UIAction { _ in action() },
-            for: .touchUpInside
-        )
+        if title != "🌐" {
+            button.addAction(
+                UIAction { _ in action() },
+                for: .touchUpInside
+            )
+        }
 
         return button
     }

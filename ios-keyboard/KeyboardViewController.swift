@@ -26,7 +26,7 @@ final class KeyboardViewController: UIInputViewController {
     private var smartFieldIndex = 0
     private var smartInput = ""
     private var pendingSpectateID: String?
-    private var keyboardHeight: CGFloat = 200
+    private var keyboardHeight: CGFloat = 220
     private var keyboardHeightConstraint: NSLayoutConstraint?
     private var sharedSettingsTimer: Timer?
     private var lastSharedCommands = ""
@@ -85,7 +85,7 @@ final class KeyboardViewController: UIInputViewController {
 
             let defaults = UserDefaults(suiteName: self.appGroup)
             let commands = defaults?.string(forKey: "commands") ?? ""
-            let height = defaults?.integer(forKey: "keyboardHeight") ?? 200
+            let height = defaults?.integer(forKey: "keyboardHeight") ?? 220
             let report = defaults?.string(forKey: "trackerReport") ?? ""
 
             let reportChanged = report != self.lastTrackerReport
@@ -96,7 +96,7 @@ final class KeyboardViewController: UIInputViewController {
             }
 
             let normalizedHeight = min(
-                max(height == 0 ? 200 : height, 200),
+                max(height == 0 ? 220 : height, 210),
                 360
             )
 
@@ -132,9 +132,9 @@ final class KeyboardViewController: UIInputViewController {
 
     private func applySavedKeyboardHeight() {
         let saved = UserDefaults(suiteName: appGroup)?
-            .integer(forKey: "keyboardHeight") ?? 200
+            .integer(forKey: "keyboardHeight") ?? 220
 
-        keyboardHeight = CGFloat(min(max(saved == 0 ? 200 : saved, 200), 360))
+        keyboardHeight = CGFloat(min(max(saved == 0 ? 220 : saved, 210), 220))
 
         if let constraint = keyboardHeightConstraint {
             constraint.constant = keyboardHeight

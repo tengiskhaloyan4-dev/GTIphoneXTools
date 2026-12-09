@@ -742,9 +742,11 @@ final class KeyboardViewController: UIInputViewController {
         let px = point.x / width * 200
         let py = point.y / height * 200
 
+        // Координатные ориентиры используются только для расчёта /pos.
+        // Названия мест пользователю не показываются и в команду не добавляются.
         let anchors: [
             (
-                    px: Double,
+                px: Double,
                 py: Double,
                 x: Double,
                 y: Double,
@@ -766,24 +768,17 @@ final class KeyboardViewController: UIInputViewController {
             return dx * dx + dy * dy
         }
 
-        if let exact = distances.firstIndex(
-            where: { $0 < 0.0001 }
-        ) {
-            let a = anchors[exact]
-
+        if let exact = distances.firstIndex(where: { $0 < 0.0001 }) {
+            let anchor = anchors[exact]
             setMapCommand(
-                x: Int(a.x),
-                y: Int(a.y),
-                z: Int(a.z),
+                x: Int(anchor.x),
+                y: Int(anchor.y),
+                z: Int(anchor.z)
             )
-
             return
         }
 
-        let weights = distances.map {
-            1.0 / max($0, 0.01)
-        }
-
+        let weights = distances.map { 1.0 / max($0, 0.01) }
         let total = weights.reduce(0, +)
 
         let x = zip(anchors, weights).reduce(0.0) {
@@ -794,25 +789,29 @@ final class KeyboardViewController: UIInputViewController {
             $0 + $1.0.y * $1.1
         } / total
 
+        let nearestIndex = distances.enumerated().min {
+            $0.element < $1.element
+        }?.offset ?? 0
+
+        let nearest = anchors[nearestIndex]
+
         setMapCommand(
             x: Int(x.rounded()),
             y: Int(y.rounded()),
-            z: Int(nearest.z),
+            z: Int(nearest.z)
         )
     }
 
     private func setMapCommand(
         x: Int,
         y: Int,
-        z: Int,
+        z: Int
     ) {
-        selectedMapCommand = "/pos \(x) \(y) \(z)"
-
-        mapCoordinateLabel?.text =
-            "\(selectedMapCommand!) • ориентир: \(near)"
+        selectedMapCommand = "/pos \\(x) \\(y) \\(z)"
+        mapCoordinateLabel?.text = "Координаты: \\(selectedMapCommand!)"
 
         mapInsertButton?.setTitle(
-            "Вставить \(selectedMapCommand!)",
+            "Вставить команду /pos",
             for: .normal
         )
 

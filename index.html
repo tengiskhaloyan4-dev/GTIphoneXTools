@@ -539,7 +539,7 @@ function modalButtons(box,buttons){
  buttons.forEach(b=>{const el=document.createElement('button');el.textContent=b.text;if(b.primary)el.classList.add('primary-action');el.onclick=b.action;wrap.appendChild(el)});box.appendChild(wrap);
 }
 function openCreateCommand(category){
- const box=showCommandModal('Создать свою кнопку','Укажи название и шаблон команды. Переменные в фигурных скобках автоматически станут полями для заполнения. Например: /mute {id} {time} 2.1 ОП | {inicial}');
+ const box=showCommandModal('Создать свою кнопку','Укажи название и шаблон команды. Можно сохранить готовую команду или добавить переменные в фигурных скобках — они станут полями для заполнения. Например: /mute {id} {time} 2.1 ОП | {inicial}');
  const name=modalField(box,'Название кнопки','Например: Выдать мут');
  const template=modalField(box,'Шаблон команды','/mute {id} {time} 2.1 ОП | {inicial}','',true);
  const note=document.createElement('p');note.className='hint';note.style.marginTop='10px';note.textContent='Поддерживаются {id}, {time} и любые другие переменные. {inicial} необязателен: оставь поле пустым, чтобы не добавлять инициалы.';box.appendChild(note);

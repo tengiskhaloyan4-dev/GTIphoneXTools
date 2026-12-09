@@ -416,26 +416,38 @@ function readKeyboardCommandData(){
   .map((template,index)=>({id:'reply-'+index,name:'Ответ '+(index+1),template,spectate:false}));
  return all;
 }
+// Serialize writes to the shared App Group so rapid edits cannot overwrite
+// a newer command list with an older in-flight save.
+let keyboardSyncQueue=Promise.resolve();
 async function syncKeyboardCommands(){
  const status=document.getElementById('keyboardSyncStatus');
- try{
-  const all=readKeyboardCommandData();
-  const plugin=window.Capacitor?.Plugins?.SharedCommands;
-  if(!plugin||typeof plugin.save!=='function'){
-   console.warn('GTIphonexTools: SharedCommands native plugin is not ready yet.');
-   if(status)status.textContent='Нет связи с системной клавиатурой. Открой приложение заново и повтори синхронизацию.';
+ const saveTask=keyboardSyncQueue.catch(()=>false).then(async()=>{
+  try{
+   // Read the latest local data when this queued save actually runs.
+   const all=readKeyboardCommandData();
+   const plugin=window.Capacitor?.Plugins?.SharedCommands;
+   if(!plugin||typeof plugin.save!=='function'){
+    console.warn('GTIphonexTools: SharedCommands native plugin is not ready yet.');
+    if(status)status.textContent='Ожидаем подключения системной клавиатуры…';
+    return false;
+   }
+   const expectedCount=Object.values(all).reduce((n,list)=>n+list.length,0);
+   const result=await plugin.save({json:JSON.stringify(all)});
+   if(!result||result.saved===false)throw new Error('iOS не подтвердил сохранение команд в App Group');
+   if(typeof result.count==='number'&&result.count!==expectedCount){
+    throw new Error('Количество сохранённых кнопок не совпадает с приложением');
+   }
+   console.info('GTIphonexTools: keyboard commands synced',Object.fromEntries(Object.entries(all).map(([k,v])=>[k,v.length])));
+   if(status)status.textContent='✓ Клавиатура обновлена: '+expectedCount+' кнопок и ответов.';
+   return true;
+  }catch(e){
+   console.error('GTIphonexTools: keyboard sync failed',e);
+   if(status)status.textContent='Ошибка синхронизации: '+(e?.message||'неизвестная ошибка');
    return false;
   }
-  const result=await plugin.save({json:JSON.stringify(all)});
-  if(result&&result.saved===false)throw new Error('Native keyboard storage rejected the commands');
-  console.info('GTIphonexTools: keyboard commands synced',Object.fromEntries(Object.entries(all).map(([k,v])=>[k,v.length])));
-  if(status)status.textContent='✓ Передано в клавиатуру: '+Object.values(all).reduce((n,list)=>n+list.length,0)+' кнопок и ответов.';
-  return true;
- }catch(e){
-  console.error('GTIphonexTools: keyboard sync failed',e);
-  if(status)status.textContent='Ошибка синхронизации: '+(e?.message||'неизвестная ошибка');
-  return false;
- }
+ });
+ keyboardSyncQueue=saveTask;
+ return saveTask;
 }
 const DEFAULT_TELEPORTS=[
  {id:'builtin-tp-tambov',name:'Титульник Тамбова',template:'/pos 2413 -1927 33',spectate:false},

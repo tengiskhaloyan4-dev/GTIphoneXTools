@@ -97,7 +97,7 @@ final class KeyboardViewController: UIInputViewController {
 
             let normalizedHeight = min(
                 max(height == 0 ? 220 : height, 210),
-                360
+                220
             )
 
             let heightChanged =

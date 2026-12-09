@@ -595,6 +595,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func buildTeleportMap(in stack: UIStackView) {
+        stack.alignment = .center
         // Широкая область карты: изображение целиком остаётся внутри рамки.
         let mapWidth = min(max(view.bounds.width - 24, 240), 266)
         let mapHeight: CGFloat = 140
@@ -686,6 +687,7 @@ final class KeyboardViewController: UIInputViewController {
         coordinate.adjustsFontSizeToFitWidth = true
         coordinate.minimumScaleFactor = 0.75
         coordinate.heightAnchor.constraint(equalToConstant: 22).isActive = true
+        coordinate.widthAnchor.constraint(equalToConstant: mapWidth).isActive = true
         mapCoordinateLabel = coordinate
         stack.addArrangedSubview(coordinate)
 
@@ -694,6 +696,7 @@ final class KeyboardViewController: UIInputViewController {
             self.textDocumentProxy.insertText(command)
         }
         insert.heightAnchor.constraint(equalToConstant: 30).isActive = true
+        insert.widthAnchor.constraint(equalToConstant: mapWidth).isActive = true
         insert.isEnabled = selectedMapCommand != nil
         insert.alpha = selectedMapCommand == nil ? 0.5 : 1
         mapInsertButton = insert

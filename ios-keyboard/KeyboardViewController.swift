@@ -325,7 +325,7 @@ final class KeyboardViewController: UIInputViewController {
     private func loadTeleportMapImage() -> UIImage? {
         // Decode the verified embedded JPEG first. This avoids relying on Xcode's
         // resource-copy phase or bundle lookup inside a keyboard extension.
-        let encoded = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABkRExYTEBkWFBYcGxkeJT4pJSIi
+        let encoded = """/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABkRExYTEBkWFBYcGxkeJT4pJSIi
 JUw3Oi0+WlBfXllQV1ZkcJB6ZGqIbFZXfap+iJSZoaKhYXiwva+cu5CeoZr/
 2wBDARscHCUhJUkpKUmaZ1dnmpqampqampqampqampqampqampqampqampqa
 mpqampqampqampqampqampqampqampr/wAARCAEsASwDASIAAhEBAxEB/8QA
@@ -655,7 +655,8 @@ yXnb6R0bTabQybR8S7HztwKh1F9rzMckTSZwTQ7iTk1rDHGHRnKTl2U6fV3b
 Ii27L3g1QPiuplZOB2AE+9c6sn0qnGL7QW10y9/iWoI+crnoaNfi14AhnmRy
 QJn6VzZolzRwj9Byl9l/+ragEw/P/EVo+K35lm3fkP2rnkAVnBpcI/Qcn9nS
 Pxa90P1ivD4vfHUQT1UGubJ71snvRwj9Byl9nTHxa4FjYh/7Dmgb4rqGEKwX
-/qornV4kxzQscF6Hyk/Y+9qXu/MxJ6k8mp69XqsR/9k="
+/qornV4kxzQscF6Hyk/Y+9qXu/MxJ6k8mp69XqsR/9k=
+        """
         if let data = Data(base64Encoded: encoded, options: .ignoreUnknownCharacters),
            let image = UIImage(data: data, scale: UIScreen.main.scale) {
             NSLog("GTKeyboard: loaded embedded map (%@)", NSCoder.string(for: image.size))

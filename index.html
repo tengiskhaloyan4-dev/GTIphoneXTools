@@ -392,6 +392,8 @@ function updateAccountProfile(){
  set('profilePlayerId',u.id);set('profileRegDate',u.createdAt?new Date(u.createdAt).toLocaleDateString('ru-RU'):'—');
  set('profileVipStatus',u.vipActive?'Активен до '+new Date(u.vipUntil).toLocaleDateString('ru-RU'):'Не активирован');
  set('profileVipBadge',role+' · '+(u.vipActive?'VIP активен':'Без VIP'));set('homeVipStatus',u.vipActive?'VIP':'ОБЫЧНЫЙ');
+ const renderAvatar=(id)=>{const el=document.getElementById(id);if(!el)return;el.replaceChildren();if(u.avatarUrl){const img=document.createElement('img');img.src=u.avatarUrl;img.alt='Аватар';img.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:inherit';el.appendChild(img)}else{el.textContent='👤'}};
+ renderAvatar('profileAvatar');renderAvatar('homePlayerAvatar');renderAvatar('accountHomeAvatar');
 }
 function accountActionButton(box,label,action){
  const b=document.createElement('button');b.type='button';b.className='primary';b.style.margin='7px 0';b.textContent=label;b.onclick=action;box.appendChild(b);return b;
@@ -462,6 +464,7 @@ function showCreatorDashboard(){
    const data=await gtiRequest('/api/creator/accounts');const accounts=Array.isArray(data.accounts)?data.accounts:[];
    note.remove();
    if(!accounts.length){accountNotice(area,'Пока нет зарегистрированных аккаунтов.');return}
+   const summary=accountNotice(area,'');
    const draw=()=>{
     area.querySelectorAll('.accounts-table-wrap').forEach(el=>el.remove());
     const q=search.value.trim().toLocaleLowerCase();
@@ -483,7 +486,7 @@ function showCreatorDashboard(){
     });
     if(!filtered.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=6;td.textContent='Ничего не найдено.';td.style.padding='14px';tr.appendChild(td);table.appendChild(tr)}
     wrap.appendChild(table);area.appendChild(wrap);
-    accountNotice(area,'Всего аккаунтов: '+accounts.length+' · Показано: '+filtered.length);
+    summary.textContent='Всего аккаунтов: '+accounts.length+' · Показано: '+filtered.length;
    };
    draw();search.addEventListener('input',draw);
   }catch(e){note.textContent=e.message}

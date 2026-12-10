@@ -93,13 +93,13 @@ function menuPayload() {
     .setDescription("Выберите действие ниже.")
     .addFields(
       { name: "⚙️ Настройка", value: "Канал публикации и роли проверяющих", inline: true },
-      { name: "📨 Подача обновления", value: "Подготовить публикацию и отправить её на проверку", inline: true }
+      { name: "🤖 Заявки на обновления от бота", value: "Просмотреть автоматические обновления и принять решение", inline: true }
     )
     .setFooter({ text: "Доступ к одобрению имеют владелец и выбранные роли." });
 
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("menu:settings").setLabel("Настройка").setStyle(ButtonStyle.Secondary).setEmoji("⚙️"),
-    new ButtonBuilder().setCustomId("menu:submit").setLabel("Подача обновления").setStyle(ButtonStyle.Primary).setEmoji("📨")
+    new ButtonBuilder().setCustomId("menu:bot-requests").setLabel("Заявки на обновления от бота").setStyle(ButtonStyle.Primary).setEmoji("🤖")
   );
   return { embeds: [embed], components: [row], ephemeral: true };
 }
@@ -167,8 +167,26 @@ function buildReviewEmbed(item, status = "pending") {
   return embed;
 }
 
-function reviewButtons(id, disabled = false) {
+const DEFAULT_CHANGELOG = [
+  "• доработали тп по координатам",
+  "• события — автопилот без нажатий",
+  "• изменили слежку, добавили панель управления",
+  "• добавили: BW, BWS, Фура",
+  "• новые команды: /admins, /leaders",
+  "• добавили свои места в телепорте",
+  "• доработали Т9"
+].join("\n");
+
+function announcementText(item, includeMention = false) {
+  const details = (item.body || DEFAULT_CHANGELOG).trim();
+  const versionLine = item.version ? `\n**Сборка:** ${item.version}` : "";
+  const mention = includeMention && item.notifyEveryone !== false ? "\n@everyone" : "";
+  return `# Новое обновление${versionLine}\n\n**Что нового:**\n${details}\n\nЕсли вам нужна помощь — обратитесь к разработчикам\nили к администраторам.${mention}`;
+}
+
+function reviewButtons(id, disabled = false, notifyEveryone = true) {
   return new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`review:notify:${id}`).setLabel(`Оповестить всех: ${notifyEveryone ? "ВКЛ" : "ВЫКЛ"}`).setStyle(notifyEveryone ? ButtonStyle.Success : ButtonStyle.Secondary).setEmoji("📢").setDisabled(disabled),
     new ButtonBuilder().setCustomId(`review:approve:${id}`).setLabel("Одобрить").setStyle(ButtonStyle.Success).setEmoji("✅").setDisabled(disabled),
     new ButtonBuilder().setCustomId(`review:reject:${id}`).setLabel("Отказать").setStyle(ButtonStyle.Danger).setEmoji("❌").setDisabled(disabled)
   );
@@ -245,7 +263,7 @@ async function checkGitHubReleases() {
       const item = {
         id,
         title: release.name || `GTIphoneXTools — ${release.tag_name}`,
-        body: release.body || "Новая успешная сборка IPA обнаружена в GitHub Actions. Проверьте обновление перед публикацией.",
+        body: DEFAULT_CHANGELOG,
         version: release.tag_name,
         downloadUrl: ipa.browser_download_url,
         assetName: ipa.name,
@@ -253,16 +271,28 @@ async function checkGitHubReleases() {
         releaseId: release.id,
         source: "github-actions",
         submitterId: OWNER_ID,
+        notifyEveryone: true,
         createdAt: release.published_at || new Date().toISOString(),
         channelId: config.channelId,
         messageId: null,
         status: "pending"
       };
-      const message = await channel.send({
-        embeds: [buildReviewEmbed(item)],
-        components: [reviewButtons(id)],
+      const sendPayload = {
+        content: announcementText(item, false),
+        components: [reviewButtons(id, false, item.notifyEveryone)],
         allowedMentions: { parse: [] }
-      });
+      };
+      try {
+        const fileResponse = await fetch(ipa.url, { headers: { "User-Agent": "GTIphoneXTools-Discord-Bot", "Accept": "application/octet-stream" } });
+        if (fileResponse.ok) {
+          const fileBuffer = Buffer.from(await fileResponse.arrayBuffer());
+          if (fileBuffer.length <= 24 * 1024 * 1024) sendPayload.files = [{ attachment: fileBuffer, name: ipa.name || "GTIphonexTools.ipa" }];
+        }
+      } catch (fileError) {
+        console.error("Could not attach IPA to review request:", fileError.message);
+      }
+      if (!sendPayload.files) sendPayload.content += `\n\n[Скачать IPA](${ipa.browser_download_url})`;
+      const message = await channel.send(sendPayload);
       item.messageId = message.id;
       pending[id] = item;
       writeJson(PENDING_FILE, pending);
@@ -275,8 +305,46 @@ async function checkGitHubReleases() {
   }
 }
 
+async function refreshPendingBotRequests() {
+  for (const item of Object.values(pending)) {
+    if (item.source !== "github-actions" || item.status !== "pending" || !item.messageId) continue;
+    try {
+      if (!item.body || item.body.includes("Новая успешная сборка IPA обнаружена")) item.body = DEFAULT_CHANGELOG;
+      if (item.notifyEveryone === undefined) item.notifyEveryone = true;
+      const channel = await client.channels.fetch(item.channelId).catch(() => null);
+      const message = channel?.isTextBased() ? await channel.messages.fetch(item.messageId).catch(() => null) : null;
+      if (!message) continue;
+      const edit = {
+        content: announcementText(item, false) + (message.attachments.size ? "" : (item.downloadUrl ? `\n\n[Скачать IPA](${item.downloadUrl})` : "")),
+        components: [reviewButtons(item.id, false, item.notifyEveryone)],
+        allowedMentions: { parse: [] }
+      };
+      if (!message.attachments.size && item.downloadUrl) {
+        try {
+          const response = await fetch(item.downloadUrl, { headers: { "User-Agent": "GTIphoneXTools-Discord-Bot" } });
+          if (response.ok) {
+            const buffer = Buffer.from(await response.arrayBuffer());
+            if (buffer.length <= 24 * 1024 * 1024) {
+              edit.content = announcementText(item, false);
+              edit.files = [{ attachment: buffer, name: item.assetName || "GTIphonexTools.ipa" }];
+            }
+          }
+        } catch (error) {
+          console.error("Could not attach IPA to existing request:", error.message);
+        }
+      }
+      await message.edit(edit);
+      pending[item.id] = item;
+    } catch (error) {
+      console.error("Could not refresh pending bot request:", error.message);
+    }
+  }
+  writeJson(PENDING_FILE, pending);
+}
+
 client.once("ready", () => {
   console.log(`Logged in as ${client.user.tag}`);
+  refreshPendingBotRequests();
   checkGitHubReleases();
   setInterval(checkGitHubReleases, RELEASE_POLL_MS);
 });
@@ -297,12 +365,26 @@ client.on("interactionCreate", async interaction => {
       return;
     }
 
-    if (interaction.isButton() && interaction.customId === "menu:submit") {
-      if (!config.channelId) {
-        await interaction.reply({ content: "Сначала владелец должен выбрать канал в разделе «Настройка».", ephemeral: true });
+    if (interaction.isButton() && interaction.customId === "menu:bot-requests") {
+      if (!isReviewer(interaction)) {
+        await interaction.reply({ content: "У тебя нет выбранной роли для просмотра и проверки заявок от бота.", ephemeral: true });
         return;
       }
-      await openSubmissionModal(interaction);
+      const requests = Object.values(pending)
+        .filter(item => item.source === "github-actions" && item.status === "pending")
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      const item = requests[0];
+      if (!item) {
+        await interaction.reply({ content: "Сейчас нет новых заявок на обновления от бота.", ephemeral: true });
+        return;
+      }
+      if (item.notifyEveryone === undefined) item.notifyEveryone = true;
+      await interaction.reply({
+        content: announcementText(item, false) + (item.downloadUrl ? `\n\n[Скачать IPA](${item.downloadUrl})` : ""),
+        components: [reviewButtons(item.id, false, item.notifyEveryone)],
+        allowedMentions: { parse: [] },
+        ephemeral: true
+      });
       return;
     }
 
@@ -398,7 +480,25 @@ client.on("interactionCreate", async interaction => {
       const channel = await client.channels.fetch(item.channelId).catch(() => null);
       const message = channel?.isTextBased() ? await channel.messages.fetch(item.messageId).catch(() => null) : null;
       if (!message) {
-        await interaction.reply({ content: "Не удалось найти сообщение заявки.", ephemeral: true });
+        await interaction.reply({ content: "Не удалось найти сообщение заявки в канале проверки.", ephemeral: true });
+        return;
+      }
+
+      if (action === "notify") {
+        item.notifyEveryone = item.notifyEveryone === false;
+        pending[id] = item;
+        writeJson(PENDING_FILE, pending);
+        const publicContent = announcementText(item, false) + (message.attachments.size ? "" : (item.downloadUrl ? `\n\n[Скачать IPA](${item.downloadUrl})` : ""));
+        await message.edit({
+          content: publicContent,
+          components: [reviewButtons(id, false, item.notifyEveryone)],
+          allowedMentions: { parse: [] }
+        });
+        await interaction.update({
+          content: announcementText(item, false) + (item.downloadUrl ? `\n\n[Скачать IPA](${item.downloadUrl})` : ""),
+          components: [reviewButtons(id, false, item.notifyEveryone)],
+          allowedMentions: { parse: [] }
+        });
         return;
       }
 
@@ -409,24 +509,14 @@ client.on("interactionCreate", async interaction => {
       writeJson(PENDING_FILE, pending);
 
       if (action === "approve") {
-        const publishedEmbed = buildReviewEmbed(item, "approved");
         const editPayload = {
-          content: "@everyone",
-          embeds: [publishedEmbed],
+          content: announcementText(item, true),
+          embeds: [],
           components: [],
-          allowedMentions: { parse: ["everyone"] }
+          allowedMentions: { parse: item.notifyEveryone === false ? [] : ["everyone"] },
+          attachments: message.attachments.map(a => ({ id: a.id, filename: a.name }))
         };
-        if (item.source === "github-actions" && item.downloadUrl) {
-          try {
-            const fileResponse = await fetch(item.downloadUrl, { headers: { "User-Agent": "GTIphoneXTools-Discord-Bot" } });
-            if (!fileResponse.ok) throw new Error(`IPA download returned ${fileResponse.status}`);
-            const fileBuffer = Buffer.from(await fileResponse.arrayBuffer());
-            if (fileBuffer.length > 24 * 1024 * 1024) throw new Error("IPA exceeds Discord upload limit");
-            editPayload.files = [{ attachment: fileBuffer, name: item.assetName || "GTIphonexTools.ipa" }];
-          } catch (downloadError) {
-            console.error("Could not attach IPA; publishing download link instead:", downloadError.message);
-          }
-        }
+        if (!message.attachments.size && item.downloadUrl) editPayload.content += `\n\n[Скачать IPA](${item.downloadUrl})`;
         await message.edit(editPayload);
         await interaction.reply({ content: "Обновление одобрено и опубликовано.", ephemeral: true });
       } else {

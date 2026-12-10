@@ -63,6 +63,11 @@ const commands = [
   new SlashCommandBuilder()
     .setName("menu")
     .setDescription("Открыть панель управления обновлениями GTIphoneXTools")
+    .toJSON(),
+  new SlashCommandBuilder()
+    .setName("test_announcement")
+    .setDescription("Посмотреть тестовый вариант объявления об обновлении")
+    .addIntegerOption(option => option.setName("variant").setDescription("Номер варианта от 1 до 6").setMinValue(1).setMaxValue(6).setRequired(true))
     .toJSON()
 ];
 
@@ -167,17 +172,7 @@ function buildReviewEmbed(item, status = "pending") {
   return embed;
 }
 
-const DEFAULT_CHANGELOG = [
-  "• доработали тп по координатам",
-  "• события — автопилот без нажатий",
-  "• изменили слежку, добавили панель управления",
-  "• добавили: BW, BWS, Фура",
-  "• новые команды: /admins, /leaders",
-  "• добавили свои места в телепорте",
-  "• доработали Т9"
-].join("\n");
-
-function announcementText(item, includeMention = false) {
+function announcementText(item, includeMention = false, forcedStyleIndex = null) {
   // Select a different announcement voice for each release, but keep it stable
   // if Discord retries the same publication.
   const changelog = (item.changelog || item.body || "").trim()
@@ -199,7 +194,10 @@ function announcementText(item, includeMention = false) {
   ];
   const identity = String(item.releaseId || item.id || item.version || item.title || "release");
   const digest = crypto.createHash("sha256").update(identity).digest();
-  const style = styles[digest.readUInt32BE(0) % styles.length];
+  const styleIndex = Number.isInteger(forcedStyleIndex) && forcedStyleIndex >= 0 && forcedStyleIndex < styles.length
+    ? forcedStyleIndex
+    : digest.readUInt32BE(0) % styles.length;
+  const style = styles[styleIndex];
 
   return `${style.heading}
 
@@ -292,8 +290,8 @@ async function checkGitHubReleases() {
       pending[id] = {
         id,
         title: release.name || `GTIphoneXTools — ${release.tag_name}`,
-        body: (release.body || DEFAULT_CHANGELOG).trim(),
-        changelog: (release.body || DEFAULT_CHANGELOG).trim(),
+        body: (release.body || "").trim(),
+        changelog: (release.body || "").trim(),
         version: release.tag_name,
         downloadUrl: ipa.browser_download_url,
         assetName: ipa.name,
@@ -345,6 +343,29 @@ client.once("ready", () => {
 
 client.on("interactionCreate", async interaction => {
   try {
+    if (interaction.isChatInputCommand() && interaction.commandName === "test_announcement") {
+      if (!isOwner(interaction.user.id)) {
+        await interaction.reply({ content: "Тестировать объявления может только владелец бота.", ephemeral: true });
+        return;
+      }
+      const variant = interaction.options.getInteger("variant", true) - 1;
+      const sample = {
+        releaseId: `preview-${variant + 1}`,
+        title: "Тестовое обновление GTIphoneXTools",
+        version: "ТЕСТ-132",
+        createdAt: new Date().toISOString(),
+        changelog: "• Проверка оформления объявления\\n• Проверка отображения версии и даты\\n• Проверка ссылки на загрузку",
+        downloadUrl: "https://github.com/tengiskhaloyan4-dev/GTIphoneXTools/releases",
+        notifyEveryone: false
+      };
+      await interaction.reply({
+        content: `🧪 **Предпросмотр варианта ${variant + 1} из 6**\\n\\n${announcementText(sample, false, variant)}`,
+        allowedMentions: { parse: [] },
+        ephemeral: true
+      });
+      return;
+    }
+
     if (interaction.isChatInputCommand() && interaction.commandName === "menu") {
       await interaction.reply(menuPayload());
       return;

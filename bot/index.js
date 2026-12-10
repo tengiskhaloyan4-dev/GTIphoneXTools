@@ -184,7 +184,7 @@ function announcementText(item, includeMention = false) {
     ? new Date(item.createdAt).toLocaleDateString("ru-RU", { timeZone: "Europe/Berlin" })
     : new Date().toLocaleDateString("ru-RU", { timeZone: "Europe/Berlin" });
   const download = item.downloadUrl ? `[Загрузить IPA](${item.downloadUrl})` : "Файл IPA пока недоступен.";
-  const mention = includeMention && item.notifyEveryone !== false ? "\\n@everyone" : "";
+  const mention = includeMention && item.notifyEveryone !== false ? "\n@everyone" : "";
 
   return `<a:update:> 📢 ВЫШЛО НОВОЕ ОБНОВЛЕНИЕ GTIPH ONEXTOOLS!
 

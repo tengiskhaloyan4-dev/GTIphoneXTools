@@ -28,6 +28,8 @@ const OWNER_ID = process.env.BOT_OWNER_ID || "1424314972795830282";
 const DATA_DIR = process.env.BOT_DATA_DIR || path.join(__dirname, "data");
 const CONFIG_FILE = path.join(DATA_DIR, "config.json");
 const PENDING_FILE = path.join(DATA_DIR, "pending.json");
+const GITHUB_REPO = process.env.GITHUB_REPOSITORY || "tengiskhaloyan4-dev/GTIphoneXTools";
+const RELEASE_POLL_MS = 90_000;
 
 if (!TOKEN || !CLIENT_ID) {
   console.error("Missing DISCORD_BOT_TOKEN or DISCORD_CLIENT_ID in environment.");
@@ -151,13 +153,14 @@ function buildReviewEmbed(item, status = "pending") {
     .setDescription(item.body)
     .addFields(
       { name: "Версия / сборка", value: item.version || "Не указана", inline: true },
-      { name: "Отправил", value: `<@${item.submitterId}>`, inline: true },
+      { name: "Источник", value: item.source === "github-actions" ? "Автоматически: GitHub Actions" : `<@${item.submitterId}>`, inline: true },
       { name: "Статус", value: label, inline: true }
     )
     .setTimestamp(new Date(item.createdAt));
   if (item.downloadUrl) {
     embed.addFields({ name: "Файл IPA", value: `[Скачать IPA](${item.downloadUrl})` });
   }
+  if (item.runUrl) embed.addFields({ name: "Сборка GitHub Actions", value: `[Открыть успешную сборку](${item.runUrl})` });
   if (status !== "pending" && item.reviewedBy) {
     embed.addFields({ name: "Проверил", value: `<@${item.reviewedBy}>`, inline: true });
   }
@@ -216,8 +219,66 @@ async function openSubmissionModal(interaction) {
   await interaction.showModal(modal);
 }
 
+async function checkGitHubReleases() {
+  try {
+    const response = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=5`, {
+      headers: { "Accept": "application/vnd.github+json", "User-Agent": "GTIphoneXTools-Discord-Bot" }
+    });
+    if (!response.ok) throw new Error(`GitHub API returned ${response.status}`);
+    const releases = await response.json();
+    const release = releases.find(r => !r.draft && !r.prerelease);
+    if (!release || String(config.lastReleaseId || "") === String(release.id)) return;
+
+    const ipa = (release.assets || []).find(a => a.name.toLowerCase().endsWith(".ipa"));
+    if (!ipa) {
+      console.log(`Release ${release.tag_name} has no IPA asset yet.`);
+      return;
+    }
+    const channel = await client.channels.fetch(config.channelId).catch(() => null);
+    if (!channel || !channel.isTextBased() || !channel.guild) {
+      console.log("GitHub release detected, but publication channel is not configured.");
+      return;
+    }
+    const alreadyPending = Object.values(pending).some(p => p.source === "github-actions" && String(p.releaseId) === String(release.id));
+    if (!alreadyPending) {
+      const id = crypto.randomUUID().slice(0, 8);
+      const item = {
+        id,
+        title: release.name || `GTIphoneXTools — ${release.tag_name}`,
+        body: release.body || "Новая успешная сборка IPA обнаружена в GitHub Actions. Проверьте обновление перед публикацией.",
+        version: release.tag_name,
+        downloadUrl: ipa.browser_download_url,
+        assetName: ipa.name,
+        runUrl: release.html_url,
+        releaseId: release.id,
+        source: "github-actions",
+        submitterId: OWNER_ID,
+        createdAt: release.published_at || new Date().toISOString(),
+        channelId: config.channelId,
+        messageId: null,
+        status: "pending"
+      };
+      const message = await channel.send({
+        embeds: [buildReviewEmbed(item)],
+        components: [reviewButtons(id)],
+        allowedMentions: { parse: [] }
+      });
+      item.messageId = message.id;
+      pending[id] = item;
+      writeJson(PENDING_FILE, pending);
+      console.log(`New GitHub release queued for review: ${release.tag_name}`);
+    }
+    config.lastReleaseId = release.id;
+    writeJson(CONFIG_FILE, config);
+  } catch (error) {
+    console.error("GitHub release check failed:", error.message);
+  }
+}
+
 client.once("ready", () => {
   console.log(`Logged in as ${client.user.tag}`);
+  checkGitHubReleases();
+  setInterval(checkGitHubReleases, RELEASE_POLL_MS);
 });
 
 client.on("interactionCreate", async interaction => {
@@ -349,12 +410,24 @@ client.on("interactionCreate", async interaction => {
 
       if (action === "approve") {
         const publishedEmbed = buildReviewEmbed(item, "approved");
-        await message.edit({
+        const editPayload = {
           content: "@everyone",
           embeds: [publishedEmbed],
           components: [],
           allowedMentions: { parse: ["everyone"] }
-        });
+        };
+        if (item.source === "github-actions" && item.downloadUrl) {
+          try {
+            const fileResponse = await fetch(item.downloadUrl, { headers: { "User-Agent": "GTIphoneXTools-Discord-Bot" } });
+            if (!fileResponse.ok) throw new Error(`IPA download returned ${fileResponse.status}`);
+            const fileBuffer = Buffer.from(await fileResponse.arrayBuffer());
+            if (fileBuffer.length > 24 * 1024 * 1024) throw new Error("IPA exceeds Discord upload limit");
+            editPayload.files = [{ attachment: fileBuffer, name: item.assetName || "GTIphonexTools.ipa" }];
+          } catch (downloadError) {
+            console.error("Could not attach IPA; publishing download link instead:", downloadError.message);
+          }
+        }
+        await message.edit(editPayload);
         await interaction.reply({ content: "Обновление одобрено и опубликовано.", ephemeral: true });
       } else {
         await message.delete().catch(() => {});

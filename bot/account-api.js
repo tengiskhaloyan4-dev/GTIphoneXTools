@@ -190,12 +190,12 @@ const server = http.createServer(async (req, res) => {
       db.recovery.unshift(request); audit(null, "recovery_requested", target.id); save(); return send(res, 201, { requestId: request.id });
     }
     if (req.method === "POST" && route === "/api/recovery/reset") {
-      const request = db.recovery.find(r => r.status === "approved" && r.userId && r.resetTokenHash);
       const token = String(body.resetToken || "");
       const password = body.password;
-      if (!request || !token || !validPassword(password)) return send(res, 400, { error: "Неверный код восстановления или новый пароль." });
+      if (!token || !validPassword(password)) return send(res, 400, { error: "Неверный код восстановления или новый пароль." });
       const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
-      if (tokenHash !== request.resetTokenHash) return send(res, 400, { error: "Неверный код восстановления." });
+      const request = db.recovery.find(r => r.status === "approved" && r.userId && r.resetTokenHash === tokenHash);
+      if (!request) return send(res, 400, { error: "Неверный код восстановления." });
       const target = db.users.find(u => u.id === request.userId);
       if (!target) return send(res, 404, { error: "Аккаунт не найден." });
       const secret = hashPassword(password); target.salt = secret.salt; target.passwordHash = secret.hash;

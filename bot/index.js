@@ -362,7 +362,7 @@ client.on("interactionCreate", async interaction => {
       }
       if (item.notifyEveryone === undefined) item.notifyEveryone = true;
       await interaction.reply({
-        content: announcementText(item, false) + (item.downloadUrl ? `\n\n[Скачать IPA](${item.downloadUrl})` : ""),
+        content: announcementText(item, false),
         components: [reviewButtons(item.id, false, item.notifyEveryone)],
         allowedMentions: { parse: [] },
         ephemeral: true

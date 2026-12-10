@@ -63,6 +63,11 @@ const commands = [
   new SlashCommandBuilder()
     .setName("menu")
     .setDescription("Открыть панель управления обновлениями GTIphoneXTools")
+    .toJSON(),
+  new SlashCommandBuilder()
+    .setName("test_announcement")
+    .setDescription("Посмотреть тестовый вариант объявления об обновлении")
+    .addIntegerOption(option => option.setName("variant").setDescription("Номер варианта от 1 до 6").setMinValue(1).setMaxValue(6).setRequired(true))
     .toJSON()
 ];
 
@@ -167,18 +172,11 @@ function buildReviewEmbed(item, status = "pending") {
   return embed;
 }
 
-const DEFAULT_CHANGELOG = [
-  "• доработали тп по координатам",
-  "• события — автопилот без нажатий",
-  "• изменили слежку, добавили панель управления",
-  "• добавили: BW, BWS, Фура",
-  "• новые команды: /admins, /leaders",
-  "• добавили свои места в телепорте",
-  "• доработали Т9"
-].join("\n");
-
-function announcementText(item, includeMention = false) {
-  const changelog = (item.changelog || item.body || DEFAULT_CHANGELOG).trim() || "Небольшие улучшения и исправления ошибок.";
+function announcementText(item, includeMention = false, forcedStyleIndex = null) {
+  // Select a different announcement voice for each release, but keep it stable
+  // if Discord retries the same publication.
+  const changelog = (item.changelog || item.body || "").trim()
+    || "Подробный список изменений для этой версии пока не опубликован.";
   const version = item.version || "Последняя версия";
   const date = item.createdAt
     ? new Date(item.createdAt).toLocaleDateString("ru-RU", { timeZone: "Europe/Berlin" })
@@ -186,23 +184,35 @@ function announcementText(item, includeMention = false) {
   const download = item.downloadUrl ? `[Загрузить IPA](${item.downloadUrl})` : "Файл IPA пока недоступен.";
   const mention = includeMention && item.notifyEveryone !== false ? "\n@everyone" : "";
 
-  return `<a:update:> 📢 ВЫШЛО НОВОЕ ОБНОВЛЕНИЕ GTIPH ONEXTOOLS!
+  const styles = [
+    { heading: "🚀 GTIphoneXTools получил обновление!", intro: "Команда подготовила новую сборку. Ниже — изменения именно этой версии.", notes: "🧩 **Что вошло в сборку**", closing: "Спасибо, что остаётесь с GTIphoneXTools!" },
+    { heading: "✨ Новая сборка уже доступна", intro: "Есть повод заглянуть в обновления: опубликована следующая версия приложения.", notes: "📋 **Список изменений**", closing: "Обновляйтесь и пользуйтесь новыми возможностями!" },
+    { heading: "📦 Обновление GTIphoneXTools опубликовано", intro: "Свежая версия готова. Собрали для вас информацию о выпуске:", notes: "🔧 **Изменения этой версии**", closing: "Благодарим за поддержку проекта ❤️" },
+    { heading: "🔥 GTIphoneXTools: встречайте новую версию", intro: "Вышла очередная сборка приложения — подробности выпуска ниже.", notes: "📝 **Что изменилось**", closing: "До встречи в следующем обновлении!" },
+    { heading: "🎉 Для GTIphoneXTools вышел апдейт", intro: "Обновление опубликовано. Проверьте номер сборки и ознакомьтесь с заметками:", notes: "⚙️ **Содержание обновления**", closing: "Спасибо, что используете наше приложение!" },
+    { heading: "📣 Новости GTIphoneXTools", intro: "Публикуем информацию о новом выпуске приложения.", notes: "🔍 **Главные изменения**", closing: "Следите за новостями проекта — до скорых встреч!" }
+  ];
+  const identity = String(item.releaseId || item.id || item.version || item.title || "release");
+  const digest = crypto.createHash("sha256").update(identity).digest();
+  const styleIndex = Number.isInteger(forcedStyleIndex) && forcedStyleIndex >= 0 && forcedStyleIndex < styles.length
+    ? forcedStyleIndex
+    : digest.readUInt32BE(0) % styles.length;
+  const style = styles[styleIndex];
 
-Доступна новая версия приложения GTiPhoneXTools!
+  return `${style.heading}
 
-🔹 Версия: ${version}
-🔹 Дата выпуска: ${date}
-🔹 Что нового:
+${style.intro}
+
+🏷️ **Версия:** ${version}
+📅 **Дата выпуска:** ${date}
+
+${style.notes}
 ${changelog}
 
-📥 Скачать обновление:
+⬇️ **Скачать обновление**
 ${download}
 
-⚠️ Рекомендуем установить последнюю версию приложения, чтобы пользоваться всеми новыми возможностями и исправлениями.
-
-Спасибо, что пользуетесь GTiPhoneXTools! ❤️
-
-Следите за новостями, чтобы не пропустить следующие обновления.${mention}`;
+${style.closing}${mention}`;
 }
 function reviewButtons(id, disabled = false, notifyEveryone = true) {
   return new ActionRowBuilder().addComponents(
@@ -280,8 +290,8 @@ async function checkGitHubReleases() {
       pending[id] = {
         id,
         title: release.name || `GTIphoneXTools — ${release.tag_name}`,
-        body: (release.body || DEFAULT_CHANGELOG).trim(),
-        changelog: (release.body || DEFAULT_CHANGELOG).trim(),
+        body: (release.body || "").trim(),
+        changelog: (release.body || "").trim(),
         version: release.tag_name,
         downloadUrl: ipa.browser_download_url,
         assetName: ipa.name,
@@ -333,6 +343,29 @@ client.once("ready", () => {
 
 client.on("interactionCreate", async interaction => {
   try {
+    if (interaction.isChatInputCommand() && interaction.commandName === "test_announcement") {
+      if (!isOwner(interaction.user.id)) {
+        await interaction.reply({ content: "Тестировать объявления может только владелец бота.", ephemeral: true });
+        return;
+      }
+      const variant = interaction.options.getInteger("variant", true) - 1;
+      const sample = {
+        releaseId: `preview-${variant + 1}`,
+        title: "Тестовое обновление GTIphoneXTools",
+        version: "ТЕСТ-132",
+        createdAt: new Date().toISOString(),
+        changelog: "• Проверка оформления объявления\n• Проверка отображения версии и даты\n• Проверка ссылки на загрузку",
+        downloadUrl: "https://github.com/tengiskhaloyan4-dev/GTIphoneXTools/releases",
+        notifyEveryone: false
+      };
+      await interaction.reply({
+        content: `🧪 **Предпросмотр варианта ${variant + 1} из 6**\n\n${announcementText(sample, false, variant)}`,
+        allowedMentions: { parse: [] },
+        ephemeral: true
+      });
+      return;
+    }
+
     if (interaction.isChatInputCommand() && interaction.commandName === "menu") {
       await interaction.reply(menuPayload());
       return;
@@ -525,7 +558,7 @@ client.on("interactionCreate", async interaction => {
         item.notifyEveryone = item.notifyEveryone === false;
         pending[id] = item;
         writeJson(PENDING_FILE, pending);
-        const publicContent = announcementText(item, false) + (message.attachments.size ? "" : (item.downloadUrl ? `\\n\\n[Скачать IPA](${item.downloadUrl})` : ""));
+        const publicContent = announcementText(item, false) + (message.attachments.size ? "" : (item.downloadUrl ? `\n\n[Скачать IPA](${item.downloadUrl})` : ""));
         await message.edit({
           content: publicContent,
           components: [reviewButtons(id, false, item.notifyEveryone)],
@@ -553,7 +586,7 @@ client.on("interactionCreate", async interaction => {
           allowedMentions: { parse: item.notifyEveryone === false ? [] : ["everyone"] },
           attachments: message.attachments.map(a => ({ id: a.id, filename: a.name }))
         };
-        if (!message.attachments.size && item.downloadUrl) editPayload.content += `\\n\\n[Скачать IPA](${item.downloadUrl})`;
+        if (!message.attachments.size && item.downloadUrl) editPayload.content += `\n\n[Скачать IPA](${item.downloadUrl})`;
         await message.edit(editPayload);
         await interaction.reply({ content: "Обновление одобрено и опубликовано.", ephemeral: true });
       } else {

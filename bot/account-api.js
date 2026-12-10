@@ -9,7 +9,7 @@ const DATA_DIR = process.env.BOT_DATA_DIR || path.join(__dirname, "data");
 const DB_FILE = path.join(DATA_DIR, "accounts.json");
 const PORT = Number(process.env.PORT || 3000);
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 14;
-const MAX_BODY = 24 * 1024;
+const MAX_BODY = 512 * 1024;
 const SESSION_SECRET = process.env.AUTH_SESSION_SECRET;
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -263,18 +263,22 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { user: { ...publicUser(user), vipActive: activeVip(user) } });
     }
     if (req.method === "POST" && route === "/api/profile/avatar") {
-      if (!user || user.role !== "player") return send(res, 403, { error: "Изменять аватар может только игрок." });
+      if (!user) return send(res, 401, { error: "Требуется вход." });
       const now = Date.now();
       if (user.avatarChangedAt && now - Date.parse(user.avatarChangedAt) < 86400000) {
         const nextAt = new Date(Date.parse(user.avatarChangedAt) + 86400000).toISOString();
         return send(res, 429, { error: "Аватар можно менять один раз в сутки.", nextChangeAt: nextAt });
       }
-      const avatarUrl = String(body.avatarUrl || "").trim();
-      let parsed;
-      try { parsed = new URL(avatarUrl); } catch { return send(res, 400, { error: "Укажи корректную HTTPS-ссылку на изображение." }); }
-      if (parsed.protocol !== "https:" || !/^image\/(png|jpeg|webp|gif)$/i.test(String(body.mimeType || ""))) return send(res, 400, { error: "Разрешены только HTTPS-ссылки на PNG, JPG, WEBP или GIF." });
-      user.avatarUrl = avatarUrl.slice(0, 2048); user.avatarChangedAt = new Date(now).toISOString();
-      audit(user, "avatar_changed", user.id); save(); return send(res, 200, { avatarUrl: user.avatarUrl, nextChangeAt: new Date(now + 86400000).toISOString() });
+      const imageData = String(body.imageData || "");
+      const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(imageData);
+      if (!match) return send(res, 400, { error: "Выбери изображение JPG, PNG или WEBP из галереи." });
+      const imageBytes = Buffer.from(match[2], "base64");
+      if (!imageBytes.length || imageBytes.length > 256 * 1024) return send(res, 413, { error: "После сжатия фотография должна быть не больше 256 КБ." });
+      user.avatarUrl = imageData;
+      user.avatarChangedAt = new Date(now).toISOString();
+      audit(user, "avatar_changed", user.id, { mimeType: "image/" + match[1], bytes: imageBytes.length });
+      save();
+      return send(res, 200, { avatarUrl: user.avatarUrl, nextChangeAt: new Date(now + 86400000).toISOString() });
     }
     if (req.method === "POST" && route === "/api/auth/change-password") {
       if (!user) return send(res, 401, { error: "Требуется вход." });
@@ -328,6 +332,20 @@ const server = http.createServer(async (req, res) => {
           remainingActivations: Math.max(0, p.maxActivations - p.activations.length)
         }));
       return send(res, 200, { promos });
+    }
+    if (req.method === "GET" && route === "/api/creator/accounts") {
+      if (!requireRole(user, ["creator"])) return send(res, 403, { error: "Доступ только создателю." });
+      const accounts = db.users.map(u => ({
+        id: u.id,
+        nickname: u.nickname || null,
+        login: u.login,
+        avatarUrl: u.avatarUrl || null,
+        role: u.role,
+        vipActive: activeVip(u),
+        vipUntil: u.vipUntil || null,
+        createdAt: u.createdAt || null
+      })).sort((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0));
+      return send(res, 200, { accounts });
     }
     if (req.method === "GET" && route === "/api/creator/players") {
       if (!requireRole(user, ["creator"])) return send(res, 403, { error: "Доступ только создателю." });
@@ -419,6 +437,16 @@ const server = http.createServer(async (req, res) => {
       const announcement = { id: id("NEWS"), title, message, published: true, createdAt: new Date().toISOString(), createdBy: user.id };
       db.announcements.unshift(announcement); audit(user, "announcement_published", announcement.id); save();
       return send(res, 201, { announcement });
+    }
+    if (req.method === "POST" && route.startsWith("/api/creator/announcements/") && route.endsWith("/delete")) {
+      if (!requireRole(user, ["creator"])) return send(res, 403, { error: "Доступ только создателю." });
+      const announcementId = route.split("/")[4];
+      const index = db.announcements.findIndex(a => a.id === announcementId);
+      if (index < 0) return send(res, 404, { error: "Объявление не найдено." });
+      const [removed] = db.announcements.splice(index, 1);
+      audit(user, "announcement_deleted", removed.id, { title: removed.title });
+      save();
+      return send(res, 200, { ok: true });
     }
     if (req.method === "GET" && route === "/api/creator/audit") {
       if (!requireRole(user, ["creator"])) return send(res, 403, { error: "Доступ только создателю." });

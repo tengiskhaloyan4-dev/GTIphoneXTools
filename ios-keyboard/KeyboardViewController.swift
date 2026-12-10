@@ -551,6 +551,14 @@ final class KeyboardViewController: UIInputViewController {
             ("space", 150.0),
             ("↵", 42.0)
         ] {
+            // Face ID iPhones provide the keyboard switcher in the system
+            // bar below the custom keyboard. Showing a second in-keyboard
+            // globe key can interfere with iOS input-mode transitions.
+            // Keep our own globe only on devices where UIKit requests it.
+            if key == "🌐" && !needsInputModeSwitchKey {
+                continue
+            }
+
             let title = key == "space" ? "English" : key
 
             let button = makeKey(title, special: true) { [weak self] in

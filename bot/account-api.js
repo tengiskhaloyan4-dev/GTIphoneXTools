@@ -51,7 +51,7 @@ function audit(actor, action, target, details = {}) {
   db.audit = db.audit.slice(0, 5000);
 }
 function publicUser(user) {
-  return { id: user.id, login: user.login, nickname: user.nickname || null, role: user.role, vipUntil: user.vipUntil || null, createdAt: user.createdAt, passwordSet: !!user.passwordHash };
+  return { id: user.id, login: user.login, nickname: user.nickname || null, avatarUrl: user.avatarUrl || null, role: user.role, vipUntil: user.vipUntil || null, createdAt: user.createdAt, passwordSet: !!user.passwordHash };
 }
 function activeVip(user) { return !!user.vipUntil && Date.parse(user.vipUntil) > Date.now(); }
 function sign(payload) {
@@ -176,6 +176,20 @@ const server = http.createServer(async (req, res) => {
       if (!user) return send(res, 401, { error: "Требуется вход." });
       return send(res, 200, { user: { ...publicUser(user), vipActive: activeVip(user) } });
     }
+    if (req.method === "POST" && route === "/api/profile/avatar") {
+      if (!user || user.role !== "player") return send(res, 403, { error: "Изменять аватар может только игрок." });
+      const now = Date.now();
+      if (user.avatarChangedAt && now - Date.parse(user.avatarChangedAt) < 86400000) {
+        const nextAt = new Date(Date.parse(user.avatarChangedAt) + 86400000).toISOString();
+        return send(res, 429, { error: "Аватар можно менять один раз в сутки.", nextChangeAt: nextAt });
+      }
+      const avatarUrl = String(body.avatarUrl || "").trim();
+      let parsed;
+      try { parsed = new URL(avatarUrl); } catch { return send(res, 400, { error: "Укажи корректную HTTPS-ссылку на изображение." }); }
+      if (parsed.protocol !== "https:" || !/^image\/(png|jpeg|webp|gif)$/i.test(String(body.mimeType || ""))) return send(res, 400, { error: "Разрешены только HTTPS-ссылки на PNG, JPG, WEBP или GIF." });
+      user.avatarUrl = avatarUrl.slice(0, 2048); user.avatarChangedAt = new Date(now).toISOString();
+      audit(user, "avatar_changed", user.id); save(); return send(res, 200, { avatarUrl: user.avatarUrl, nextChangeAt: new Date(now + 86400000).toISOString() });
+    }
     if (req.method === "POST" && route === "/api/auth/change-password") {
       if (!user) return send(res, 401, { error: "Требуется вход." });
       if (!validPassword(body.password)) return send(res, 400, { error: "Новый пароль должен содержать не менее 12 символов." });
@@ -211,8 +225,8 @@ const server = http.createServer(async (req, res) => {
       const promo = db.promos.find(p => p.code === code && p.enabled);
       if (!promo || Date.parse(promo.expiresAt) <= Date.now() || promo.activations.length >= promo.maxActivations || promo.activations.some(a => a.userId === user.id)) return send(res, 400, { error: "Промокод недействителен, истёк или уже использован." });
       promo.activations.push({ userId: user.id, at: new Date().toISOString() });
-      const until = Date.now() + promo.vipDays * 86400000;
-      user.vipUntil = new Date(Math.max(Date.now(), Date.parse(user.vipUntil || 0)) + promo.vipDays * 86400000).toISOString();
+      const currentVipEnd = user.vipUntil && Date.parse(user.vipUntil) > Date.now() ? Date.parse(user.vipUntil) : Date.now();
+      user.vipUntil = new Date(currentVipEnd + promo.vipDays * 86400000).toISOString();
       audit(user, "promo_redeemed", promo.id, { code, vipDays: promo.vipDays }); save();
       return send(res, 200, { ok: true, vipUntil: user.vipUntil, vipActive: activeVip(user) });
     }

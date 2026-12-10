@@ -289,7 +289,7 @@ const data={
 };
 
 
-const GTI_API_BASE_URL=String(window.GTI_API_BASE_URL||'').replace(/\\/+$/,'');
+const GTI_API_BASE_URL=String(window.GTI_API_BASE_URL||'').replace(/\/+$/,'');
 function apiUrl(path){return GTI_API_BASE_URL?GTI_API_BASE_URL+path:null}
 function formatFeedDate(value){
  const date=new Date(value);return Number.isNaN(date.getTime())?'':date.toLocaleString('ru-RU',{dateStyle:'medium',timeStyle:'short'});

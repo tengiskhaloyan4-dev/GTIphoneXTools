@@ -252,12 +252,6 @@ async function checkGitHubReleases() {
       console.log(`Release ${release.tag_name} has no IPA asset yet.`);
       return;
     }
-    const channel = await client.channels.fetch(config.channelId).catch(() => null);
-    if (!channel || !channel.isTextBased() || !channel.guild) {
-      console.log("GitHub release detected, but publication channel is not configured.");
-      return;
-    }
-
     const alreadyPending = Object.values(pending).some(p =>
       p.source === "github-actions" && String(p.releaseId) === String(release.id)
     );
@@ -276,7 +270,7 @@ async function checkGitHubReleases() {
         submitterId: OWNER_ID,
         notifyEveryone: true,
         createdAt: release.published_at || new Date().toISOString(),
-        channelId: config.channelId,
+        channelId: config.channelId || null,
         messageId: null,
         status: "pending"
       };
@@ -465,9 +459,9 @@ client.on("interactionCreate", async interaction => {
         }
 
         if (action === "approve") {
-          const newsChannel = await client.channels.fetch(item.channelId).catch(() => null);
+          const newsChannel = await client.channels.fetch(config.channelId).catch(() => null);
           if (!newsChannel || !newsChannel.isTextBased() || !newsChannel.guild) {
-            await interaction.reply({ content: "Не удалось найти новостной канал. Проверьте настройки в /menu.", ephemeral: true });
+            await interaction.reply({ content: "Заявка сохранена, но новостной канал ещё не настроен. Откройте /menu → Настройка, выберите канал и повторите одобрение.", ephemeral: true });
             return;
           }
           const content = announcementText(item, true) + (item.downloadUrl ? `\\n\\n[Скачать IPA](${item.downloadUrl})` : "");
@@ -481,7 +475,7 @@ client.on("interactionCreate", async interaction => {
           pending[id] = item;
           writeJson(PENDING_FILE, pending);
           await interaction.update({
-            content: `✅ Обновление **${item.title}** одобрено и опубликовано в <#${item.channelId}>.`,
+            content: `✅ Обновление **${item.title}** одобрено и опубликовано в <#${config.channelId}>.`,
             components: []
           });
         } else {

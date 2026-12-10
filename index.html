@@ -319,9 +319,9 @@ function accountButtons(box,items){
 }
 function openAccount(){if(gtiToken())showAccountMenu();else showAccountLogin()}
 function showAccountLogin(){
- const box=accountModal('Вход в GTiPhoneXTools','Введи первоначальные логин и пароль, которые тебе выдали.');
- const login=accountField(box,'Логин','Первоначальный логин');
- const password=accountField(box,'Пароль','Первоначальный пароль','password');
+ const box=accountModal('Вход в GTiPhoneXTools','Введи свой личный логин и пароль.');
+ const login=accountField(box,'Логин','Твой логин');
+ const password=accountField(box,'Пароль','Твой пароль','password');
  const status=document.createElement('p');status.className='hint';status.style.marginTop='12px';box.appendChild(status);
  accountButtons(box,[{label:'Войти',primary:true,action:async()=>{
   try{
@@ -334,7 +334,26 @@ function showAccountLogin(){
    closeAccountModal();
    showMessage('Вход выполнен.');
   }catch(e){status.textContent=e.message}
- }}]);
+ }},{label:'Зарегистрироваться',action:()=>showAccountRegister()}]);
+}
+function showAccountRegister(){
+ const box=accountModal('Регистрация GTiPhoneXTools','Сначала введи постоянный код доступа, затем создай личный аккаунт.');
+ const accessLogin=accountField(box,'Регистрационный логин','Логин доступа');
+ const accessPassword=accountField(box,'Регистрационный пароль','Пароль доступа','password');
+ const nickname=accountField(box,'Ваш ник','Например: Ivan_Ivanov');
+ const login=accountField(box,'Ваш личный логин','Придумай логин для входа');
+ const password=accountField(box,'Ваш пароль','Минимум 12 символов','password');
+ const repeat=accountField(box,'Повторите пароль','Повтори личный пароль','password');
+ password.autocomplete='new-password';repeat.autocomplete='new-password';
+ const status=document.createElement('p');status.className='hint';status.style.marginTop='12px';box.appendChild(status);
+ accountButtons(box,[{label:'Создать аккаунт',primary:true,action:async()=>{
+  try{
+   status.textContent='Создаём аккаунт…';
+   const d=await gtiRequest('/api/auth/register-account',{method:'POST',auth:false,body:{accessLogin:accessLogin.value,accessPassword:accessPassword.value,nickname:nickname.value,login:login.value,newPassword:password.value,repeatPassword:repeat.value}});
+   localStorage.setItem('gtiAuthToken',d.token);gtiCurrentUser=d.user;
+   await loadCurrentAccount();closeAccountModal();showMessage('Аккаунт успешно создан.');
+  }catch(e){status.textContent=e.message;}
+ }},{label:'Назад ко входу',action:()=>showAccountLogin()}]);
 }
 function showAccountSetup(){
  const box=accountModal('Первоначальная настройка аккаунта','Заполни данные, которые будут использоваться при следующих входах.');

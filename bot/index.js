@@ -1,0 +1,385 @@
+require("dotenv").config();
+
+const fs = require("node:fs");
+const path = require("node:path");
+const crypto = require("node:crypto");
+const {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  ChannelType,
+  Client,
+  EmbedBuilder,
+  GatewayIntentBits,
+  ModalBuilder,
+  PermissionsBitField,
+  REST,
+  Routes,
+  SlashCommandBuilder,
+  ChannelSelectMenuBuilder,
+  RoleSelectMenuBuilder,
+  TextInputBuilder,
+  TextInputStyle
+} = require("discord.js");
+
+const TOKEN = process.env.DISCORD_BOT_TOKEN;
+const CLIENT_ID = process.env.DISCORD_CLIENT_ID;
+const OWNER_ID = process.env.BOT_OWNER_ID || "1424314972795830282";
+const DATA_DIR = process.env.BOT_DATA_DIR || path.join(__dirname, "data");
+const CONFIG_FILE = path.join(DATA_DIR, "config.json");
+const PENDING_FILE = path.join(DATA_DIR, "pending.json");
+
+if (!TOKEN || !CLIENT_ID) {
+  console.error("Missing DISCORD_BOT_TOKEN or DISCORD_CLIENT_ID in environment.");
+  process.exit(1);
+}
+
+fs.mkdirSync(DATA_DIR, { recursive: true });
+
+function readJson(file, fallback) {
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJson(file, value) {
+  const temp = file + ".tmp";
+  fs.writeFileSync(temp, JSON.stringify(value, null, 2));
+  fs.renameSync(temp, file);
+}
+
+let config = readJson(CONFIG_FILE, { guildId: null, channelId: null, reviewerRoleIds: [] });
+let pending = readJson(PENDING_FILE, {});
+
+const client = new Client({
+  intents: [GatewayIntentBits.Guilds]
+});
+
+const commands = [
+  new SlashCommandBuilder()
+    .setName("menu")
+    .setDescription("Открыть панель управления обновлениями GTIphoneXTools")
+    .toJSON()
+];
+
+async function registerCommands() {
+  const rest = new REST({ version: "10" }).setToken(TOKEN);
+  await rest.put(Routes.applicationCommands(CLIENT_ID), { body: commands });
+  console.log("Slash command /menu registered.");
+}
+
+function isOwner(userId) {
+  return userId === OWNER_ID;
+}
+
+function isReviewer(interaction) {
+  if (isOwner(interaction.user.id)) return true;
+  if (!interaction.inGuild() || !config.reviewerRoleIds?.length) return false;
+  const member = interaction.member;
+  const roleCache = member?.roles?.cache;
+  return Boolean(roleCache && config.reviewerRoleIds.some(id => roleCache.has(id)));
+}
+
+function menuPayload() {
+  const embed = new EmbedBuilder()
+    .setColor(0xD71920)
+    .setTitle("GTIphoneXTools • Панель управления")
+    .setDescription("Выберите действие ниже.")
+    .addFields(
+      { name: "⚙️ Настройка", value: "Канал публикации и роли проверяющих", inline: true },
+      { name: "📨 Подача обновления", value: "Подготовить публикацию и отправить её на проверку", inline: true }
+    )
+    .setFooter({ text: "Доступ к одобрению имеют владелец и выбранные роли." });
+
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("menu:settings").setLabel("Настройка").setStyle(ButtonStyle.Secondary).setEmoji("⚙️"),
+    new ButtonBuilder().setCustomId("menu:submit").setLabel("Подача обновления").setStyle(ButtonStyle.Primary).setEmoji("📨")
+  );
+  return { embeds: [embed], components: [row], ephemeral: true };
+}
+
+function settingsPayload() {
+  const channelSelect = new ChannelSelectMenuBuilder()
+    .setCustomId("settings:channel")
+    .setPlaceholder("Выберите канал для обновлений")
+    .setChannelTypes(ChannelType.GuildText)
+    .setMinValues(1)
+    .setMaxValues(1);
+
+  const roleSelect = new RoleSelectMenuBuilder()
+    .setCustomId("settings:roles")
+    .setPlaceholder("Выберите роли, которым разрешена проверка")
+    .setMinValues(0)
+    .setMaxValues(10);
+
+  const status = [
+    config.channelId ? `Канал: <#${config.channelId}>` : "Канал: не выбран",
+    config.reviewerRoleIds?.length
+      ? `Роли проверяющих: ${config.reviewerRoleIds.map(id => `<@&${id}>`).join(", ")}`
+      : "Роли проверяющих: не выбраны (одобрять может только владелец)"
+  ].join("\n");
+
+  const embed = new EmbedBuilder()
+    .setColor(0xD71920)
+    .setTitle("⚙️ Настройка публикаций")
+    .setDescription(status)
+    .setFooter({ text: "Изменения сохраняются автоматически." });
+
+  return {
+    embeds: [embed],
+    components: [
+      new ActionRowBuilder().addComponents(channelSelect),
+      new ActionRowBuilder().addComponents(roleSelect),
+      new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId("settings:back").setLabel("Назад в меню").setStyle(ButtonStyle.Secondary)
+      )
+    ],
+    ephemeral: true
+  };
+}
+
+function buildReviewEmbed(item, status = "pending") {
+  const color = status === "approved" ? 0x2ECC71 : status === "rejected" ? 0xE74C3C : 0xF1C40F;
+  const label = status === "approved" ? "Опубликовано" : status === "rejected" ? "Отклонено" : "Ожидает проверки";
+  const embed = new EmbedBuilder()
+    .setColor(color)
+    .setTitle(item.title)
+    .setDescription(item.body)
+    .addFields(
+      { name: "Версия / сборка", value: item.version || "Не указана", inline: true },
+      { name: "Отправил", value: `<@${item.submitterId}>`, inline: true },
+      { name: "Статус", value: label, inline: true }
+    )
+    .setTimestamp(new Date(item.createdAt));
+  if (item.downloadUrl) {
+    embed.addFields({ name: "Файл IPA", value: `[Скачать IPA]([${item.downloadUrl}](${item.downloadUrl}))` });
+  }
+  if (status !== "pending" && item.reviewedBy) {
+    embed.addFields({ name: "Проверил", value: `<@${item.reviewedBy}>`, inline: true });
+  }
+  return embed;
+}
+
+function reviewButtons(id, disabled = false) {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`review:approve:${id}`).setLabel("Одобрить").setStyle(ButtonStyle.Success).setEmoji("✅").setDisabled(disabled),
+    new ButtonBuilder().setCustomId(`review:reject:${id}`).setLabel("Отказать").setStyle(ButtonStyle.Danger).setEmoji("❌").setDisabled(disabled)
+  );
+}
+
+async function openSubmissionModal(interaction) {
+  const modal = new ModalBuilder()
+    .setCustomId("submission:modal")
+    .setTitle("Подача обновления");
+
+  const title = new TextInputBuilder()
+    .setCustomId("title")
+    .setLabel("Заголовок публикации")
+    .setStyle(TextInputStyle.Short)
+    .setMaxLength(100)
+    .setPlaceholder("Например: GTIphoneXTools — обновление")
+    .setRequired(true);
+
+  const body = new TextInputBuilder()
+    .setCustomId("body")
+    .setLabel("Что изменилось?")
+    .setStyle(TextInputStyle.Paragraph)
+    .setMaxLength(3500)
+    .setPlaceholder("Перечислите только реальные изменения...")
+    .setRequired(true);
+
+  const version = new TextInputBuilder()
+    .setCustomId("version")
+    .setLabel("Версия или номер сборки (необязательно)")
+    .setStyle(TextInputStyle.Short)
+    .setMaxLength(80)
+    .setRequired(false);
+
+  const download = new TextInputBuilder()
+    .setCustomId("download")
+    .setLabel("Ссылка на IPA (необязательно)")
+    .setStyle(TextInputStyle.Short)
+    .setMaxLength(500)
+    .setPlaceholder("https://...")
+    .setRequired(false);
+
+  modal.addComponents(
+    new ActionRowBuilder().addComponents(title),
+    new ActionRowBuilder().addComponents(body),
+    new ActionRowBuilder().addComponents(version),
+    new ActionRowBuilder().addComponents(download)
+  );
+  await interaction.showModal(modal);
+}
+
+client.once("ready", () => {
+  console.log(`Logged in as ${client.user.tag}`);
+});
+
+client.on("interactionCreate", async interaction => {
+  try {
+    if (interaction.isChatInputCommand() && interaction.commandName === "menu") {
+      await interaction.reply(menuPayload());
+      return;
+    }
+
+    if (interaction.isButton() && interaction.customId === "menu:settings") {
+      if (!isOwner(interaction.user.id)) {
+        await interaction.reply({ content: "Настраивать бота может только владелец.", ephemeral: true });
+        return;
+      }
+      await interaction.update(settingsPayload());
+      return;
+    }
+
+    if (interaction.isButton() && interaction.customId === "menu:submit") {
+      if (!config.channelId) {
+        await interaction.reply({ content: "Сначала владелец должен выбрать канал в разделе «Настройка».", ephemeral: true });
+        return;
+      }
+      await openSubmissionModal(interaction);
+      return;
+    }
+
+    if (interaction.isButton() && interaction.customId === "settings:back") {
+      await interaction.update(menuPayload());
+      return;
+    }
+
+    if (interaction.isChannelSelectMenu() && interaction.customId === "settings:channel") {
+      if (!isOwner(interaction.user.id)) {
+        await interaction.reply({ content: "Недостаточно прав.", ephemeral: true });
+        return;
+      }
+      config.channelId = interaction.values[0];
+      config.guildId = interaction.guildId;
+      writeJson(CONFIG_FILE, config);
+      await interaction.update(settingsPayload());
+      return;
+    }
+
+    if (interaction.isRoleSelectMenu() && interaction.customId === "settings:roles") {
+      if (!isOwner(interaction.user.id)) {
+        await interaction.reply({ content: "Недостаточно прав.", ephemeral: true });
+        return;
+      }
+      config.reviewerRoleIds = interaction.values;
+      config.guildId = interaction.guildId;
+      writeJson(CONFIG_FILE, config);
+      await interaction.update(settingsPayload());
+      return;
+    }
+
+    if (interaction.isModalSubmit() && interaction.customId === "submission:modal") {
+      const title = interaction.fields.getTextInputValue("title").trim();
+      const body = interaction.fields.getTextInputValue("body").trim();
+      const version = interaction.fields.getTextInputValue("version").trim();
+      const downloadUrl = interaction.fields.getTextInputValue("download").trim();
+
+      if (downloadUrl && !/^https:\/\//i.test(downloadUrl)) {
+        await interaction.reply({ content: "Ссылка на IPA должна начинаться с https://", ephemeral: true });
+        return;
+      }
+
+      const channel = await client.channels.fetch(config.channelId).catch(() => null);
+      if (!channel || !channel.isTextBased() || !channel.guild) {
+        await interaction.reply({ content: "Не удалось найти настроенный канал. Попросите владельца проверить настройки.", ephemeral: true });
+        return;
+      }
+
+      const id = crypto.randomUUID().slice(0, 8);
+      const item = {
+        id,
+        title,
+        body,
+        version,
+        downloadUrl,
+        submitterId: interaction.user.id,
+        createdAt: new Date().toISOString(),
+        channelId: config.channelId,
+        messageId: null,
+        status: "pending"
+      };
+
+      const message = await channel.send({
+        embeds: [buildReviewEmbed(item)],
+        components: [reviewButtons(id)],
+        allowedMentions: { parse: [] }
+      });
+      item.messageId = message.id;
+      pending[id] = item;
+      writeJson(PENDING_FILE, pending);
+
+      await interaction.reply({
+        content: `Заявка отправлена на проверку в <#${config.channelId}>. После решения проверяющих публикация будет одобрена или отклонена.`,
+        ephemeral: true
+      });
+      return;
+    }
+
+    if (interaction.isButton() && interaction.customId.startsWith("review:")) {
+      const [, action, id] = interaction.customId.split(":");
+      const item = pending[id];
+
+      if (!item || item.status !== "pending") {
+        await interaction.reply({ content: "Эта заявка уже обработана или больше не существует.", ephemeral: true });
+        return;
+      }
+      if (!isReviewer(interaction)) {
+        await interaction.reply({ content: "У тебя нет выбранной роли для проверки обновлений.", ephemeral: true });
+        return;
+      }
+
+      const channel = await client.channels.fetch(item.channelId).catch(() => null);
+      const message = channel?.isTextBased() ? await channel.messages.fetch(item.messageId).catch(() => null) : null;
+      if (!message) {
+        await interaction.reply({ content: "Не удалось найти сообщение заявки.", ephemeral: true });
+        return;
+      }
+
+      item.status = action === "approve" ? "approved" : "rejected";
+      item.reviewedBy = interaction.user.id;
+      item.reviewedAt = new Date().toISOString();
+      pending[id] = item;
+      writeJson(PENDING_FILE, pending);
+
+      if (action === "approve") {
+        const publishedEmbed = buildReviewEmbed(item, "approved");
+        await message.edit({
+          content: "@everyone",
+          embeds: [publishedEmbed],
+          components: [],
+          allowedMentions: { parse: ["everyone"] }
+        });
+        await interaction.reply({ content: "Обновление одобрено и опубликовано.", ephemeral: true });
+      } else {
+        await message.edit({
+          content: "",
+          embeds: [buildReviewEmbed(item, "rejected")],
+          components: [],
+          allowedMentions: { parse: [] }
+        });
+        await interaction.reply({ content: "Обновление отклонено. В новостном канале оно не опубликовано.", ephemeral: true });
+      }
+      return;
+    }
+  } catch (error) {
+    console.error("Interaction error:", error);
+    const message = "Произошла ошибка. Проверьте права бота и настройки канала.";
+    if (interaction.isRepliable() && !interaction.replied && !interaction.deferred) {
+      await interaction.reply({ content: message, ephemeral: true }).catch(() => {});
+    }
+  }
+});
+
+process.on("unhandledRejection", error => console.error("Unhandled rejection:", error));
+process.on("uncaughtException", error => {
+  console.error("Uncaught exception:", error);
+});
+
+(async () => {
+  await registerCommands();
+  await client.login(TOKEN);
+})();

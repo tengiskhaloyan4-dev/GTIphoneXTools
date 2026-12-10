@@ -28,3 +28,26 @@ The bot must run continuously on a Node.js hosting service. GitHub Actions is us
 
 ## Current submission flow
 Submissions are created from the Discord menu form. The IPA is currently represented by an optional HTTPS download link. Automatic handoff of the IPA produced by GitHub Actions is a separate integration step and is not enabled by this bot code yet.
+
+
+## Account / VIP API (first backend milestone)
+
+The Discord release-approval bot also starts a small HTTP API on Railway's `PORT`:
+- `GET /api/health` — API health.
+- `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/me`, `POST /api/auth/change-password`.
+- `POST /api/recovery/request` (game nickname + account ID), `POST /api/recovery/reset` (one-time reset token + new password).
+- `POST /api/promos/redeem`; creator-only promo creation/list/disable routes under `/api/creator/promos`.
+- Creator-only player listing, nickname edits, VIP grants/removal, recovery review, audit log and failed-login history.
+- Creator-only announcement publishing and VIP-button configuration; `GET /api/announcements` and `GET /api/vip/buttons` for signed-in users.
+- `GET /api/developer/status` for developer/creator technical status.
+
+Required additional Railway variables:
+- `AUTH_SESSION_SECRET`: at least 32 random characters.
+- `CREATOR_LOGIN` / `CREATOR_PASSWORD`: new unique creator credentials.
+- `DEVELOPER_LOGIN` / `DEVELOPER_PASSWORD`: new unique developer credentials.
+- `APP_ORIGIN`: the exact public app origin when known (CORS origin).
+- `APP_VERSION`: optional display version.
+
+All passwords are stored as salted scrypt hashes. Session tokens are HMAC-signed and expire after 14 days. Account and promo data are persisted under `BOT_DATA_DIR`. The API refuses requests until `AUTH_SESSION_SECRET` is configured. Do not reuse credentials that were previously posted in chat.
+
+**Important:** this is backend groundwork, not a finished production release. The iOS client still needs to be connected to the public API URL, and the login/registration, creator and developer screens need their client-side workflows. Game nickname existence cannot be verified automatically until the game/platform and a trusted lookup API are identified. The developer status endpoint currently reports basic process/version information, not GitHub Actions logs or full server diagnostics.

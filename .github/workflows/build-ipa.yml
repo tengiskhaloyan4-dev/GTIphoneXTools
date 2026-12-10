@@ -1,7 +1,7 @@
-name: Build unsigned iOS IPA
+name: Build iOS test IPA (unsigned; no public release)
 
 concurrency:
-  group: unsigned-ipa-${{ github.ref }}
+  group: ios-test-ipa-${{ github.ref }}
   cancel-in-progress: false
 
 on:
@@ -82,28 +82,22 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$EXT/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$EXT/Info.plist"
           grep -q 'GTBridgeViewController' ios/App/App/Base.lproj/Main.storyboard || grep -R -q 'GTBridgeViewController' ios/App/App
-      - name: Package unsigned IPA
+      - name: Package unsigned test IPA
         run: |
           mkdir -p build/Payload
           cp -R build/DerivedData/Build/Products/Release-iphoneos/App.app build/Payload/
           cd build
-          /usr/bin/zip -r GTIphonexTools-unsigned.ipa Payload
+          /usr/bin/zip -r GTIphonexTools-unsigned-TEST-ONLY.ipa Payload
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: GTIphonexTools-unsigned-IPA
-          path: build/GTIphonexTools-unsigned.ipa
+          name: GTIphonexTools-unsigned-TEST-ONLY
+          path: build/GTIphonexTools-unsigned-TEST-ONLY.ipa
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish IPA release for Discord approval bot
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Explain why unsigned builds are not released
         run: |
-          TAG="build-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" build/GTIphonexTools-unsigned.ipa \
-            --title "GTIphoneXTools build #${GITHUB_RUN_NUMBER}" \
-            --notes "Новая успешная сборка GTIphoneXTools. Перед публикацией в Discord требуется одобрение проверяющих." \
-            || gh release edit "$TAG" --title "GTIphoneXTools build #${GITHUB_RUN_NUMBER}" --notes "Новая успешная сборка GTIphoneXTools. Перед публикацией в Discord требуется одобрение проверяющих."
-          gh release upload "$TAG" build/GTIphonexTools-unsigned.ipa --clobber
+          echo "::warning::This IPA is unsigned and is only a CI test artifact. It is intentionally NOT published as a GitHub Release because iOS cannot install it as a normal signed app update."
+          echo "Configure Apple Distribution signing certificates and provisioning profiles before enabling release publication."

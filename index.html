@@ -117,7 +117,26 @@ input{width:100%;padding:14px;margin-bottom:12px;border-radius:12px;background:#
 .chat-tracker-widget{position:fixed;right:12px;bottom:94px;z-index:18;width:170px;padding:10px;border-radius:14px;background:rgba(20,65,43,.96);border:1px solid #35e58b;display:none;color:#fff}.chat-tracker-widget.show{display:block}.tracker-statuses{display:grid;grid-template-columns:1fr 1fr;gap:7px}.tracker-status{padding:8px 4px;border-radius:9px;text-align:center;font-size:10px;background:#ffffff13}.tracker-status .square{width:30px;height:30px;border-radius:6px;display:grid;place-items:center;margin:0 auto 5px;font-size:22px;font-weight:900}.tracker-status.ok .square{background:#20b95e}.tracker-status.bad .square{background:#d93636}.tracker-status.active{outline:2px solid #fff}.tracker-widget-note{font-size:9px;color:#d4eadc;margin-top:7px;line-height:1.35}.tracker-setting-panel{padding:14px;border:1px solid #35d98188;border-radius:15px;background:#0d1d17;margin-top:12px}.tracker-setting-panel label{display:block;font-size:12px;color:#d8f6e5;margin:12px 0 6px}.tracker-setting-panel input,.tracker-setting-panel select{width:100%;padding:12px;border-radius:10px;background:#080f0c;border:1px solid #35b97888;color:#fff;font:inherit}.tracker-setting-panel .tracker-save{width:100%;margin-top:14px;padding:13px;border:0;border-radius:11px;background:#169d55;color:white;font-weight:850}.keyboard-guide{margin-top:14px;padding:14px;border:1px solid #a65cff66;border-radius:14px;background:#130d20;font-size:12px;color:#d4c8df;line-height:1.6}
 .keyboard-guide strong{color:white}
 
+.feed-card{padding:15px;margin:10px 0;border:1px solid #ff315b77;border-radius:15px;background:linear-gradient(110deg,#260d22,#100c1b)}
+.feed-card h3{font-size:14px;margin-bottom:7px}.feed-card p{font-size:12px;line-height:1.55;color:#d4c8df;white-space:pre-wrap;overflow-wrap:anywhere}
+.feed-meta{font-size:10px;color:#a99bb8;margin-top:9px}.feed-actions{display:flex;gap:8px;margin-top:12px}.feed-actions button{flex:1;padding:10px;border:1px solid #ff315b;border-radius:10px;background:#260d22;color:#ff7895;font-size:12px;font-weight:800}
+.feed-empty{padding:18px;text-align:center;border:1px dashed #a65cff66;border-radius:14px;color:#c4b8ce;font-size:12px;line-height:1.5}
+
+
 @media(min-width:500px){main{padding-top:22px}.hero{min-height:245px}.card{min-height:135px}}
+
+.home-profile{display:flex;align-items:center;gap:12px;margin-top:13px;padding:14px;border:1px solid #ff315b99;border-radius:18px;background:linear-gradient(110deg,#300c25,#100d1c);box-shadow:0 0 16px #ff174f18;cursor:pointer}
+.home-avatar{width:54px;height:54px;display:grid;place-items:center;flex:0 0 54px;border-radius:50%;font-size:27px;background:#170b19;border:2px solid var(--red)}
+.home-profile-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:4px}
+.home-profile-copy .eyebrow{font-size:9px;letter-spacing:1.2px;color:#ff819c;font-weight:800}
+.home-profile-copy strong{font-size:14px;overflow-wrap:anywhere}
+.home-profile-copy small{font-size:10px;color:#c4b8ce;line-height:1.35}
+.home-vip{padding:7px 8px;border:1px solid #ff315b88;border-radius:9px;color:#ff7895;font-size:9px;font-weight:900;letter-spacing:.5px}
+body.vip-theme{--red:#e5b94b;--purple:#b98b35;--bg:#090806}
+body.vip-theme .home-profile,body.vip-theme .profile-box,body.vip-theme .card,body.vip-theme .tool-row{border-color:#d6ad4f99}
+body.vip-theme .home-avatar,body.vip-theme .avatar{border-color:#e5b94b}
+body.vip-theme .home-vip{border-color:#e5b94b;color:#f0d17d}
+
 </style>
 </head>
 <body>
@@ -130,21 +149,24 @@ input{width:100%;padding:14px;margin-bottom:12px;border-radius:12px;background:#
 <main>
 <section id="home" class="screen active">
  <div class="hero"><div>
-  <div class="hero-brand">GRAND <span>MOBILE</span></div>
-  <div class="hero-sub">GTIphonexTools</div>
+  <div class="hero-brand">GTIphone<span>X</span>Tools</div>
+  <div class="hero-sub">ТВОИ ИНСТРУМЕНТЫ. ТВОЙ ПРОФИЛЬ.</div>
  </div></div>
- <div class="welcome" onclick="showMessage('Добро пожаловать в GTIphonexTools!')">
-  <div class="welcome-icon">♛</div>
-  <div class="welcome-text"><strong>Привет, админ!</strong><p>Добро пожаловать в GTIphonexTools</p></div>
-  <div class="arrow">›</div>
+ <div class="home-profile" onclick="navigate('profile')">
+  <div class="home-avatar">👤</div>
+  <div class="home-profile-copy">
+   <span class="eyebrow">ВАШ ПРОФИЛЬ</span>
+   <strong id="homePlayerNick">Игровой ник</strong>
+   <small id="homePlayerId">ID: будет присвоен после регистрации</small>
+  </div>
+  <div class="home-vip" id="homeVipStatus">ОБЫЧНЫЙ</div>
  </div>
- <div class="section-title">Основные функции</div>
+ <div class="section-title">Быстрый доступ</div>
  <div class="grid">
-  <div class="card" onclick="openTool('commands')"><div class="emoji">⌨️</div><strong>Команды</strong><p>Быстрый доступ<br>к командам</p></div>
-  <div class="card" onclick="openTool('admin')"><div class="emoji">🛡️</div><strong>Администрация</strong><p>Инструменты<br>для админов</p></div>
-  <div class="card" onclick="openTool('famwar')"><div class="emoji">⚔️</div><strong>Fam-War</strong><p>Управление FW</p></div>
-  <div class="card" onclick="openTool('teleport')"><div class="emoji">📍</div><strong>Телепорт</strong><p>Быстрый телепорт</p></div>
-  <div class="card wide-card" onclick="openTool('replies')"><div class="emoji">ϟ</div><div class="wide-copy"><strong>Быстрые ответы</strong><p>Готовые сообщения</p></div><div class="arrow">›</div></div>
+  <div class="card" onclick="navigate('promo')"><div class="emoji">🎟️</div><strong>Промокод</strong><p>Активировать VIP-код</p></div>
+  <div class="card" onclick="navigate('updates')"><div class="emoji">🔔</div><strong>Обновления</strong><p>Новости и новые функции</p></div>
+  <div class="card" onclick="navigate('tools')"><div class="emoji">🧰</div><strong>Инструменты</strong><p>Все функции приложения</p></div>
+  <div class="card" onclick="navigate('settings')"><div class="emoji">⚙️</div><strong>Настройки</strong><p>Параметры приложения</p></div>
  </div>
 </section>
 
@@ -161,13 +183,42 @@ input{width:100%;padding:14px;margin-bottom:12px;border-radius:12px;background:#
 
 <section id="profile" class="screen">
  <div class="topbar"><div class="screen-title">Профиль</div></div>
- <div class="profile-box"><div class="avatar">Ｇ</div><div><div class="profile-name">Grand Mobile Tools</div><div class="profile-role">Пользователь</div></div></div>
- <div class="info-list">
-  <div class="info-row" onclick="showLevels()"><span class="symbol">👑</span><strong>Уровень администрации</strong><span class="value" id="levelValue">Не выбран</span><span class="chevron">›</span></div>
-  <div class="info-row"><span class="symbol">📶</span><strong>Статус</strong><span class="value" style="color:#00ed78">● Онлайн</span></div>
-  <div class="info-row"><span class="symbol">📅</span><strong>Дата регистрации</strong><span class="value">—</span></div>
+ <div class="profile-box">
+  <div class="avatar" id="profileAvatar">👤</div>
+  <div>
+   <div class="profile-name" id="profilePlayerNick">Игровой ник</div>
+   <div class="profile-role" id="profileAccountType">Аккаунт игрока</div>
+   <div class="profile-role" id="profileVipBadge">Обычный доступ</div>
+  </div>
  </div>
- <div class="info-list"><div class="info-row" onclick="showMessage('Раздел достижений пока готовится.')"><span class="symbol">🏆</span><strong>Достижения</strong><span class="value">0 достижений</span><span class="chevron">›</span></div></div>
+ <div class="info-list">
+  <div class="info-row"><span class="symbol">🆔</span><strong>ID игрока</strong><span class="value" id="profilePlayerId">После регистрации</span></div>
+  <div class="info-row"><span class="symbol">👑</span><strong>Статус VIP</strong><span class="value" id="profileVipStatus">Не активирован</span></div>
+  <div class="info-row"><span class="symbol">📅</span><strong>Дата регистрации</strong><span class="value" id="profileRegDate">—</span></div>
+ </div>
+ <div class="info-list">
+  <div class="info-row" onclick="navigate('settings')"><span class="symbol">⚙️</span><strong>Настройки приложения</strong><span class="chevron">›</span></div>
+  <div class="info-row" onclick="showMessage('Смена игрового ника выполняется через создателя.')"><span class="symbol">✏️</span><strong>Изменение игрового ника</strong><span class="value">Через создателя</span><span class="chevron">›</span></div>
+ </div>
+</section>
+
+<section id="promo" class="screen">
+ <div class="topbar"><div class="screen-title">Промокод</div></div>
+ <div class="tool-banner"><div class="big">🎟️</div><div><strong>Активируй свой промокод</strong><p>Введи код, чтобы получить предусмотренную им награду.</p></div></div>
+ <div class="settings" style="padding:15px">
+  <label for="promoCodeInput" style="display:block;font-size:13px;margin-bottom:8px">Промокод</label>
+  <input id="promoCodeInput" type="text" autocomplete="off" placeholder="Введи промокод" style="text-transform:uppercase">
+  <button class="primary" onclick="redeemPromo()">Активировать промокод</button>
+ </div>
+ <div id="availablePromoList" style="margin-top:14px"><div class="feed-empty">Загружаем доступные промокоды…</div></div>
+ <p style="font-size:11px;color:#a99bb8;line-height:1.5;margin:12px 4px">Срок действия промокода и срок VIP-награды учитываются отдельно.</p>
+</section>
+
+<section id="updates" class="screen">
+ <div class="topbar"><div class="screen-title">Обновления</div></div>
+ <div class="tool-banner"><div class="big">🔔</div><div><strong>Новости GTiPhoneXTools</strong><p>Обновления приложения, новые функции и важные объявления.</p></div></div>
+ <button class="primary" style="margin:0 0 12px" onclick="refreshUpdates(true)">⟳ Проверить новые публикации</button>
+ <div id="updatesFeed"><div class="feed-empty">Нажми «Проверить новые публикации», чтобы загрузить новости, новые функции и промокоды.</div></div>
 </section>
 
 <section id="settings" class="screen">
@@ -179,7 +230,7 @@ input{width:100%;padding:14px;margin-bottom:12px;border-radius:12px;background:#
   <div class="setting" onclick="openTool(&quot;keyboardSize&quot;)"><span class="symbol">↕️</span><strong>Размер клавиатуры</strong><span class="setting-value" id="keyboardSizeValue">Средний ›</span></div>
   <div class="setting" onclick="showMessage('Доступен русский язык.')"><span class="symbol">🌐</span><strong>Язык приложения</strong><span class="setting-value">Русский　›</span></div>
   <div class="setting" onclick="showMessage('GTIphonexTools — инструменты для iPhone.')"><span class="symbol">ⓘ</span><strong>О приложении</strong><span class="setting-value">›</span></div>
-  <div class="setting" onclick="showMessage('Установлена текущая версия.')"><span class="symbol">⟳</span><strong>Проверить обновления</strong><span class="setting-value">›</span></div>
+  <div class="setting" onclick="refreshUpdates(true)"><span class="symbol">⟳</span><strong>Проверить обновления</strong><span class="setting-value">›</span></div>
  </div>
  <button class="danger" onclick="showMessage('Очистка данных пока не подключена.')">▤　Очистить данные</button>
 </section>
@@ -199,9 +250,9 @@ input{width:100%;padding:14px;margin-bottom:12px;border-radius:12px;background:#
 
 <nav class="bottom-nav">
  <button class="nav-btn active" onclick="navigate('home',this)"><span class="nav-icon">⌂</span>Главная</button>
- <button class="nav-btn" onclick="navigate('tools',this)"><span class="nav-icon">🔧</span>Инструменты</button>
- <button class="nav-btn" onclick="navigate('profile',this)"><span class="nav-icon">♟</span>Профиль</button>
- <button class="nav-btn" onclick="navigate('settings',this)"><span class="nav-icon">⚙</span>Настройки</button>
+ <button class="nav-btn" onclick="navigate('promo',this)"><span class="nav-icon">🎟️</span>Промокод</button>
+ <button class="nav-btn" onclick="navigate('updates',this)"><span class="nav-icon">🔔</span>Обновления</button>
+ <button class="nav-btn" onclick="navigate('profile',this)"><span class="nav-icon">👤</span>Профиль</button>
 </nav>
 
 <div id="chatTrackerWidget" class="chat-tracker-widget" aria-live="polite"></div><div class="modal-bg" id="modal" onclick="if(event.target===this)closeModal()">
@@ -237,6 +288,74 @@ const data={
  keyboardSize:{title:'Размер клавиатуры',text:'Выбери высоту клавиатуры GTIphonexTools. Настройка применяется к системной клавиатуре после её повторного открытия.',items:[]}
 };
 
+
+const GTI_API_BASE_URL=String(window.GTI_API_BASE_URL||'').replace(/\/+$/,'');
+function apiUrl(path){return GTI_API_BASE_URL?GTI_API_BASE_URL+path:null}
+function formatFeedDate(value){
+ const date=new Date(value);return Number.isNaN(date.getTime())?'':date.toLocaleString('ru-RU',{dateStyle:'medium',timeStyle:'short'});
+}
+function renderFeedCard(item,kind){
+ const card=document.createElement('article');card.className='feed-card';
+ const title=document.createElement('h3');title.textContent=(kind==='promo'?'🎟️ ':'🔔 ')+(item.title||item.code||'Публикация');card.appendChild(title);
+ const body=document.createElement('p');
+ body.textContent=kind==='promo'?('Промокод: '+item.code+'\\nНаграда: '+item.vipDays+' дн. VIP\\nДействует до: '+formatFeedDate(item.expiresAt)+'\\nОсталось активаций: '+item.remainingActivations):String(item.message||'');
+ card.appendChild(body);
+ const meta=document.createElement('div');meta.className='feed-meta';meta.textContent=formatFeedDate(item.createdAt||item.expiresAt);card.appendChild(meta);
+ if(kind==='promo'){
+  const actions=document.createElement('div');actions.className='feed-actions';
+  const use=document.createElement('button');use.textContent='Ввести промокод';use.onclick=()=>{const input=document.getElementById('promoCodeInput');if(input)input.value=item.code;navigate('promo');};
+  actions.appendChild(use);card.appendChild(actions);
+ }
+ return card;
+}
+function renderFeedEmpty(container,message){container.innerHTML='';const empty=document.createElement('div');empty.className='feed-empty';empty.textContent=message;container.appendChild(empty);}
+async function refreshUpdates(showResult=false){
+ const updates=document.getElementById('updatesFeed'),promos=document.getElementById('availablePromoList');
+ if(!GTI_API_BASE_URL){
+  const msg='Сервер обновлений ещё не подключён к приложению. После настройки адреса API здесь появятся новости и доступные промокоды.';
+  if(updates)renderFeedEmpty(updates,msg);if(promos)renderFeedEmpty(promos,'Список промокодов появится после подключения сервера.');
+  if(showResult)showMessage(msg);return;
+ }
+ if(updates)renderFeedEmpty(updates,'Загружаем публикации…');if(promos)renderFeedEmpty(promos,'Загружаем промокоды…');
+ try{
+  const [newsResponse,promoResponse]=await Promise.all([
+   fetch(apiUrl('/api/announcements'),{headers:{Accept:'application/json'},cache:'no-store'}),
+   fetch(apiUrl('/api/promos/available'),{headers:{Accept:'application/json'},cache:'no-store'})
+  ]);
+  if(!newsResponse.ok)throw new Error('Новости: HTTP '+newsResponse.status);
+  if(!promoResponse.ok)throw new Error('Промокоды: HTTP '+promoResponse.status);
+  const news=await newsResponse.json(),promoData=await promoResponse.json();
+  if(updates){
+   updates.innerHTML='';
+   const items=Array.isArray(news.announcements)?news.announcements:[];
+   if(!items.length)renderFeedEmpty(updates,'Новых объявлений пока нет.');
+   else items.forEach(item=>updates.appendChild(renderFeedCard(item,'news')));
+  }
+  if(promos){
+   promos.innerHTML='';
+   const items=Array.isArray(promoData.promos)?promoData.promos:[];
+   if(!items.length)renderFeedEmpty(promos,'Сейчас нет доступных промокодов.');
+   else items.forEach(item=>promos.appendChild(renderFeedCard(item,'promo')));
+  }
+  if(showResult)showMessage('Публикации и доступные промокоды обновлены.');
+ }catch(error){
+  const msg='Не удалось загрузить обновления: '+(error.message||'ошибка соединения');
+  if(updates)renderFeedEmpty(updates,msg);if(promos)renderFeedEmpty(promos,'Не удалось загрузить список промокодов.');
+  if(showResult)showMessage(msg);
+ }
+}
+function redeemPromo(){
+ const input=document.getElementById('promoCodeInput'),code=String(input?.value||'').trim().toUpperCase();
+ if(!code)return showMessage('Сначала введи промокод.');
+ const token=localStorage.getItem('gtiAuthToken');
+ if(!token)return showMessage('Для активации промокода сначала нужно войти в аккаунт игрока. Система входа ещё не подключена в этой сборке.');
+ const base=apiUrl('/api/promos/redeem');
+ if(!base)return showMessage('Сервер аккаунтов ещё не подключён.');
+ fetch(base,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({code})})
+  .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'Не удалось активировать промокод.');showMessage('Промокод активирован! VIP действует до '+formatFeedDate(data.vipUntil)+'.');refreshUpdates(false);})
+  .catch(error=>showMessage(error.message||'Ошибка активации промокода.'));
+}
+
 function navigate(id,btn){
  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
  const target=document.getElementById(id);
@@ -249,6 +368,7 @@ function navigate(id,btn){
   if(nav)nav.classList.add('active');
  }
  if(id!=='detail'&&id!=='levels')previousScreen=id;
+ if(id==='updates'||id==='promo')refreshUpdates(false);
  window.scrollTo(0,0);
 }
 

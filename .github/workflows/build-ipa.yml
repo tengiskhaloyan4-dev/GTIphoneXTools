@@ -1,7 +1,7 @@
-name: Build iOS test IPA (unsigned; no public release)
+name: Build GTIphoneXTools IPA (unsigned; permanent release)
 
 concurrency:
-  group: ios-test-ipa-${{ github.ref }}
+  group: ios-ipa-${{ github.ref }}
   cancel-in-progress: false
 
 on:
@@ -75,29 +75,29 @@ jobs:
           APP="build/DerivedData/Build/Products/Release-iphoneos/App.app"
           EXT="$APP/PlugIns/GTKeyboard.appex"
           test -d "$EXT"
-          # Force-copy the map into the final extension bundle; do not rely only on Xcode resource indexing.
           cp ios-keyboard/GrandMap.jpg "$EXT/GrandMap.jpg"
           test -s "$EXT/GrandMap.jpg"
           file "$EXT/GrandMap.jpg"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$EXT/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$EXT/Info.plist"
           grep -q 'GTBridgeViewController' ios/App/App/Base.lproj/Main.storyboard || grep -R -q 'GTBridgeViewController' ios/App/App
-      - name: Package unsigned test IPA
+
+      - name: Package IPA
         run: |
           mkdir -p build/Payload
           cp -R build/DerivedData/Build/Products/Release-iphoneos/App.app build/Payload/
           cd build
-          /usr/bin/zip -r GTIphonexTools-unsigned-TEST-ONLY.ipa Payload
+          /usr/bin/zip -qr GTIphoneXTools.ipa Payload
+          /usr/bin/unzip -t GTIphoneXTools.ipa
+          test -n "$(/usr/bin/unzip -Z1 GTIphoneXTools.ipa | grep '^Payload/App.app/Info.plist$')"
+          test -n "$(/usr/bin/unzip -Z1 GTIphoneXTools.ipa | grep '^Payload/App.app/PlugIns/GTKeyboard.appex/Info.plist$')"
 
-      - name: Upload IPA
-        uses: actions/upload-artifact@v4
-        with:
-          name: GTIphonexTools-unsigned-TEST-ONLY
-          path: build/GTIphonexTools-unsigned-TEST-ONLY.ipa
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Explain why unsigned builds are not released
+      - name: Publish permanent IPA download
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          echo "::warning::This IPA is unsigned and is only a CI test artifact. It is intentionally NOT published as a GitHub Release because iOS cannot install it as a normal signed app update."
-          echo "Configure Apple Distribution signing certificates and provisioning profiles before enabling release publication."
+          TAG="build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" build/GTIphoneXTools.ipa \
+            --title "GTiPhoneXTools build #${GITHUB_RUN_NUMBER}" \
+            --notes "Unsigned IPA build. Download GTIphoneXTools.ipa and sign it yourself before installing on iPhone." \
+            --latest

@@ -152,6 +152,7 @@ body.vip-theme .home-vip{border-color:#e5b94b;color:#f0d17d}
   <div class="hero-brand">GTIphone<span>X</span>Tools</div>
   <div class="hero-sub">ТВОИ ИНСТРУМЕНТЫ. ТВОЙ ПРОФИЛЬ.</div>
  </div></div>
+ <div id="accountHomeCard" class="home-profile" onclick="openAccount()"><div class="home-avatar">🔐</div><div class="home-profile-copy"><span class="eyebrow">АККАУНТ GTIPH ONEXTOOLS</span><strong id="accountHomeTitle">Войти или зарегистрироваться</strong><small id="accountHomeSubtitle">Сохраняй профиль и получай VIP</small></div><div class="home-vip" id="accountHomeAction">ВОЙТИ</div></div>
  <div class="home-profile" onclick="navigate('profile')">
   <div class="home-avatar">👤</div>
   <div class="home-profile-copy">
@@ -259,7 +260,8 @@ body.vip-theme .home-vip{border-color:#e5b94b;color:#f0d17d}
  <div class="modal"><h3>GTIphonexTools</h3><p id="modalText"></p><button onclick="closeModal()">Понятно</button></div>
 </div>
 
-<div class="command-modal-bg" id="commandModal" onclick="if(event.target===this)closeCommandModal()">
+<div class="command-modal-bg" id="accountModal" onclick="if(event.target===this)closeAccountModal()"><div class="command-modal" id="accountModalContent"></div></div>
+ <div class="command-modal-bg" id="commandModal" onclick="if(event.target===this)closeCommandModal()">
  <div class="command-modal" id="commandModalContent"></div>
 </div>
 <div class="command-modal-bg" id="keyboardWelcome" onclick="if(event.target===this)closeKeyboardWelcome()">
@@ -289,7 +291,72 @@ const data={
 };
 
 
-const GTI_API_BASE_URL=String(window.GTI_API_BASE_URL||'').replace(/\/+$/,'');
+const GTI_API_BASE_URL=String(window.GTI_API_BASE_URL||localStorage.getItem('gtiApiBaseUrl')||'').replace(/\/+$/,'');
+let gtiCurrentUser=null;
+function gtiToken(){return localStorage.getItem('gtiAuthToken')||''}
+async function gtiRequest(path,options={}){
+ const base=apiUrl(path);if(!base)throw new Error('Сервер аккаунтов ещё не подключён. Нужен адрес API.');
+ const headers={Accept:'application/json'};if(options.body!==undefined)headers['Content-Type']='application/json';
+ if(options.auth!==false&&gtiToken())headers.Authorization='Bearer '+gtiToken();
+ const response=await fetch(base,{method:options.method||'GET',headers,cache:'no-store',body:options.body===undefined?undefined:JSON.stringify(options.body)});
+ const data=await response.json().catch(()=>({error:'Некорректный ответ сервера.'}));
+ if(!response.ok)throw new Error(data.error||('HTTP '+response.status));return data;
+}
+function closeAccountModal(){document.getElementById('accountModal').classList.remove('show')}
+function accountModal(title,hint){
+ const bg=document.getElementById('accountModal'),box=document.getElementById('accountModalContent');box.innerHTML='';
+ const h=document.createElement('h3');h.textContent=title;box.appendChild(h);
+ if(hint){const p=document.createElement('p');p.className='hint';p.textContent=hint;box.appendChild(p)}
+ bg.classList.add('show');return box;
+}
+function accountField(box,label,placeholder,type='text'){
+ const l=document.createElement('label');l.textContent=label;box.appendChild(l);
+ const i=document.createElement('input');i.type=type;i.placeholder=placeholder;i.autocomplete=type==='password'?'current-password':'off';i.style.margin='0';box.appendChild(i);return i;
+}
+function accountButtons(box,items){
+ const row=document.createElement('div');row.className='modal-buttons';
+ items.forEach(item=>{const b=document.createElement('button');b.textContent=item.label;if(item.primary)b.classList.add('primary-action');b.onclick=item.action;row.appendChild(b)});box.appendChild(row);
+}
+function openAccount(){if(gtiToken())showAccountMenu();else showAccountLogin()}
+function showAccountLogin(){
+ const box=accountModal('Вход в GTiPhoneXTools','Войди в существующий аккаунт или создай новый.');
+ const login=accountField(box,'Логин','Твой логин'),password=accountField(box,'Пароль','Пароль','password');
+ const status=document.createElement('p');status.className='hint';status.style.marginTop='12px';box.appendChild(status);
+ accountButtons(box,[{label:'Регистрация',action:showAccountRegister},{label:'Войти',primary:true,action:async()=>{try{status.textContent='Проверяем…';const d=await gtiRequest('/api/auth/login',{method:'POST',auth:false,body:{login:login.value,password:password.value}});localStorage.setItem('gtiAuthToken',d.token);gtiCurrentUser=d.user;await loadCurrentAccount();closeAccountModal();showMessage('Вход выполнен.');}catch(e){status.textContent=e.message}}}]);
+}
+function showAccountRegister(){
+ const box=accountModal('Регистрация игрока','Логин: 4–32 символа латиницей. Ник: Ник_Фамилия. Пароль: минимум 12 символов.');
+ const login=accountField(box,'Логин','Придумай логин'),nickname=accountField(box,'Игровой ник','Ivan_Ivanov');
+ const password=accountField(box,'Пароль','Минимум 12 символов','password'),confirm=accountField(box,'Повтори пароль','Повтори пароль','password');
+ const status=document.createElement('p');status.className='hint';status.style.marginTop='12px';box.appendChild(status);
+ accountButtons(box,[{label:'Назад',action:showAccountLogin},{label:'Создать аккаунт',primary:true,action:async()=>{if(password.value!==confirm.value){status.textContent='Пароли не совпадают.';return}try{status.textContent='Создаём аккаунт…';const d=await gtiRequest('/api/auth/register',{method:'POST',auth:false,body:{login:login.value,nickname:nickname.value,password:password.value}});localStorage.setItem('gtiAuthToken',d.token);gtiCurrentUser=d.user;await loadCurrentAccount();closeAccountModal();showMessage('Аккаунт создан. Твой ID: '+d.user.id);}catch(e){status.textContent=e.message}}}]);
+}
+async function loadCurrentAccount(){
+ if(!gtiToken()){gtiCurrentUser=null;updateAccountHome();return}
+ try{const d=await gtiRequest('/api/me');gtiCurrentUser=d.user;updateAccountHome();updateAccountProfile();document.body.classList.toggle('vip-theme',!!d.user.vipActive);return d.user}
+ catch(e){if(e.message.includes('401')||e.message.includes('Требуется вход')){localStorage.removeItem('gtiAuthToken');gtiCurrentUser=null;updateAccountHome()}else console.warn('Account:',e.message)}
+}
+function updateAccountHome(){
+ const title=document.getElementById('accountHomeTitle'),sub=document.getElementById('accountHomeSubtitle'),action=document.getElementById('accountHomeAction');if(!title)return;
+ if(!gtiCurrentUser){title.textContent='Войти или зарегистрироваться';sub.textContent='Сохраняй профиль и получай VIP';action.textContent='ВОЙТИ';return}
+ title.textContent=gtiCurrentUser.nickname||gtiCurrentUser.login;sub.textContent=(gtiCurrentUser.role==='creator'?'Создатель':gtiCurrentUser.role==='developer'?'Разработчик':'Игрок')+' · ID: '+gtiCurrentUser.id;action.textContent=gtiCurrentUser.vipActive?'VIP':'АККАУНТ';
+}
+function updateAccountProfile(){
+ const u=gtiCurrentUser;if(!u)return;const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v};
+ const role=u.role==='creator'?'Создатель':u.role==='developer'?'Разработчик':'Игрок';
+ set('homePlayerNick',u.nickname||u.login);set('homePlayerId','ID: '+u.id);set('profilePlayerNick',u.nickname||u.login);set('profileAccountType','Аккаунт: '+role);
+ set('profilePlayerId',u.id);set('profileRegDate',u.createdAt?new Date(u.createdAt).toLocaleDateString('ru-RU'):'—');
+ set('profileVipStatus',u.vipActive?'Активен до '+new Date(u.vipUntil).toLocaleDateString('ru-RU'):'Не активирован');
+ set('profileVipBadge',u.vipActive?'VIP активен':'Обычный доступ');set('homeVipStatus',u.vipActive?'VIP':'ОБЫЧНЫЙ');
+}
+function showAccountMenu(){
+ const u=gtiCurrentUser,box=accountModal('Аккаунт',u?((u.nickname||u.login)+' · '+(u.role==='creator'?'Создатель':u.role==='developer'?'Разработчик':'Игрок')):'Проверяем сеанс…');
+ if(!u){loadCurrentAccount().then(()=>{closeAccountModal();showAccountMenu()});return}
+ if(u.role==='developer'){const p=document.createElement('p');p.className='hint';p.textContent='Панель разработчика';box.appendChild(p);accountButtons(box,[{label:'Статус сервера',primary:true,action:async()=>{try{const d=await gtiRequest('/api/developer/status');p.textContent='API: '+d.api+' · Версия: '+d.version+' · Uptime: '+d.uptimeSeconds+' сек.'}catch(e){p.textContent=e.message}}}])}
+ if(u.role==='creator'){const p=document.createElement('p');p.className='hint';p.textContent='Вход подтверждён. Права создателя проверяются сервером.';box.appendChild(p)}
+ accountButtons(box,[{label:'Выйти',action:()=>{localStorage.removeItem('gtiAuthToken');gtiCurrentUser=null;document.body.classList.remove('vip-theme');updateAccountHome();closeAccountModal();showMessage('Вы вышли из аккаунта.')}},{label:'Закрыть',primary:true,action:closeAccountModal}]);
+}
+document.addEventListener('DOMContentLoaded',()=>{if(gtiToken())loadCurrentAccount();else updateAccountHome()});
 function apiUrl(path){return GTI_API_BASE_URL?GTI_API_BASE_URL+path:null}
 function formatFeedDate(value){
  const date=new Date(value);return Number.isNaN(date.getTime())?'':date.toLocaleString('ru-RU',{dateStyle:'medium',timeStyle:'short'});

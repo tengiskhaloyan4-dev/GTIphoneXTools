@@ -182,7 +182,7 @@ function announcementText(item, includeMention = false, forcedStyleIndex = null)
     ? new Date(item.createdAt).toLocaleDateString("ru-RU", { timeZone: "Europe/Berlin" })
     : new Date().toLocaleDateString("ru-RU", { timeZone: "Europe/Berlin" });
   const download = item.downloadUrl ? `[Загрузить IPA](${item.downloadUrl})` : "Файл IPA пока недоступен.";
-  const mention = includeMention && item.notifyEveryone !== false ? "\\n@everyone" : "";
+  const mention = includeMention && item.notifyEveryone !== false ? "\n@everyone" : "";
 
   const styles = [
     { heading: "🚀 GTIphoneXTools получил обновление!", intro: "Команда подготовила новую сборку. Ниже — изменения именно этой версии.", notes: "🧩 **Что вошло в сборку**", closing: "Спасибо, что остаётесь с GTIphoneXTools!" },
@@ -354,12 +354,12 @@ client.on("interactionCreate", async interaction => {
         title: "Тестовое обновление GTIphoneXTools",
         version: "ТЕСТ-132",
         createdAt: new Date().toISOString(),
-        changelog: "• Проверка оформления объявления\\n• Проверка отображения версии и даты\\n• Проверка ссылки на загрузку",
+        changelog: "• Проверка оформления объявления\n• Проверка отображения версии и даты\n• Проверка ссылки на загрузку",
         downloadUrl: "https://github.com/tengiskhaloyan4-dev/GTIphoneXTools/releases",
         notifyEveryone: false
       };
       await interaction.reply({
-        content: `🧪 **Предпросмотр варианта ${variant + 1} из 6**\\n\\n${announcementText(sample, false, variant)}`,
+        content: `🧪 **Предпросмотр варианта ${variant + 1} из 6**\n\n${announcementText(sample, false, variant)}`,
         allowedMentions: { parse: [] },
         ephemeral: true
       });
@@ -558,7 +558,7 @@ client.on("interactionCreate", async interaction => {
         item.notifyEveryone = item.notifyEveryone === false;
         pending[id] = item;
         writeJson(PENDING_FILE, pending);
-        const publicContent = announcementText(item, false) + (message.attachments.size ? "" : (item.downloadUrl ? `\\n\\n[Скачать IPA](${item.downloadUrl})` : ""));
+        const publicContent = announcementText(item, false) + (message.attachments.size ? "" : (item.downloadUrl ? `\n\n[Скачать IPA](${item.downloadUrl})` : ""));
         await message.edit({
           content: publicContent,
           components: [reviewButtons(id, false, item.notifyEveryone)],
@@ -586,7 +586,7 @@ client.on("interactionCreate", async interaction => {
           allowedMentions: { parse: item.notifyEveryone === false ? [] : ["everyone"] },
           attachments: message.attachments.map(a => ({ id: a.id, filename: a.name }))
         };
-        if (!message.attachments.size && item.downloadUrl) editPayload.content += `\\n\\n[Скачать IPA](${item.downloadUrl})`;
+        if (!message.attachments.size && item.downloadUrl) editPayload.content += `\n\n[Скачать IPA](${item.downloadUrl})`;
         await message.edit(editPayload);
         await interaction.reply({ content: "Обновление одобрено и опубликовано.", ephemeral: true });
       } else {

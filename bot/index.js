@@ -180,7 +180,7 @@ const DEFAULT_CHANGELOG = [
 function announcementText(item, includeMention = false) {
   const details = (item.body || DEFAULT_CHANGELOG).trim();
   const versionLine = item.version ? `\n**Сборка:** ${item.version}` : "";
-  const mention = includeMention && item.notifyEveryone !== false ? "\n@everyone" : "";
+  const mention = item.notifyEveryone !== false ? "\n@everyone" : "";
   return `# Новое обновление${versionLine}\n\n**Что нового:**\n${details}\n\nЕсли вам нужна помощь — обратитесь к разработчикам\nили к администраторам.${mention}`;
 }
 
@@ -309,7 +309,7 @@ async function refreshPendingBotRequests() {
   for (const item of Object.values(pending)) {
     if (item.source !== "github-actions" || item.status !== "pending" || !item.messageId) continue;
     try {
-      if (!item.body || item.body.includes("Новая успешная сборка IPA обнаружена")) item.body = DEFAULT_CHANGELOG;
+      item.body = DEFAULT_CHANGELOG;
       if (item.notifyEveryone === undefined) item.notifyEveryone = true;
       const channel = await client.channels.fetch(item.channelId).catch(() => null);
       const message = channel?.isTextBased() ? await channel.messages.fetch(item.messageId).catch(() => null) : null;

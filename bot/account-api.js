@@ -96,7 +96,12 @@ function auth(req) {
   return readToken(header.startsWith("Bearer ") ? header.slice(7) : "");
 }
 function requireRole(user, roles) { return !!user && roles.includes(user.role); }
-function normalizeLogin(v) { return String(v || "").trim().toLowerCase(); }
+function cleanSecret(v) {
+  let s = String(v ?? "").replace(/[\u00a0\u200b-\u200d\u2060\ufeff]/g, " ").trim();
+  if (s.length >= 2 && ((s[0] === '"' && s.endsWith('"')) || (s[0] === "'" && s.endsWith("'")))) s = s.slice(1, -1).trim();
+  return s;
+}
+function normalizeLogin(v) { return cleanSecret(v).toLowerCase(); }
 function validPassword(v) { return typeof v === "string" && v.length >= 12 && v.length <= 200; }
 function makeUser({ login, password, nickname, role = "player" }) {
   const secret = hashPassword(password);
@@ -104,7 +109,7 @@ function makeUser({ login, password, nickname, role = "player" }) {
 }
 function ensureBootstrapAccount(role, loginEnv, passwordEnv) {
   const login = normalizeLogin(process.env[loginEnv]);
-  const password = process.env[passwordEnv];
+  const password = cleanSecret(process.env[passwordEnv]);
   if (!login && !password) return;
   if (!/^[a-z0-9._-]{4,32}$/.test(login) || !validPassword(password)) {
     console.error("Auth bootstrap skipped: " + loginEnv + " and " + passwordEnv + " must be valid; password must be at least 12 chars.");
@@ -159,19 +164,19 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && route === "/api/health") return send(res, 200, { ok: true, service: "GTIphoneXTools accounts" });
     if (req.method === "GET" && route === "/api/auth/registration-status") {
       const pairs = {
-        player: !!normalizeLogin(process.env.PLAYER_LOGIN) && validPassword(String(process.env.PLAYER_PASSWORD || "").trim()),
-        creator: !!normalizeLogin(process.env.CREATOR_LOGIN) && validPassword(String(process.env.CREATOR_PASSWORD || "").trim()),
-        developer: !!normalizeLogin(process.env.DEVELOPER_LOGIN) && validPassword(String(process.env.DEVELOPER_PASSWORD || "").trim())
+        player: !!normalizeLogin(process.env.PLAYER_LOGIN) && validPassword(cleanSecret(process.env.PLAYER_PASSWORD)),
+        creator: !!normalizeLogin(process.env.CREATOR_LOGIN) && validPassword(cleanSecret(process.env.CREATOR_PASSWORD)),
+        developer: !!normalizeLogin(process.env.DEVELOPER_LOGIN) && validPassword(cleanSecret(process.env.DEVELOPER_PASSWORD))
       };
       return send(res, 200, { ok: true, registrationCodesConfigured: pairs, allConfigured: Object.values(pairs).every(Boolean) });
     }
     if (req.method === "POST" && route === "/api/auth/register-account") {
       const accessLogin = normalizeLogin(body.accessLogin);
-      const accessPassword = String(body.accessPassword || "").trim();
+      const accessPassword = cleanSecret(body.accessPassword);
       const accessPairs = [
-        { role: "player", login: normalizeLogin(process.env.PLAYER_LOGIN), password: String(process.env.PLAYER_PASSWORD || "").trim() },
-        { role: "creator", login: normalizeLogin(process.env.CREATOR_LOGIN), password: String(process.env.CREATOR_PASSWORD || "").trim() },
-        { role: "developer", login: normalizeLogin(process.env.DEVELOPER_LOGIN), password: String(process.env.DEVELOPER_PASSWORD || "").trim() }
+        { role: "player", login: normalizeLogin(process.env.PLAYER_LOGIN), password: cleanSecret(process.env.PLAYER_PASSWORD) },
+        { role: "creator", login: normalizeLogin(process.env.CREATOR_LOGIN), password: cleanSecret(process.env.CREATOR_PASSWORD) },
+        { role: "developer", login: normalizeLogin(process.env.DEVELOPER_LOGIN), password: cleanSecret(process.env.DEVELOPER_PASSWORD) }
       ];
       const access = accessPairs.find(x => x.login && x.password && x.login === accessLogin && x.password === accessPassword);
       if (!access) {
@@ -229,11 +234,12 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && route === "/api/auth/login") {
       const login = normalizeLogin(body.login);
       const password = String(body.password || "");
+      const passwordVariants = [...new Set([password, cleanSecret(password)])].filter(Boolean);
       const key = crypto.createHash("sha256").update(login + "|" + String(req.socket.remoteAddress || "")).digest("hex");
       const attempt = db.attempts[key] || { count: 0, series: 0, lockUntil: null };
       if (attempt.lockUntil && Date.parse(attempt.lockUntil) > Date.now()) return send(res, 423, { error: "Вход временно заблокирован.", until: attempt.lockUntil });
       const found = db.users.find(u => u.login === login);
-      if (!found || !verifyPassword(password, found)) {
+      if (!found || !passwordVariants.some(p => verifyPassword(p, found))) {
         attempt.count += 1;
         if (attempt.count >= 5) {
           attempt.series += 1;

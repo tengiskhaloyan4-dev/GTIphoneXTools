@@ -152,9 +152,9 @@ body.vip-theme .home-vip{border-color:#e5b94b;color:#f0d17d}
   <div class="hero-brand">GTIphone<span>X</span>Tools</div>
   <div class="hero-sub">ТВОИ ИНСТРУМЕНТЫ. ТВОЙ ПРОФИЛЬ.</div>
  </div></div>
- <div id="accountHomeCard" class="home-profile" onclick="openAccount()"><div class="home-avatar">🔐</div><div class="home-profile-copy"><span class="eyebrow">АККАУНТ GTIPH ONEXTOOLS</span><strong id="accountHomeTitle">Войти или зарегистрироваться</strong><small id="accountHomeSubtitle">Сохраняй профиль и получай VIP</small></div><div class="home-vip" id="accountHomeAction">ВОЙТИ</div></div>
+ <div id="accountHomeCard" class="home-profile" onclick="openAccount()"><div class="home-avatar" id="accountHomeAvatar">🔐</div><div class="home-profile-copy"><span class="eyebrow">АККАУНТ GTIPH ONEXTOOLS</span><strong id="accountHomeTitle">Войти или зарегистрироваться</strong><small id="accountHomeSubtitle">Сохраняй профиль и получай VIP</small></div><div class="home-vip" id="accountHomeAction">ВОЙТИ</div></div>
  <div class="home-profile" onclick="navigate('profile')">
-  <div class="home-avatar">👤</div>
+  <div class="home-avatar" id="homePlayerAvatar">👤</div>
   <div class="home-profile-copy">
    <span class="eyebrow">ВАШ ПРОФИЛЬ</span>
    <strong id="homePlayerNick">Игровой ник</strong>
@@ -392,12 +392,60 @@ function updateAccountProfile(){
  set('profilePlayerId',u.id);set('profileRegDate',u.createdAt?new Date(u.createdAt).toLocaleDateString('ru-RU'):'—');
  set('profileVipStatus',u.vipActive?'Активен до '+new Date(u.vipUntil).toLocaleDateString('ru-RU'):'Не активирован');
  set('profileVipBadge',role+' · '+(u.vipActive?'VIP активен':'Без VIP'));set('homeVipStatus',u.vipActive?'VIP':'ОБЫЧНЫЙ');
+ const renderAvatar=(id)=>{const el=document.getElementById(id);if(!el)return;el.replaceChildren();if(u.avatarUrl){const img=document.createElement('img');img.src=u.avatarUrl;img.alt='Аватар';img.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:inherit';el.appendChild(img)}else{el.textContent='👤'}};
+ renderAvatar('profileAvatar');renderAvatar('homePlayerAvatar');renderAvatar('accountHomeAvatar');
 }
 function accountActionButton(box,label,action){
  const b=document.createElement('button');b.type='button';b.className='primary';b.style.margin='7px 0';b.textContent=label;b.onclick=action;box.appendChild(b);return b;
 }
 function accountNotice(box,message){
  const p=document.createElement('p');p.className='hint';p.style.cssText='margin:8px 0;white-space:pre-wrap';p.textContent=message;box.appendChild(p);return p;
+}
+function imageFileToAvatarData(file){
+ return new Promise((resolve,reject)=>{
+  if(!file||!file.type||!file.type.startsWith('image/'))return reject(new Error('Выбери фотографию из галереи.'));
+  const reader=new FileReader();
+  reader.onerror=()=>reject(new Error('Не удалось прочитать фотографию.'));
+  reader.onload=()=>{
+   const img=new Image();
+   img.onerror=()=>reject(new Error('Этот формат фотографии не поддерживается. Выбери JPG или PNG.'));
+   img.onload=()=>{
+    for(const size of [512,384,256]){
+     const scale=Math.min(1,size/Math.max(img.naturalWidth,img.naturalHeight));
+     const canvas=document.createElement('canvas');
+     canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+     canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+     const ctx=canvas.getContext('2d');
+     if(!ctx)return reject(new Error('Не удалось обработать фотографию.'));
+     ctx.drawImage(img,0,0,canvas.width,canvas.height);
+     for(const quality of [.78,.68,.58]){
+      const data=canvas.toDataURL('image/jpeg',quality);
+      const bytes=Math.floor((data.length-data.indexOf(',')-1)*3/4);
+      if(bytes<=256*1024)return resolve(data);
+     }
+    }
+    reject(new Error('Не удалось сжать фотографию до 256 КБ.'));
+   };
+   img.src=String(reader.result);
+  };
+  reader.readAsDataURL(file);
+ });
+}
+function addAvatarPicker(box){
+ const picker=document.createElement('input');
+ picker.type='file';picker.accept='image/*';picker.hidden=true;
+ box.appendChild(picker);
+ accountActionButton(box,'🖼️ Изменить аватар из галереи',()=>picker.click());
+ picker.onchange=async()=>{
+  const file=picker.files&&picker.files[0];if(!file)return;
+  try{
+   const imageData=await imageFileToAvatarData(file);
+   await gtiRequest('/api/profile/avatar',{method:'POST',body:{imageData}});
+   await loadCurrentAccount();
+   showMessage('Аватар обновлён.');
+  }catch(e){showMessage(e.message||'Не удалось обновить аватар.')}
+  finally{picker.value=''}
+ };
 }
 async function accountList(box,path,key,render){
  const note=accountNotice(box,'Загружаем данные…');
@@ -406,6 +454,44 @@ async function accountList(box,path,key,render){
 }
 function showCreatorDashboard(){
  const box=accountModal('Панель создателя','Управление игроками, VIP, промокодами и публикациями.');
+ addAvatarPicker(box);
+ accountActionButton(box,'👥 Все зарегистрированные пользователи',async()=>{
+  const root=accountModal('Все зарегистрированные пользователи','Игроки, создатели, разработчики и VIP. Сортировка: сначала новые регистрации.');
+  const search=document.createElement('input');search.type='search';search.placeholder='Поиск по нику или ID';search.style.margin='10px 0';root.appendChild(search);
+  const area=document.createElement('div');root.appendChild(area);
+  const note=accountNotice(root,'Загружаем аккаунты…');
+  try{
+   const data=await gtiRequest('/api/creator/accounts');const accounts=Array.isArray(data.accounts)?data.accounts:[];
+   note.remove();
+   if(!accounts.length){accountNotice(area,'Пока нет зарегистрированных аккаунтов.');return}
+   const summary=accountNotice(area,'');
+   const draw=()=>{
+    area.querySelectorAll('.accounts-table-wrap').forEach(el=>el.remove());
+    const q=search.value.trim().toLocaleLowerCase();
+    const filtered=accounts.filter(a=>((a.nickname||a.login||'')+' '+(a.id||'')).toLocaleLowerCase().includes(q));
+    const wrap=document.createElement('div');wrap.className='accounts-table-wrap';wrap.style.cssText='overflow-x:auto;margin-top:8px;border:1px solid #a65cff66;border-radius:12px';
+    const table=document.createElement('table');table.style.cssText='width:100%;min-width:720px;border-collapse:collapse;font-size:12px;background:#100d1c';
+    const head=document.createElement('tr');
+    ['Аватарка','Ник','ID','Роль','VIP','Дата регистрации'].forEach(label=>{const th=document.createElement('th');th.textContent=label;th.style.cssText='padding:10px 8px;text-align:left;background:#241027;color:#ff9ab0;border-bottom:1px solid #ffffff22';head.appendChild(th)});
+    table.appendChild(head);
+    filtered.forEach(a=>{
+     const tr=document.createElement('tr');
+     const avatarCell=document.createElement('td');avatarCell.style.cssText='padding:8px;border-bottom:1px solid #ffffff12';
+     if(a.avatarUrl){const img=document.createElement('img');img.src=a.avatarUrl;img.alt='Аватар';img.style.cssText='width:40px;height:40px;border-radius:50%;object-fit:cover;border:1px solid #ff315b';avatarCell.appendChild(img)}
+     else{const fallback=document.createElement('span');fallback.textContent='👤';fallback.style.fontSize='27px';avatarCell.appendChild(fallback)}
+     tr.appendChild(avatarCell);
+     const cells=[a.nickname||a.login||'—',a.id||'—',a.role==='creator'?'Создатель':a.role==='developer'?'Разработчик':'Игрок',a.vipActive?('Да'+(a.vipUntil?' · до '+formatFeedDate(a.vipUntil):'')):'Нет',formatFeedDate(a.createdAt)||'Нет данных'];
+     cells.forEach(value=>{const td=document.createElement('td');td.textContent=value;td.style.cssText='padding:9px 8px;border-bottom:1px solid #ffffff12;vertical-align:middle';tr.appendChild(td)});
+     table.appendChild(tr);
+    });
+    if(!filtered.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=6;td.textContent='Ничего не найдено.';td.style.padding='14px';tr.appendChild(td);table.appendChild(tr)}
+    wrap.appendChild(table);area.appendChild(wrap);
+    summary.textContent='Всего аккаунтов: '+accounts.length+' · Показано: '+filtered.length;
+   };
+   draw();search.addEventListener('input',draw);
+  }catch(e){note.textContent=e.message}
+ });
+
  accountActionButton(box,'👥 Игроки и управление VIP',async()=>{const b=accountModal('Игроки','Загрузка списка игроков…');await accountList(b,'/api/creator/players','players',(root,p)=>{const line=document.createElement('div');line.className='feed-card';const h=document.createElement('h3');h.textContent=(p.nickname||p.login)+' · '+(p.vipActive?'VIP':'Без VIP');line.appendChild(h);const d=document.createElement('p');d.textContent='ID: '+p.id+'\nПоследний вход: '+formatFeedDate(p.lastLoginAt)||'Нет данных';line.appendChild(d);root.appendChild(line);accountActionButton(root,'Изменить ник',async()=>{const nickname=prompt('Новый ник в формате Ник_Фамилия',p.nickname||'');if(!nickname)return;try{await gtiRequest('/api/creator/players/'+encodeURIComponent(p.id)+'/nickname',{method:'POST',body:{nickname}});showMessage('Ник игрока изменён.');showCreatorDashboard()}catch(e){showMessage(e.message)}});accountActionButton(root,'Выдать / продлить VIP',async()=>{const days=prompt('Сколько дней VIP добавить? Введите 0, чтобы снять VIP.','30');if(days===null)return;try{await gtiRequest('/api/creator/players/'+encodeURIComponent(p.id)+'/vip',{method:'POST',body:{days:Number(days)}});showMessage('Статус VIP обновлён.');showCreatorDashboard()}catch(e){showMessage(e.message)}})});});
  accountActionButton(box,'🎟️ Создать промокод',async()=>{const code=prompt('Код промокода (4–32 символа)','VIP30');if(!code)return;const days=Number(prompt('Сколько дней VIP?','30'));const max=Number(prompt('Максимум активаций?','10'));const expiry=prompt('Дата окончания (YYYY-MM-DD)','2027-12-31');if(!expiry)return;try{await gtiRequest('/api/creator/promos',{method:'POST',body:{code,vipDays:days,maxActivations:max,expiresAt:new Date(expiry+'T23:59:59').toISOString()}});showMessage('Промокод создан.');}catch(e){showMessage(e.message)}});
  accountActionButton(box,'📋 Список промокодов',async()=>{const root=accountModal('Промокоды','');await accountList(root,'/api/creator/promos','promos',(r,p)=>{const d=document.createElement('div');d.className='feed-card';d.textContent=p.code+' · '+p.vipDays+' дн. VIP · '+(p.enabled?'Активен':'Отключён');r.appendChild(d);if(p.enabled)accountActionButton(r,'Отключить '+p.code,async()=>{try{await gtiRequest('/api/creator/promos/'+encodeURIComponent(p.id)+'/disable',{method:'POST',body:{}});showMessage('Промокод отключён.')}catch(e){showMessage(e.message)}})});});
@@ -415,19 +501,21 @@ function showCreatorDashboard(){
  accountActionButton(box,'🚫 Неудачные входы',async()=>{const root=accountModal('История неудачных входов','');await accountList(root,'/api/creator/login-attempts','entries',(r,p)=>accountNotice(r,new Date(p.at).toLocaleString('ru-RU')+' · '+p.action+' · '+(p.details?.login||'логин скрыт')))});
  accountActionButton(box,'⭐ Создать VIP-кнопку',async()=>{const title=prompt('Название VIP-кнопки');if(!title)return;const icon=prompt('Иконка кнопки','⭐')||'⭐';const description=prompt('Описание кнопки');if(!description)return;const actionKey=prompt('Системный ключ (латиница, цифры, _ или -)','vip_'+title.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,''));if(!actionKey)return;try{await gtiRequest('/api/creator/vip-buttons',{method:'POST',body:{title,icon,description,actionKey}});showMessage('VIP-кнопка создана. Включение кнопки в список не означает, что её системное действие уже реализовано.');showCreatorDashboard()}catch(e){showMessage(e.message)}});
  accountActionButton(box,'⭐ Управление VIP-кнопками',async()=>{const root=accountModal('VIP-кнопки','Здесь можно отключать опубликованные кнопки. Сами системные действия должны быть отдельно реализованы в приложении.');await accountList(root,'/api/creator/vip-buttons','buttons',(r,p)=>{const d=accountNotice(r,p.icon+' '+p.title+' · '+(p.enabled?'Активна':'Отключена')+' · '+p.actionKey+'\n'+p.description);if(p.enabled)accountActionButton(r,'Отключить '+p.title,async()=>{try{await gtiRequest('/api/creator/vip-buttons/'+encodeURIComponent(p.id)+'/disable',{method:'POST',body:{}});showMessage('VIP-кнопка отключена.');showCreatorDashboard()}catch(e){showMessage(e.message)}})})});
- accountActionButton(box,'📰 Просмотреть объявления',async()=>{const root=accountModal('Объявления','');await accountList(root,'/api/announcements','announcements',(r,p)=>{const d=document.createElement('div');d.className='feed-card';const h=document.createElement('h3');h.textContent=p.title;const t=document.createElement('p');t.textContent=p.message;const date=document.createElement('small');date.textContent=formatFeedDate(p.createdAt);d.append(h,t,date);r.appendChild(d)})});
+ accountActionButton(box,'📰 Просмотреть / удалить объявления',async()=>{const root=accountModal('Объявления','Создатель может удалить опубликованное объявление.');await accountList(root,'/api/announcements','announcements',(r,p)=>{const d=document.createElement('div');d.className='feed-card';const h=document.createElement('h3');h.textContent=p.title;const t=document.createElement('p');t.textContent=p.message;const date=document.createElement('small');date.textContent=formatFeedDate(p.createdAt);d.append(h,t,date);r.appendChild(d);accountActionButton(r,'🗑️ Удалить объявление',async()=>{if(!confirm('Удалить объявление «'+p.title+'»?'))return;try{await gtiRequest('/api/creator/announcements/'+encodeURIComponent(p.id)+'/delete',{method:'POST',body:{}});d.remove();showMessage('Объявление удалено.')}catch(e){showMessage(e.message)}})})});
 }
 async function showDeveloperDashboard(){
  const box=accountModal('Панель разработчика','Диагностика доступности сервера и приложения.');
+ addAvatarPicker(box);
  accountActionButton(box,'🟢 Проверить API и сервер',async()=>{const note=accountNotice(box,'Проверяем…');try{const d=await gtiRequest('/api/developer/status');note.textContent='API: '+d.api+'\nПриложение: '+d.app+'\nВерсия: '+d.version+'\nNode: '+d.node+'\nХранилище: '+d.storage+'\nВремя работы: '+d.uptimeSeconds+' сек.';}catch(e){note.textContent=e.message}});
  accountActionButton(box,'🔄 Обновить данные аккаунта',async()=>{try{await loadCurrentAccount();showMessage('Данные аккаунта обновлены.')}catch(e){showMessage(e.message)}});
  accountActionButton(box,'🛡️ Открыть журнал сервера',()=>showMessage('Подробные серверные логи и управление deployment пока не предоставляются API приложения.'));
 }
 async function showPlayerDashboard(){
  const u=gtiCurrentUser,box=accountModal('Мой аккаунт','Личный профиль и настройки безопасности.');
+ addAvatarPicker(box);
  accountActionButton(box,'🆔 Скопировать ID аккаунта',()=>{if(navigator.clipboard?.writeText)navigator.clipboard.writeText(u.id).then(()=>showMessage('ID скопирован.')).catch(()=>showMessage('Не удалось скопировать ID: '+u.id));else showMessage('ID аккаунта: '+u.id)});
  accountActionButton(box,'🔑 Изменить пароль',async()=>{const pass=prompt('Новый пароль (не менее 12 символов)');if(!pass)return;try{await gtiRequest('/api/auth/change-password',{method:'POST',body:{password:pass}});showMessage('Пароль изменён.')}catch(e){showMessage(e.message)}});
- accountActionButton(box,'🖼️ Изменить аватар по HTTPS-ссылке',async()=>{const url=prompt('Прямая HTTPS-ссылка на PNG, JPG, WEBP или GIF');if(!url)return;const mime=/\.png(?:\?|$)/i.test(url)?'image/png':/\.jpe?g(?:\?|$)/i.test(url)?'image/jpeg':/\.gif(?:\?|$)/i.test(url)?'image/gif':'image/webp';try{await gtiRequest('/api/profile/avatar',{method:'POST',body:{avatarUrl:url,mimeType:mime}});await loadCurrentAccount();showMessage('Аватар обновлён.')}catch(e){showMessage(e.message)}});
+
  accountActionButton(box,'🎟️ Активировать промокод VIP',async()=>{const code=prompt('Введи промокод');if(!code)return;try{const d=await gtiRequest('/api/promos/redeem',{method:'POST',body:{code}});await loadCurrentAccount();showMessage('VIP активирован до '+new Date(d.vipUntil).toLocaleString('ru-RU'));}catch(e){showMessage(e.message)}});
  accountActionButton(box,'📰 Объявления',async()=>{const root=accountModal('Объявления','');await accountList(root,'/api/announcements','announcements',(r,p)=>{const d=document.createElement('div');d.className='feed-card';const h=document.createElement('h3');h.textContent=p.title;const t=document.createElement('p');t.textContent=p.message;const date=document.createElement('small');date.textContent=formatFeedDate(p.createdAt);d.append(h,t,date);r.appendChild(d)})});
  accountActionButton(box,'👑 Мои VIP-инструменты',async()=>{const root=accountModal('VIP-инструменты','');try{const d=await gtiRequest('/api/vip/buttons');if(!d.buttons?.length){accountNotice(root,u.vipActive?'Для вашего аккаунта пока нет опубликованных VIP-кнопок.':'VIP не активирован. Активируйте промокодом.');return}d.buttons.forEach(b=>accountNotice(root,b.icon+' '+b.title+' — '+b.description+' (системный ключ: '+b.actionKey+')'))}catch(e){accountNotice(root,e.message)}});

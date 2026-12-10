@@ -181,9 +181,27 @@ const server = http.createServer(async (req, res) => {
       audit(user, "password_changed", user.id); save(); return send(res, 200, { ok: true });
     }
     if (req.method === "POST" && route === "/api/recovery/request") {
-      if (!user) return send(res, 401, { error: "Войдите в аккаунт, чтобы создать запрос на восстановление." });
-      const request = { id: id("REC"), userId: user.id, nickname: user.nickname, note: String(body.note || "").slice(0, 500), status: "pending", createdAt: new Date().toISOString() };
-      db.recovery.unshift(request); audit(user, "recovery_requested", user.id); save(); return send(res, 201, { requestId: request.id });
+      const nickname = String(body.nickname || "").trim();
+      const accountId = String(body.accountId || "").trim();
+      const target = db.users.find(u => u.role === "player" && u.id === accountId && u.nickname === nickname);
+      if (!target) return send(res, 404, { error: "Аккаунт с таким игровым ником и ID не найден." });
+      if (db.recovery.some(r => r.userId === target.id && r.status === "pending")) return send(res, 409, { error: "Для этого аккаунта уже есть запрос на проверку." });
+      const request = { id: id("REC"), userId: target.id, nickname: target.nickname, note: String(body.note || "").slice(0, 500), status: "pending", createdAt: new Date().toISOString() };
+      db.recovery.unshift(request); audit(null, "recovery_requested", target.id); save(); return send(res, 201, { requestId: request.id });
+    }
+    if (req.method === "POST" && route === "/api/recovery/reset") {
+      const request = db.recovery.find(r => r.status === "approved" && r.userId && r.resetTokenHash);
+      const token = String(body.resetToken || "");
+      const password = body.password;
+      if (!request || !token || !validPassword(password)) return send(res, 400, { error: "Неверный код восстановления или новый пароль." });
+      const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+      if (tokenHash !== request.resetTokenHash) return send(res, 400, { error: "Неверный код восстановления." });
+      const target = db.users.find(u => u.id === request.userId);
+      if (!target) return send(res, 404, { error: "Аккаунт не найден." });
+      const secret = hashPassword(password); target.salt = secret.salt; target.passwordHash = secret.hash;
+      request.status = "completed"; request.completedAt = new Date().toISOString(); request.resetTokenHash = null;
+      audit(target, "password_recovered", target.id); save();
+      return send(res, 200, { ok: true });
     }
     if (req.method === "POST" && route === "/api/promos/redeem") {
       if (!user) return send(res, 401, { error: "Требуется вход." });
@@ -246,8 +264,9 @@ const server = http.createServer(async (req, res) => {
       const request = db.recovery.find(r => r.id === route.split("/")[4]);
       if (!request || request.status !== "pending") return send(res, 404, { error: "Запрос не найден или уже обработан." });
       request.status = body.approve === true ? "approved" : "rejected"; request.reviewedAt = new Date().toISOString(); request.reviewedBy = user.id;
-      if (request.status === "approved") { const target = db.users.find(u => u.id === request.userId); if (target) target.mustChangePassword = true; }
-      audit(user, "recovery_" + request.status, request.userId); save(); return send(res, 200, { status: request.status });
+      let resetToken = null;
+      if (request.status === "approved") { resetToken = crypto.randomBytes(24).toString("base64url"); request.resetTokenHash = crypto.createHash("sha256").update(resetToken).digest("hex"); request.resetTokenIssuedAt = new Date().toISOString(); }
+      audit(user, "recovery_" + request.status, request.userId); save(); return send(res, 200, { status: request.status, resetToken });
     }
     if (req.method === "GET" && route === "/api/creator/audit") {
       if (!requireRole(user, ["creator"])) return send(res, 403, { error: "Доступ только создателю." });

@@ -231,6 +231,18 @@ const server = http.createServer(async (req, res) => {
       audit(user, "promo_redeemed", promo.id, { code, vipDays: promo.vipDays }); save();
       return send(res, 200, { ok: true, vipUntil: user.vipUntil, vipActive: activeVip(user) });
     }
+    if (req.method === "GET" && route === "/api/promos/available") {
+      const promos = db.promos
+        .filter(p => p.enabled && Date.parse(p.expiresAt) > Date.now() && p.activations.length < p.maxActivations)
+        .filter(p => !user || !p.activations.some(a => a.userId === user.id))
+        .map(p => ({
+          code: p.code,
+          vipDays: p.vipDays,
+          expiresAt: p.expiresAt,
+          remainingActivations: Math.max(0, p.maxActivations - p.activations.length)
+        }));
+      return send(res, 200, { promos });
+    }
     if (req.method === "GET" && route === "/api/creator/players") {
       if (!requireRole(user, ["creator"])) return send(res, 403, { error: "Доступ только создателю." });
       return send(res, 200, { players: db.users.filter(u => u.role === "player").map(u => ({ ...publicUser(u), vipActive: activeVip(u), lastLoginAt: u.lastLoginAt || null })) });

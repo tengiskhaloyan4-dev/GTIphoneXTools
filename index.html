@@ -391,14 +391,40 @@ function updateAccountProfile(){
  set('homePlayerNick',u.nickname||u.login);set('homePlayerId','ID: '+u.id);set('profilePlayerNick',u.nickname||u.login);set('profileAccountType','Аккаунт: '+role);
  set('profilePlayerId',u.id);set('profileRegDate',u.createdAt?new Date(u.createdAt).toLocaleDateString('ru-RU'):'—');
  set('profileVipStatus',u.vipActive?'Активен до '+new Date(u.vipUntil).toLocaleDateString('ru-RU'):'Не активирован');
- set('profileVipBadge',u.vipActive?'VIP активен':'Обычный доступ');set('homeVipStatus',u.vipActive?'VIP':'ОБЫЧНЫЙ');
+ set('profileVipBadge',u.role==='creator'?'👑 Создатель':u.role==='developer'?'🛠 Разработчик':u.vipActive?'⭐ VIP активен':'Игрок · обычный доступ');set('homeVipStatus',u.vipActive?'VIP':u.role==='creator'?'СОЗДАТЕЛЬ':u.role==='developer'?'РАЗРАБОТЧИК':'ОБЫЧНЫЙ');
+}
+async function creatorAction(path,method='GET',body){
+ try{return await gtiRequest(path,{method,body})}catch(e){showMessage(e.message);throw e}
+}
+function showCreatorPanel(box){
+ const h=document.createElement('h3');h.textContent='👑 Панель создателя';box.appendChild(h);
+ const status=document.createElement('p');status.className='hint';status.textContent='Управление аккаунтами и публикациями';box.appendChild(status);
+ const add=(label,action)=>accountButtons(box,[{label,primary:true,action}]);
+ add('👥 Игроки',async()=>{const d=await creatorAction('/api/creator/players');status.textContent=d.players.length?d.players.map(p=>(p.nickname||p.login)+' · '+p.id+' · VIP: '+(p.vipActive?'да':'нет')).join('\n'):'Игроков пока нет';});
+ add('🎟️ Создать промокод',async()=>{const code=prompt('Код промокода (4–32 символа)');if(!code)return;const days=Number(prompt('Сколько дней VIP?','7'));const limit=Number(prompt('Лимит активаций?','1'));const expires=prompt('Дата окончания (YYYY-MM-DD)','2027-12-31');if(!days||!limit||!expires)return;await creatorAction('/api/creator/promos','POST',{code,vipDays:days,maxActivations:limit,expiresAt:new Date(expires+'T23:59:59').toISOString()});status.textContent='Промокод создан: '+code.toUpperCase();});
+ add('📋 Промокоды',async()=>{const d=await creatorAction('/api/creator/promos');status.textContent=d.promos.map(p=>p.code+' · '+p.vipDays+' дн. · '+(p.enabled?'активен':'отключён')).join('\n')||'Промокодов нет';});
+ add('📰 Опубликовать новость',async()=>{const title=prompt('Заголовок новости');if(!title)return;const message=prompt('Текст новости');if(!message)return;await creatorAction('/api/creator/announcements','POST',{title,message});status.textContent='Новость опубликована.';});
+ add('🔐 Запросы восстановления',async()=>{const d=await creatorAction('/api/creator/recovery');status.textContent=d.requests.map(r=>r.nickname+' · '+r.status+' · '+r.id).join('\n')||'Запросов нет';});
+ add('📜 Журнал действий',async()=>{const d=await creatorAction('/api/creator/audit');status.textContent=d.entries.slice(0,30).map(a=>a.action+' · '+a.createdAt).join('\n')||'Записей нет';});
+ add('🚨 Попытки входа',async()=>{const d=await creatorAction('/api/creator/login-attempts');status.textContent=d.entries.slice(0,30).map(a=>a.action+' · '+a.createdAt).join('\n')||'Неудачных попыток нет';});
+}
+function showDeveloperPanel(box){
+ const h=document.createElement('h3');h.textContent='🛠 Панель разработчика';box.appendChild(h);
+ const status=document.createElement('p');status.className='hint';status.textContent='Нажми для проверки состояния API.';box.appendChild(status);
+ accountButtons(box,[{label:'Проверить сервер',primary:true,action:async()=>{try{const d=await gtiRequest('/api/developer/status');status.textContent='API: '+d.api+' · Версия: '+d.version+' · Node: '+d.node+' · Хранилище: '+d.storage+' · Uptime: '+d.uptimeSeconds+' сек.'}catch(e){status.textContent=e.message}}}]);
+}
+async function showVipPanel(box){
+ const h=document.createElement('h3');h.textContent='⭐ VIP-раздел';box.appendChild(h);
+ const status=document.createElement('p');status.className='hint';box.appendChild(status);
+ try{const d=await gtiRequest('/api/vip/buttons');status.textContent=d.buttons.length?d.buttons.map(b=>b.icon+' '+b.title+' — '+b.description).join('\n'):'Активных VIP-инструментов пока нет.'}catch(e){status.textContent=e.message}
 }
 function showAccountMenu(){
  const u=gtiCurrentUser,box=accountModal('Аккаунт',u?((u.nickname||u.login)+' · '+(u.role==='creator'?'Создатель':u.role==='developer'?'Разработчик':'Игрок')):'Проверяем сеанс…');
  if(!u){loadCurrentAccount().then(()=>{closeAccountModal();showAccountMenu()});return}
- if(u.role==='developer'){const p=document.createElement('p');p.className='hint';p.textContent='Панель разработчика';box.appendChild(p);accountButtons(box,[{label:'Статус сервера',primary:true,action:async()=>{try{const d=await gtiRequest('/api/developer/status');p.textContent='API: '+d.api+' · Версия: '+d.version+' · Uptime: '+d.uptimeSeconds+' сек.'}catch(e){p.textContent=e.message}}}])}
- if(u.role==='creator'){const p=document.createElement('p');p.className='hint';p.textContent='Вход подтверждён. Права создателя проверяются сервером.';box.appendChild(p)}
- accountButtons(box,[{label:'Выйти',action:()=>{localStorage.removeItem('gtiAuthToken');gtiCurrentUser=null;document.body.classList.remove('vip-theme');updateAccountHome();closeAccountModal();showMessage('Вы вышли из аккаунта.')}},{label:'Закрыть',primary:true,action:closeAccountModal}]);
+ if(u.role==='creator')showCreatorPanel(box);
+ if(u.role==='developer')showDeveloperPanel(box);
+ if(u.vipActive)showVipPanel(box);
+ accountButtons(box,[{label:'Сменить пароль',action:async()=>{const password=prompt('Новый пароль (минимум 12 символов)');if(!password)return;try{await gtiRequest('/api/auth/change-password',{method:'POST',body:{password}});showMessage('Пароль изменён.')}catch(e){showMessage(e.message)}}},{label:'Выйти',action:()=>{localStorage.removeItem('gtiAuthToken');gtiCurrentUser=null;document.body.classList.remove('vip-theme');updateAccountHome();closeAccountModal();showMessage('Вы вышли из аккаунта.')}},{label:'Закрыть',primary:true,action:closeAccountModal}]);
 }
 document.addEventListener('DOMContentLoaded',()=>{if(gtiToken())loadCurrentAccount();else updateAccountHome()});
 function apiUrl(path){return GTI_API_BASE_URL?GTI_API_BASE_URL+path:null}

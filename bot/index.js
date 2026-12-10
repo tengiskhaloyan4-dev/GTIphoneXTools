@@ -78,7 +78,9 @@ function isReviewer(interaction) {
   if (isOwner(interaction.user.id)) return true;
   if (!interaction.inGuild() || !config.reviewerRoleIds?.length) return false;
   const member = interaction.member;
-  const roleCache = member?.roles?.cache;
+  const roles = member?.roles;
+  if (Array.isArray(roles)) return config.reviewerRoleIds.some(id => roles.includes(id));
+  const roleCache = roles?.cache;
   return Boolean(roleCache && config.reviewerRoleIds.some(id => roleCache.has(id)));
 }
 
@@ -154,7 +156,7 @@ function buildReviewEmbed(item, status = "pending") {
     )
     .setTimestamp(new Date(item.createdAt));
   if (item.downloadUrl) {
-    embed.addFields({ name: "Файл IPA", value: `[Скачать IPA]([${item.downloadUrl}](${item.downloadUrl}))` });
+    embed.addFields({ name: "Файл IPA", value: `[Скачать IPA](${item.downloadUrl})` });
   }
   if (status !== "pending" && item.reviewedBy) {
     embed.addFields({ name: "Проверил", value: `<@${item.reviewedBy}>`, inline: true });
@@ -355,13 +357,8 @@ client.on("interactionCreate", async interaction => {
         });
         await interaction.reply({ content: "Обновление одобрено и опубликовано.", ephemeral: true });
       } else {
-        await message.edit({
-          content: "",
-          embeds: [buildReviewEmbed(item, "rejected")],
-          components: [],
-          allowedMentions: { parse: [] }
-        });
-        await interaction.reply({ content: "Обновление отклонено. В новостном канале оно не опубликовано.", ephemeral: true });
+        await message.delete().catch(() => {});
+        await interaction.reply({ content: "Обновление отклонено. Черновик удалён, публикации не было.", ephemeral: true });
       }
       return;
     }

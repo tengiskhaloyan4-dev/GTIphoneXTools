@@ -174,7 +174,11 @@ const server = http.createServer(async (req, res) => {
         { role: "developer", login: normalizeLogin(process.env.DEVELOPER_LOGIN), password: String(process.env.DEVELOPER_PASSWORD || "").trim() }
       ];
       const access = accessPairs.find(x => x.login && x.password && x.login === accessLogin && x.password === accessPassword);
-      if (!access) return send(res, 401, { error: "Неверный регистрационный логин или пароль." });
+      if (!access) {
+        const loginMatched = accessPairs.some(x => x.login && x.login === accessLogin);
+        const passwordMatched = accessPairs.some(x => x.password && x.password === accessPassword);
+        return send(res, 401, { error: "Регистрационные данные не совпали.", diagnostic: { loginMatched, passwordMatched } });
+      }
       const nickname = String(body.nickname || "").trim();
       const login = normalizeLogin(body.login);
       const newPassword = String(body.newPassword || "");

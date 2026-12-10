@@ -20,7 +20,7 @@ on:
       - 'scripts/**'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -96,3 +96,14 @@ jobs:
           path: build/GTIphonexTools-unsigned.ipa
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish IPA release for Discord approval bot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" build/GTIphonexTools-unsigned.ipa \
+            --title "GTIphoneXTools build #${GITHUB_RUN_NUMBER}" \
+            --notes "Новая успешная сборка GTIphoneXTools. Перед публикацией в Discord требуется одобрение проверяющих." \
+            || gh release edit "$TAG" --title "GTIphoneXTools build #${GITHUB_RUN_NUMBER}" --notes "Новая успешная сборка GTIphoneXTools. Перед публикацией в Discord требуется одобрение проверяющих."
+          gh release upload "$TAG" build/GTIphonexTools-unsigned.ipa --clobber

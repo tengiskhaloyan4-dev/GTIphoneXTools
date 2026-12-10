@@ -4,11 +4,13 @@ on:
   pull_request:
     paths:
       - "bot/**"
+      - "index.html"
       - ".github/workflows/check-bot.yml"
   push:
     branches: [main]
     paths:
       - "bot/**"
+      - "index.html"
 
 jobs:
   syntax:
@@ -22,3 +24,13 @@ jobs:
         run: |
           node --check bot/index.js
           node --check bot/account-api.js
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
+            .map(match => match[1]).filter(source => source.trim());
+          if (!scripts.length) throw new Error('No inline JavaScript found in index.html');
+          scripts.forEach((source, index) => new vm.Script(source, { filename: 'index.html:inline-script-' + (index + 1) }));
+          console.log('Checked ' + scripts.length + ' inline script(s) in index.html');
+          NODE

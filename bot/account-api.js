@@ -21,11 +21,13 @@ function load() {
       users: Array.isArray(value.users) ? value.users : [],
       promos: Array.isArray(value.promos) ? value.promos : [],
       recovery: Array.isArray(value.recovery) ? value.recovery : [],
+      vipButtons: Array.isArray(value.vipButtons) ? value.vipButtons : [],
+      announcements: Array.isArray(value.announcements) ? value.announcements : [],
       audit: Array.isArray(value.audit) ? value.audit : [],
       attempts: value.attempts && typeof value.attempts === "object" ? value.attempts : {}
     };
   } catch {
-    return { users: [], promos: [], recovery: [], audit: [], attempts: {} };
+    return { users: [], promos: [], recovery: [], vipButtons: [], announcements: [], audit: [], attempts: {} };
   }
 }
 let db = load();
@@ -267,6 +269,43 @@ const server = http.createServer(async (req, res) => {
       let resetToken = null;
       if (request.status === "approved") { resetToken = crypto.randomBytes(24).toString("base64url"); request.resetTokenHash = crypto.createHash("sha256").update(resetToken).digest("hex"); request.resetTokenIssuedAt = new Date().toISOString(); }
       audit(user, "recovery_" + request.status, request.userId); save(); return send(res, 200, { status: request.status, resetToken });
+    }
+    if (req.method === "GET" && route === "/api/vip/buttons") {
+      if (!user) return send(res, 401, { error: "Требуется вход." });
+      return send(res, 200, { buttons: activeVip(user) ? db.vipButtons.filter(b => b.enabled) : [] });
+    }
+    if (req.method === "GET" && route === "/api/creator/vip-buttons") {
+      if (!requireRole(user, ["creator"])) return send(res, 403, { error: "Доступ только создателю." });
+      return send(res, 200, { buttons: db.vipButtons });
+    }
+    if (req.method === "POST" && route === "/api/creator/vip-buttons") {
+      if (!requireRole(user, ["creator"])) return send(res, 403, { error: "Доступ только создателю." });
+      const title = String(body.title || "").trim().slice(0, 60);
+      const icon = String(body.icon || "⭐").trim().slice(0, 8);
+      const description = String(body.description || "").trim().slice(0, 180);
+      const actionKey = String(body.actionKey || "").trim();
+      if (!title || !description || !/^[a-z0-9_-]{2,40}$/.test(actionKey)) return send(res, 400, { error: "Укажи название, описание и системный ключ действия (его реализация добавляется через GitHub)." });
+      const button = { id: id("VIPBTN"), title, icon, description, actionKey, enabled: true, createdAt: new Date().toISOString() };
+      db.vipButtons.unshift(button); audit(user, "vip_button_created", button.id, { title, actionKey }); save();
+      return send(res, 201, { button });
+    }
+    if (req.method === "POST" && route.startsWith("/api/creator/vip-buttons/") && route.endsWith("/disable")) {
+      if (!requireRole(user, ["creator"])) return send(res, 403, { error: "Доступ только создателю." });
+      const button = db.vipButtons.find(b => b.id === route.split("/")[4]);
+      if (!button) return send(res, 404, { error: "VIP-кнопка не найдена." });
+      button.enabled = false; audit(user, "vip_button_disabled", button.id); save(); return send(res, 200, { ok: true });
+    }
+    if (req.method === "GET" && route === "/api/announcements") {
+      return send(res, 200, { announcements: db.announcements.filter(a => a.published).slice(0, 100) });
+    }
+    if (req.method === "POST" && route === "/api/creator/announcements") {
+      if (!requireRole(user, ["creator"])) return send(res, 403, { error: "Доступ только создателю." });
+      const title = String(body.title || "").trim().slice(0, 100);
+      const message = String(body.message || "").trim().slice(0, 4000);
+      if (!title || !message) return send(res, 400, { error: "Заполни заголовок и текст объявления." });
+      const announcement = { id: id("NEWS"), title, message, published: true, createdAt: new Date().toISOString(), createdBy: user.id };
+      db.announcements.unshift(announcement); audit(user, "announcement_published", announcement.id); save();
+      return send(res, 201, { announcement });
     }
     if (req.method === "GET" && route === "/api/creator/audit") {
       if (!requireRole(user, ["creator"])) return send(res, 403, { error: "Доступ только создателю." });

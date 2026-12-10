@@ -159,11 +159,11 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && route === "/api/health") return send(res, 200, { ok: true, service: "GTIphoneXTools accounts" });
     if (req.method === "POST" && route === "/api/auth/register-account") {
       const accessLogin = normalizeLogin(body.accessLogin);
-      const accessPassword = String(body.accessPassword || "");
+      const accessPassword = String(body.accessPassword || "").trim();
       const accessPairs = [
-        { role: "player", login: normalizeLogin(process.env.PLAYER_LOGIN), password: process.env.PLAYER_PASSWORD || "" },
-        { role: "creator", login: normalizeLogin(process.env.CREATOR_LOGIN), password: process.env.CREATOR_PASSWORD || "" },
-        { role: "developer", login: normalizeLogin(process.env.DEVELOPER_LOGIN), password: process.env.DEVELOPER_PASSWORD || "" }
+        { role: "player", login: normalizeLogin(process.env.PLAYER_LOGIN), password: String(process.env.PLAYER_PASSWORD || "").trim() },
+        { role: "creator", login: normalizeLogin(process.env.CREATOR_LOGIN), password: String(process.env.CREATOR_PASSWORD || "").trim() },
+        { role: "developer", login: normalizeLogin(process.env.DEVELOPER_LOGIN), password: String(process.env.DEVELOPER_PASSWORD || "").trim() }
       ];
       const access = accessPairs.find(x => x.login && x.password && x.login === accessLogin && x.password === accessPassword);
       if (!access) return send(res, 401, { error: "Неверный регистрационный логин или пароль." });
@@ -171,7 +171,7 @@ const server = http.createServer(async (req, res) => {
       const login = normalizeLogin(body.login);
       const newPassword = String(body.newPassword || "");
       const repeatPassword = String(body.repeatPassword || "");
-      if (!/^[\\p{L}\\p{N}]+_[\\p{L}\\p{N}]+$/u.test(nickname)) return send(res, 400, { error: "Ник должен быть в формате Ник_Фамилия." });
+      if (!/^[\p{L}\p{N}]+_[\p{L}\p{N}]+$/u.test(nickname)) return send(res, 400, { error: "Ник должен быть в формате Ник_Фамилия." });
       if (!/^[a-z0-9._-]{4,32}$/.test(login)) return send(res, 400, { error: "Логин: 4–32 символа латиницей, цифрами, точкой, дефисом или подчёркиванием." });
       if (!validPassword(newPassword)) return send(res, 400, { error: "Новый пароль должен содержать не менее 12 символов." });
       if (newPassword !== repeatPassword) return send(res, 400, { error: "Новые пароли не совпадают." });

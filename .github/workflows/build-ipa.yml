@@ -93,7 +93,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: GTIphonexTools-unsigned-TEST-ONLY
-          path: build/GTIphonexTools-unsigned.ipa
+          path: build/GTIphonexTools-unsigned-TEST-ONLY.ipa
           if-no-files-found: error
           retention-days: 30
 

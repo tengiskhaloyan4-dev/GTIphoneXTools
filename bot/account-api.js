@@ -51,7 +51,7 @@ function audit(actor, action, target, details = {}) {
   db.audit = db.audit.slice(0, 5000);
 }
 function publicUser(user) {
-  return { id: user.id, login: user.login, nickname: user.nickname || null, avatarUrl: user.avatarUrl || null, role: user.role, vipUntil: user.vipUntil || null, createdAt: user.createdAt, passwordSet: !!user.passwordHash };
+  return { id: user.id, login: user.login, nickname: user.nickname || null, avatarUrl: user.avatarUrl || null, role: user.role, vipUntil: user.vipUntil || null, usedPromo: user.lastPromoCode || null, createdAt: user.createdAt, passwordSet: !!user.passwordHash };
 }
 function activeVip(user) { return !!user.vipUntil && Date.parse(user.vipUntil) > Date.now(); }
 function sign(payload) {
@@ -75,7 +75,7 @@ function readToken(token) {
 }
 function send(res, status, value) {
   const body = JSON.stringify(value);
-  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "access-control-allow-origin": process.env.APP_ORIGIN || "*", "access-control-allow-headers": "authorization,content-type", "access-control-allow-methods": "GET,POST,OPTIONS" });
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "access-control-allow-origin": process.env.APP_ORIGIN || "capacitor://localhost", "access-control-allow-headers": "authorization,content-type", "access-control-allow-methods": "GET,POST,OPTIONS" });
   res.end(body);
 }
 function readBody(req) {
@@ -124,7 +124,7 @@ ensurePrivilegedAccount("creator", "CREATOR_LOGIN", "CREATOR_PASSWORD");
 ensurePrivilegedAccount("developer", "DEVELOPER_LOGIN", "DEVELOPER_PASSWORD");
 
 const server = http.createServer(async (req, res) => {
-  if (req.method === "OPTIONS") { res.writeHead(204, { "access-control-allow-origin": process.env.APP_ORIGIN || "*", "access-control-allow-headers": "authorization,content-type", "access-control-allow-methods": "GET,POST,OPTIONS" }); return res.end(); }
+  if (req.method === "OPTIONS") { res.writeHead(204, { "access-control-allow-origin": process.env.APP_ORIGIN || "*", "access-control-allow-headers": "authorization,content-type", "access-control-allow-methods": "GET,POST,OPTIONS", "vary": "Origin" }); return res.end(); }
   if (!SESSION_SECRET || SESSION_SECRET.length < 32) return send(res, 503, { error: "Система аккаунтов ещё не настроена сервером." });
   const url = new URL(req.url, "http://localhost");
   const route = url.pathname;
@@ -227,6 +227,7 @@ const server = http.createServer(async (req, res) => {
       promo.activations.push({ userId: user.id, at: new Date().toISOString() });
       const currentVipEnd = user.vipUntil && Date.parse(user.vipUntil) > Date.now() ? Date.parse(user.vipUntil) : Date.now();
       user.vipUntil = new Date(currentVipEnd + promo.vipDays * 86400000).toISOString();
+      user.lastPromoCode = code;
       audit(user, "promo_redeemed", promo.id, { code, vipDays: promo.vipDays }); save();
       return send(res, 200, { ok: true, vipUntil: user.vipUntil, vipActive: activeVip(user) });
     }

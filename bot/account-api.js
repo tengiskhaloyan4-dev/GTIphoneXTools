@@ -157,6 +157,14 @@ const server = http.createServer(async (req, res) => {
     const user = auth(req);
 
     if (req.method === "GET" && route === "/api/health") return send(res, 200, { ok: true, service: "GTIphoneXTools accounts" });
+    if (req.method === "GET" && route === "/api/auth/registration-status") {
+      const pairs = {
+        player: !!normalizeLogin(process.env.PLAYER_LOGIN) && validPassword(String(process.env.PLAYER_PASSWORD || "").trim()),
+        creator: !!normalizeLogin(process.env.CREATOR_LOGIN) && validPassword(String(process.env.CREATOR_PASSWORD || "").trim()),
+        developer: !!normalizeLogin(process.env.DEVELOPER_LOGIN) && validPassword(String(process.env.DEVELOPER_PASSWORD || "").trim())
+      };
+      return send(res, 200, { ok: true, registrationCodesConfigured: pairs, allConfigured: Object.values(pairs).every(Boolean) });
+    }
     if (req.method === "POST" && route === "/api/auth/register-account") {
       const accessLogin = normalizeLogin(body.accessLogin);
       const accessPassword = String(body.accessPassword || "").trim();

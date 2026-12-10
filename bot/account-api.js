@@ -177,7 +177,7 @@ const server = http.createServer(async (req, res) => {
       if (!access) {
         const loginMatched = accessPairs.some(x => x.login && x.login === accessLogin);
         const passwordMatched = accessPairs.some(x => x.password && x.password === accessPassword);
-        return send(res, 401, { error: "Регистрационные данные не совпали.", diagnostic: { loginMatched, passwordMatched } });
+        return send(res, 401, { error: !loginMatched ? "Регистрационный логин не совпадает с Railway." : !passwordMatched ? "Регистрационный пароль не совпадает с Railway." : "Логин и пароль существуют, но относятся к разным кодам доступа." });
       }
       const nickname = String(body.nickname || "").trim();
       const login = normalizeLogin(body.login);

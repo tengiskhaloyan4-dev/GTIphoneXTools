@@ -576,6 +576,8 @@ process.on("uncaughtException", error => {
   console.error("Uncaught exception:", error);
 });
 
+require("./account-api");
+
 (async () => {
   await registerCommands();
   await client.login(TOKEN);

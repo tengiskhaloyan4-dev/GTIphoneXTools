@@ -178,12 +178,32 @@ const DEFAULT_CHANGELOG = [
 ].join("\n");
 
 function announcementText(item, includeMention = false) {
-  const details = (item.body || DEFAULT_CHANGELOG).trim();
-  const versionLine = item.version ? `\n**Сборка:** ${item.version}` : "";
-  const mention = item.notifyEveryone !== false ? "\n@everyone" : "";
-  return `# Новое обновление${versionLine}\n\n**Что нового:**\n${details}\n\nЕсли вам нужна помощь — обратитесь к разработчикам\nили к администраторам.${mention}`;
-}
+  const changelog = (item.changelog || item.body || DEFAULT_CHANGELOG).trim() || "Небольшие улучшения и исправления ошибок.";
+  const version = item.version || "Последняя версия";
+  const date = item.createdAt
+    ? new Date(item.createdAt).toLocaleDateString("ru-RU", { timeZone: "Europe/Berlin" })
+    : new Date().toLocaleDateString("ru-RU", { timeZone: "Europe/Berlin" });
+  const download = item.downloadUrl ? `[Загрузить IPA](${item.downloadUrl})` : "Файл IPA пока недоступен.";
+  const mention = includeMention && item.notifyEveryone !== false ? "\\n@everyone" : "";
 
+  return `<a:update:> 📢 ВЫШЛО НОВОЕ ОБНОВЛЕНИЕ GTIPH ONEXTOOLS!
+
+Доступна новая версия приложения GTiPhoneXTools!
+
+🔹 Версия: ${version}
+🔹 Дата выпуска: ${date}
+🔹 Что нового:
+${changelog}
+
+📥 Скачать обновление:
+${download}
+
+⚠️ Рекомендуем установить последнюю версию приложения, чтобы пользоваться всеми новыми возможностями и исправлениями.
+
+Спасибо, что пользуетесь GTiPhoneXTools! ❤️
+
+Следите за новостями, чтобы не пропустить следующие обновления.${mention}`;
+}
 function reviewButtons(id, disabled = false, notifyEveryone = true) {
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(`review:notify:${id}`).setLabel(`Оповестить всех: ${notifyEveryone ? "ВКЛ" : "ВЫКЛ"}`).setStyle(notifyEveryone ? ButtonStyle.Success : ButtonStyle.Secondary).setEmoji("📢").setDisabled(disabled),
@@ -260,7 +280,8 @@ async function checkGitHubReleases() {
       pending[id] = {
         id,
         title: release.name || `GTIphoneXTools — ${release.tag_name}`,
-        body: DEFAULT_CHANGELOG,
+        body: (release.body || DEFAULT_CHANGELOG).trim(),
+        changelog: (release.body || DEFAULT_CHANGELOG).trim(),
         version: release.tag_name,
         downloadUrl: ipa.browser_download_url,
         assetName: ipa.name,
@@ -446,7 +467,7 @@ client.on("interactionCreate", async interaction => {
           pending[id] = item;
           writeJson(PENDING_FILE, pending);
           await interaction.update({
-            content: announcementText(item, false) + (item.downloadUrl ? `\\n\\n[Скачать IPA](${item.downloadUrl})` : ""),
+            content: announcementText(item, false),
             components: [reviewButtons(id, false, item.notifyEveryone)],
             allowedMentions: { parse: [] }
           });
@@ -464,7 +485,7 @@ client.on("interactionCreate", async interaction => {
             await interaction.reply({ content: "Заявка сохранена, но новостной канал ещё не настроен. Откройте /menu → Настройка, выберите канал и повторите одобрение.", ephemeral: true });
             return;
           }
-          const content = announcementText(item, true) + (item.downloadUrl ? `\\n\\n[Скачать IPA](${item.downloadUrl})` : "");
+          const content = announcementText(item, true);
           await newsChannel.send({
             content,
             allowedMentions: { parse: item.notifyEveryone === false ? [] : ["everyone"] }
@@ -511,7 +532,7 @@ client.on("interactionCreate", async interaction => {
           allowedMentions: { parse: [] }
         });
         await interaction.update({
-          content: announcementText(item, false) + (item.downloadUrl ? `\\n\\n[Скачать IPA](${item.downloadUrl})` : ""),
+          content: announcementText(item, false),
           components: [reviewButtons(id, false, item.notifyEveryone)],
           allowedMentions: { parse: [] }
         });

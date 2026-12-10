@@ -63,8 +63,11 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        applySavedKeyboardHeight()
-        buildKeyboard()
+
+        // The keyboard UI and its height are initialized in viewDidLoad.
+        // Rebuilding the entire input view during the system's keyboard
+        // transition can interrupt activation and make iOS dismiss it.
+        // Keep this lifecycle callback limited to starting shared-data sync.
         startSharedSettingsWatcher()
     }
 

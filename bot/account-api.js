@@ -51,7 +51,7 @@ function audit(actor, action, target, details = {}) {
   db.audit = db.audit.slice(0, 5000);
 }
 function publicUser(user) {
-  return { id: user.id, login: user.login, nickname: user.nickname || null, avatarUrl: user.avatarUrl || null, role: user.role, vipUntil: user.vipUntil || null, usedPromo: user.lastPromoCode || null, createdAt: user.createdAt, passwordSet: !!user.passwordHash };
+  return { id: user.id, login: user.login, nickname: user.nickname || null, avatarUrl: user.avatarUrl || null, role: user.role, vipUntil: user.vipUntil || null, usedPromo: user.lastPromoCode || null, createdAt: user.createdAt, passwordSet: !!user.passwordHash, mustChangePassword: !!user.mustChangePassword };
 }
 function activeVip(user) { return !!user.vipUntil && Date.parse(user.vipUntil) > Date.now(); }
 function sign(payload) {
@@ -102,26 +102,50 @@ function makeUser({ login, password, nickname, role = "player" }) {
   const secret = hashPassword(password);
   return { id: id("GT"), login, nickname: nickname || null, role, salt: secret.salt, passwordHash: secret.hash, createdAt: new Date().toISOString(), vipUntil: null, failedSeries: 0, lockUntil: null, mustChangePassword: false };
 }
-function ensurePrivilegedAccount(role, loginEnv, passwordEnv) {
+function ensureBootstrapAccount(role, loginEnv, passwordEnv) {
   const login = normalizeLogin(process.env[loginEnv]);
   const password = process.env[passwordEnv];
   if (!login && !password) return;
-  if (!login || !password || !validPassword(password)) {
-    console.error("Auth bootstrap skipped: " + loginEnv + " and " + passwordEnv + " must both be set; password must be at least 12 chars.");
+  if (!/^[a-z0-9._-]{4,32}$/.test(login) || !validPassword(password)) {
+    console.error("Auth bootstrap skipped: " + loginEnv + " and " + passwordEnv + " must be valid; password must be at least 12 chars.");
     return;
   }
-  const existing = db.users.find(u => u.role === role);
-  if (!existing) {
-    db.users.push(makeUser({ login, password, role, nickname: role === "creator" ? "Создатель" : "Разработчик" }));
-    audit(null, "bootstrap_account_created", null, { role });
-    save();
+  let existing = role === "player"
+    ? db.users.find(u => u.role === role && u.login === login)
+    : db.users.find(u => u.role === role);
+  if (existing && existing.onboardingComplete === true) return;
+  if (existing) {
+    if (db.users.some(u => u.id !== existing.id && u.login === login)) {
+      console.error("Auth bootstrap skipped: login is already used by another account for role " + role + ".");
+      return;
+    }
+    const secret = hashPassword(password);
+    existing.login = login;
+    existing.salt = secret.salt;
+    existing.passwordHash = secret.hash;
+    existing.mustChangePassword = true;
+    existing.onboardingComplete = false;
+    if (!existing.nickname && role !== "player") existing.nickname = role === "creator" ? "Создатель" : "Разработчик";
+    audit(null, "bootstrap_account_refreshed", existing.id, { role });
+  } else {
+    const created = makeUser({
+      login, password, role,
+      nickname: role === "creator" ? "Создатель" : role === "developer" ? "Разработчик" : null
+    });
+    created.mustChangePassword = true;
+    created.onboardingComplete = false;
+    db.users.push(created);
+    audit(null, "bootstrap_account_created", created.id, { role });
   }
+  save();
 }
+
 if (!SESSION_SECRET || SESSION_SECRET.length < 32) {
   console.error("AUTH_SESSION_SECRET is missing or shorter than 32 characters; account API will refuse requests.");
 }
-ensurePrivilegedAccount("creator", "CREATOR_LOGIN", "CREATOR_PASSWORD");
-ensurePrivilegedAccount("developer", "DEVELOPER_LOGIN", "DEVELOPER_PASSWORD");
+ensureBootstrapAccount("player", "PLAYER_LOGIN", "PLAYER_PASSWORD");
+ensureBootstrapAccount("creator", "CREATOR_LOGIN", "CREATOR_PASSWORD");
+ensureBootstrapAccount("developer", "DEVELOPER_LOGIN", "DEVELOPER_PASSWORD");
 
 const server = http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") { res.writeHead(204, { "access-control-allow-origin": process.env.APP_ORIGIN || "*", "access-control-allow-headers": "authorization,content-type", "access-control-allow-methods": "GET,POST,OPTIONS", "vary": "Origin" }); return res.end(); }
@@ -134,17 +158,34 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "GET" && route === "/api/health") return send(res, 200, { ok: true, service: "GTIphoneXTools accounts" });
     if (req.method === "POST" && route === "/api/auth/register") {
-      const login = normalizeLogin(body.login);
+      return send(res, 410, { error: "Самостоятельная регистрация отключена. Введи выданные первоначальные логин и пароль." });
+    }
+    if (user?.mustChangePassword &&
+        !(req.method === "POST" && route === "/api/auth/complete-setup") &&
+        !(req.method === "GET" && route === "/api/me")) {
+      return send(res, 403, { error: "Сначала заверши настройку аккаунта." });
+    }
+    if (req.method === "POST" && route === "/api/auth/complete-setup") {
+      if (!user || !user.mustChangePassword) return send(res, 403, { error: "Первоначальная настройка уже завершена или не требуется." });
       const nickname = String(body.nickname || "").trim();
-      const password = body.password;
-      if (!/^[a-z0-9._-]{4,32}$/.test(login)) return send(res, 400, { error: "Логин: 4–32 символа, латиница, цифры, точка, дефис или подчёркивание." });
-      if (!/^[\p{L}\p{N}]+_[\p{L}\p{N}]+$/u.test(nickname)) return send(res, 400, { error: "Игровой ник должен быть в формате Ник_Фамилия." });
-      if (!validPassword(password)) return send(res, 400, { error: "Пароль должен содержать не менее 12 символов." });
-      if (db.users.some(u => u.login === login)) return send(res, 409, { error: "Такой логин уже занят." });
-      const created = makeUser({ login, password, nickname });
-      db.users.push(created); audit(created, "player_registered", created.id); save();
-      const token = sign({ sub: created.id, exp: Date.now() + SESSION_TTL_MS });
-      return send(res, 201, { token, user: publicUser(created) });
+      const login = normalizeLogin(body.login);
+      const newPassword = body.newPassword;
+      const repeatPassword = body.repeatPassword;
+      if (!/^[\p{L}\p{N}]+_[\p{L}\p{N}]+$/u.test(nickname)) return send(res, 400, { error: "Ник должен быть в формате Ник_Фамилия." });
+      if (!/^[a-z0-9._-]{4,32}$/.test(login)) return send(res, 400, { error: "Логин: 4–32 символа латиницей, цифрами, точкой, дефисом или подчёркиванием." });
+      if (!validPassword(newPassword)) return send(res, 400, { error: "Новый пароль должен содержать не менее 12 символов." });
+      if (newPassword !== repeatPassword) return send(res, 400, { error: "Новые пароли не совпадают." });
+      if (db.users.some(u => u.id !== user.id && u.login === login)) return send(res, 409, { error: "Такой логин уже занят. Придумай другой." });
+      const secret = hashPassword(newPassword);
+      user.nickname = nickname;
+      user.login = login;
+      user.salt = secret.salt;
+      user.passwordHash = secret.hash;
+      user.mustChangePassword = false;
+      user.onboardingComplete = true;
+      audit(user, "first_login_setup_completed", user.id, { role: user.role });
+      save();
+      return send(res, 200, { ok: true, user: publicUser(user) });
     }
     if (req.method === "POST" && route === "/api/auth/login") {
       const login = normalizeLogin(body.login);

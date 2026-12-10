@@ -319,21 +319,46 @@ function accountButtons(box,items){
 }
 function openAccount(){if(gtiToken())showAccountMenu();else showAccountLogin()}
 function showAccountLogin(){
- const box=accountModal('Вход в GTiPhoneXTools','Войди в существующий аккаунт или создай новый.');
- const login=accountField(box,'Логин','Твой логин'),password=accountField(box,'Пароль','Пароль','password');
+ const box=accountModal('Вход в GTiPhoneXTools','Введи первоначальные логин и пароль, которые тебе выдали.');
+ const login=accountField(box,'Логин','Первоначальный логин');
+ const password=accountField(box,'Пароль','Первоначальный пароль','password');
  const status=document.createElement('p');status.className='hint';status.style.marginTop='12px';box.appendChild(status);
- accountButtons(box,[{label:'Регистрация',action:showAccountRegister},{label:'Войти',primary:true,action:async()=>{try{status.textContent='Проверяем…';const d=await gtiRequest('/api/auth/login',{method:'POST',auth:false,body:{login:login.value,password:password.value}});localStorage.setItem('gtiAuthToken',d.token);gtiCurrentUser=d.user;await loadCurrentAccount();closeAccountModal();showMessage('Вход выполнен.');}catch(e){status.textContent=e.message}}}]);
+ accountButtons(box,[{label:'Войти',primary:true,action:async()=>{
+  try{
+   status.textContent='Проверяем данные…';
+   const d=await gtiRequest('/api/auth/login',{method:'POST',auth:false,body:{login:login.value,password:password.value}});
+   localStorage.setItem('gtiAuthToken',d.token);
+   gtiCurrentUser=d.user;
+   if(d.mustChangePassword){showAccountSetup();return;}
+   await loadCurrentAccount();
+   closeAccountModal();
+   showMessage('Вход выполнен.');
+  }catch(e){status.textContent=e.message}
+ }}]);
 }
-function showAccountRegister(){
- const box=accountModal('Регистрация игрока','Логин: 4–32 символа латиницей. Ник: Ник_Фамилия. Пароль: минимум 12 символов.');
- const login=accountField(box,'Логин','Придумай логин'),nickname=accountField(box,'Игровой ник','Ivan_Ivanov');
- const password=accountField(box,'Пароль','Минимум 12 символов','password'),confirm=accountField(box,'Повтори пароль','Повтори пароль','password');
+function showAccountSetup(){
+ const box=accountModal('Первоначальная настройка аккаунта','Заполни данные, которые будут использоваться при следующих входах.');
+ const nickname=accountField(box,'Ваш ник','Например: Ivan_Ivanov');
+ const login=accountField(box,'Ваш логин','Придумай новый логин');
+ const password=accountField(box,'Ваш новый пароль','Минимум 12 символов','password');
+ const repeat=accountField(box,'Ваш новый повторный пароль','Повтори новый пароль','password');
+ password.autocomplete='new-password';
+ repeat.autocomplete='new-password';
  const status=document.createElement('p');status.className='hint';status.style.marginTop='12px';box.appendChild(status);
- accountButtons(box,[{label:'Назад',action:showAccountLogin},{label:'Создать аккаунт',primary:true,action:async()=>{if(password.value!==confirm.value){status.textContent='Пароли не совпадают.';return}try{status.textContent='Создаём аккаунт…';const d=await gtiRequest('/api/auth/register',{method:'POST',auth:false,body:{login:login.value,nickname:nickname.value,password:password.value}});localStorage.setItem('gtiAuthToken',d.token);gtiCurrentUser=d.user;await loadCurrentAccount();closeAccountModal();showMessage('Аккаунт создан. Твой ID: '+d.user.id);}catch(e){status.textContent=e.message}}}]);
+ accountButtons(box,[{label:'Создать аккаунт',primary:true,action:async()=>{
+  if(password.value!==repeat.value){status.textContent='Новые пароли не совпадают.';return;}
+  try{
+   status.textContent='Создаём аккаунт…';
+   await gtiRequest('/api/auth/complete-setup',{method:'POST',body:{nickname:nickname.value,login:login.value,newPassword:password.value,repeatPassword:repeat.value}});
+   await loadCurrentAccount();
+   closeAccountModal();
+   showMessage('Аккаунт создан. Теперь входи по новому логину и паролю.');
+  }catch(e){status.textContent=e.message;}
+ }}]);
 }
 async function loadCurrentAccount(){
  if(!gtiToken()){gtiCurrentUser=null;updateAccountHome();return}
- try{const d=await gtiRequest('/api/me');gtiCurrentUser=d.user;updateAccountHome();updateAccountProfile();document.body.classList.toggle('vip-theme',!!d.user.vipActive);return d.user}
+ try{const d=await gtiRequest('/api/me');gtiCurrentUser=d.user;updateAccountHome();updateAccountProfile();document.body.classList.toggle('vip-theme',!!d.user.vipActive);if(d.user.mustChangePassword)showAccountSetup();return d.user}
  catch(e){if(e.message.includes('401')||e.message.includes('Требуется вход')){localStorage.removeItem('gtiAuthToken');gtiCurrentUser=null;updateAccountHome()}else console.warn('Account:',e.message)}
 }
 function updateAccountHome(){

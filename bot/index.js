@@ -178,31 +178,43 @@ const DEFAULT_CHANGELOG = [
 ].join("\n");
 
 function announcementText(item, includeMention = false) {
-  const changelog = (item.changelog || item.body || DEFAULT_CHANGELOG).trim() || "Небольшие улучшения и исправления ошибок.";
+  // Select a different announcement voice for each release, but keep it stable
+  // if Discord retries the same publication.
+  const changelog = (item.changelog || item.body || "").trim()
+    || "Подробный список изменений для этой версии пока не опубликован.";
   const version = item.version || "Последняя версия";
   const date = item.createdAt
     ? new Date(item.createdAt).toLocaleDateString("ru-RU", { timeZone: "Europe/Berlin" })
     : new Date().toLocaleDateString("ru-RU", { timeZone: "Europe/Berlin" });
   const download = item.downloadUrl ? `[Загрузить IPA](${item.downloadUrl})` : "Файл IPA пока недоступен.";
-  const mention = includeMention && item.notifyEveryone !== false ? "\n@everyone" : "";
+  const mention = includeMention && item.notifyEveryone !== false ? "\\n@everyone" : "";
 
-  return `<a:update:> 📢 ВЫШЛО НОВОЕ ОБНОВЛЕНИЕ GTIPH ONEXTOOLS!
+  const styles = [
+    { heading: "🚀 GTIphoneXTools получил обновление!", intro: "Команда подготовила новую сборку. Ниже — изменения именно этой версии.", notes: "🧩 **Что вошло в сборку**", closing: "Спасибо, что остаётесь с GTIphoneXTools!" },
+    { heading: "✨ Новая сборка уже доступна", intro: "Есть повод заглянуть в обновления: опубликована следующая версия приложения.", notes: "📋 **Список изменений**", closing: "Обновляйтесь и пользуйтесь новыми возможностями!" },
+    { heading: "📦 Обновление GTIphoneXTools опубликовано", intro: "Свежая версия готова. Собрали для вас информацию о выпуске:", notes: "🔧 **Изменения этой версии**", closing: "Благодарим за поддержку проекта ❤️" },
+    { heading: "🔥 GTIphoneXTools: встречайте новую версию", intro: "Вышла очередная сборка приложения — подробности выпуска ниже.", notes: "📝 **Что изменилось**", closing: "До встречи в следующем обновлении!" },
+    { heading: "🎉 Для GTIphoneXTools вышел апдейт", intro: "Обновление опубликовано. Проверьте номер сборки и ознакомьтесь с заметками:", notes: "⚙️ **Содержание обновления**", closing: "Спасибо, что используете наше приложение!" },
+    { heading: "📣 Новости GTIphoneXTools", intro: "Публикуем информацию о новом выпуске приложения.", notes: "🔍 **Главные изменения**", closing: "Следите за новостями проекта — до скорых встреч!" }
+  ];
+  const identity = String(item.releaseId || item.id || item.version || item.title || "release");
+  const digest = crypto.createHash("sha256").update(identity).digest();
+  const style = styles[digest.readUInt32BE(0) % styles.length];
 
-Доступна новая версия приложения GTiPhoneXTools!
+  return `${style.heading}
 
-🔹 Версия: ${version}
-🔹 Дата выпуска: ${date}
-🔹 Что нового:
+${style.intro}
+
+🏷️ **Версия:** ${version}
+📅 **Дата выпуска:** ${date}
+
+${style.notes}
 ${changelog}
 
-📥 Скачать обновление:
+⬇️ **Скачать обновление**
 ${download}
 
-⚠️ Рекомендуем установить последнюю версию приложения, чтобы пользоваться всеми новыми возможностями и исправлениями.
-
-Спасибо, что пользуетесь GTiPhoneXTools! ❤️
-
-Следите за новостями, чтобы не пропустить следующие обновления.${mention}`;
+${style.closing}${mention}`;
 }
 function reviewButtons(id, disabled = false, notifyEveryone = true) {
   return new ActionRowBuilder().addComponents(

@@ -551,14 +551,6 @@ final class KeyboardViewController: UIInputViewController {
             ("space", 150.0),
             ("↵", 42.0)
         ] {
-            // Face ID iPhones provide the keyboard switcher in the system
-            // bar below the custom keyboard. Showing a second in-keyboard
-            // globe key can interfere with iOS input-mode transitions.
-            // Keep our own globe only on devices where UIKit requests it.
-            if key == "🌐" && !needsInputModeSwitchKey {
-                continue
-            }
-
             let title = key == "space" ? "English" : key
 
             let button = makeKey(title, special: true) { [weak self] in
@@ -860,11 +852,25 @@ final class KeyboardViewController: UIInputViewController {
         ).cgColor
 
         if title == "🌐" {
-            button.addTarget(
-                self,
-                action: #selector(handleInputModeList(from:with:)),
-                for: .allTouchEvents
-            )
+            if needsInputModeSwitchKey {
+                // Use UIKit's standard input-mode list where a custom
+                // switch key is requested.
+                button.addTarget(
+                    self,
+                    action: #selector(handleInputModeList(from:with:)),
+                    for: .allTouchEvents
+                )
+            } else {
+                // Face ID iPhones usually provide a system-bar switcher.
+                // This in-keyboard fallback advances explicitly so switching
+                // still works even if the system-bar gesture dismisses focus.
+                button.addAction(
+                    UIAction { [weak self] _ in
+                        self?.advanceToNextInputMode()
+                    },
+                    for: .touchUpInside
+                )
+            }
         } else {
             button.addAction(
                 UIAction { _ in action() },
@@ -900,13 +906,25 @@ final class KeyboardViewController: UIInputViewController {
         ).cgColor
 
         if title == "🌐" {
-            // iOS requires the input-mode list handler on every touch event
-            // of the actual globe key shown in the keyboard.
-            button.addTarget(
-                self,
-                action: #selector(handleInputModeList(from:with:)),
-                for: .allTouchEvents
-            )
+            if needsInputModeSwitchKey {
+                // Use UIKit's standard input-mode list where a custom
+                // switch key is requested.
+                button.addTarget(
+                    self,
+                    action: #selector(handleInputModeList(from:with:)),
+                    for: .allTouchEvents
+                )
+            } else {
+                // Face ID iPhones usually provide a system-bar switcher.
+                // This in-keyboard fallback advances explicitly so switching
+                // still works even if the system-bar gesture dismisses focus.
+                button.addAction(
+                    UIAction { [weak self] _ in
+                        self?.advanceToNextInputMode()
+                    },
+                    for: .touchUpInside
+                )
+            }
         } else {
             button.addAction(
                 UIAction { _ in action() },

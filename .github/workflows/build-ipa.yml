@@ -96,27 +96,3 @@ jobs:
           path: build/GTIphonexTools-unsigned.ipa
           if-no-files-found: error
           retention-days: 30
-
-      - name: Publish update and IPA to Discord
-        if: success()
-        env:
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          COMMIT_SHA: ${{ github.sha }}
-          ACTOR: ${{ github.actor }}
-          RUN_NUMBER: ${{ github.run_number }}
-        run: |
-          if [ -z "$DISCORD_WEBHOOK_URL" ]; then
-            echo "::warning::DISCORD_WEBHOOK_URL is not configured. Skipping Discord announcement."
-            exit 0
-          fi
-
-          SHORT_SHA="${COMMIT_SHA:0:7}"
-          jq -n \
-            --arg content "🚀 **GTIphonexTools — новое обновление!**\n\n📦 IPA прикреплена к этому сообщению.\n🔧 Сборка: #${RUN_NUMBER}\n👤 Автор обновления: ${ACTOR}\n🧾 Commit: ${SHORT_SHA}\n🔗 [Открыть сборку на GitHub](${RUN_URL})" \
-            '{content: $content}' > discord-payload.json
-
-          curl --fail-with-body --silent --show-error \
-            -X POST "$DISCORD_WEBHOOK_URL?wait=true" \
-            -F "payload_json=$(cat discord-payload.json)" \
-            -F "files[0]=@build/GTIphonexTools-unsigned.ipa;type=application/octet-stream"

@@ -291,7 +291,7 @@ const data={
 };
 
 
-const GTI_API_BASE_URL=String(window.GTI_API_BASE_URL||localStorage.getItem('gtiApiBaseUrl')||'').replace(/\/+$/,'');
+const GTI_API_BASE_URL=String(window.GTI_API_BASE_URL||localStorage.getItem('gtiApiBaseUrl')||'https://gtiphonextools-production.up.railway.app').replace(/\/+$/,'');
 let gtiCurrentUser=null;
 function gtiToken(){return localStorage.getItem('gtiAuthToken')||''}
 async function gtiRequest(path,options={}){

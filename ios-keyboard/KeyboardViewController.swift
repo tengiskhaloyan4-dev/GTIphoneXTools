@@ -100,6 +100,18 @@ final class KeyboardViewController: UIInputViewController {
             let normalizedLevel = min(max(storedLevel == 0 ? 1 : storedLevel, 1), 5)
             let report = defaults?.string(forKey: "trackerReport") ?? ""
 
+            // Confirm to the host app that this keyboard extension read the
+            // latest shared payload and settings from the App Group.
+            if let defaults,
+               let version = defaults.string(forKey: "syncVersion"),
+               !version.isEmpty,
+               defaults.string(forKey: "keyboardAckVersion") != version {
+                defaults.set(version, forKey: "keyboardAckVersion")
+                defaults.set(Date().timeIntervalSince1970, forKey: "keyboardLastReadAt")
+                defaults.set(normalizedLevel, forKey: "keyboardLastReadLevel")
+                defaults.synchronize()
+            }
+
             let reportChanged = report != self.lastTrackerReport
 
             if reportChanged {

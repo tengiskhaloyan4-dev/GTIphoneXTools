@@ -26,7 +26,7 @@ final class KeyboardViewController: UIInputViewController {
     private var smartFieldIndex = 0
     private var smartInput = ""
     private var pendingSpectateID: String?
-    private var keyboardHeight: CGFloat = 300
+    private var keyboardHeight: CGFloat = 390
     private var keyboardHeightConstraint: NSLayoutConstraint?
     private var sharedSettingsTimer: Timer?
     private var lastSharedCommands = ""
@@ -53,6 +53,8 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        view.insetsLayoutMarginsFromSafeArea = false
+        view.layoutMargins = .zero
         view.backgroundColor = UIColor(
             red: 0.035, green: 0.025, blue: 0.07, alpha: 1
         )
@@ -88,7 +90,7 @@ final class KeyboardViewController: UIInputViewController {
 
             let defaults = UserDefaults(suiteName: self.appGroup)
             let commands = defaults?.string(forKey: "commands") ?? ""
-            let height = defaults?.integer(forKey: "keyboardHeight") ?? 300
+            let height = defaults?.integer(forKey: "keyboardHeight") ?? 390
             let report = defaults?.string(forKey: "trackerReport") ?? ""
 
             let reportChanged = report != self.lastTrackerReport
@@ -99,8 +101,8 @@ final class KeyboardViewController: UIInputViewController {
             }
 
             let normalizedHeight = min(
-                max(height == 0 ? 300 : height, 270),
-                330
+                max(height == 0 ? 390 : height, 350),
+                420
             )
 
             let heightChanged =
@@ -137,7 +139,7 @@ final class KeyboardViewController: UIInputViewController {
         let saved = UserDefaults(suiteName: appGroup)?
             .integer(forKey: "keyboardHeight") ?? 300
 
-        keyboardHeight = CGFloat(min(max(saved == 0 ? 300 : saved, 270), 330))
+        keyboardHeight = CGFloat(min(max(saved == 0 ? 390 : saved, 350), 420))
 
         if let constraint = keyboardHeightConstraint {
             constraint.constant = keyboardHeight
@@ -237,7 +239,7 @@ final class KeyboardViewController: UIInputViewController {
         // Keep the custom keyboard UI below the host app's input bar.
         // This top breathing space matches the user's marked red boundary.
         let topSpacer = UIView()
-        topSpacer.heightAnchor.constraint(equalToConstant: 28).isActive = true
+        topSpacer.heightAnchor.constraint(equalToConstant: 34).isActive = true
         stack.addArrangedSubview(topSpacer)
 
         let brand = makeKey("👑  GTIphoneXTools", special: true) { }
@@ -245,7 +247,7 @@ final class KeyboardViewController: UIInputViewController {
         brand.layer.cornerRadius = 12
         brand.layer.borderWidth = 2
         brand.layer.borderColor = UIColor(red: 0.0, green: 0.55, blue: 1.0, alpha: 1).cgColor
-        brand.heightAnchor.constraint(equalToConstant: 26).isActive = true
+        brand.heightAnchor.constraint(equalToConstant: 34).isActive = true
         stack.addArrangedSubview(brand)
 
         let tabsScroll = UIScrollView()
@@ -254,7 +256,7 @@ final class KeyboardViewController: UIInputViewController {
         // Do not activate a cross-view constraint before tabsScroll is
         // attached to stack: on iOS this can throw during extension startup.
         tabsScroll.heightAnchor.constraint(
-            equalToConstant: 38
+            equalToConstant: 48
         ).isActive = true
 
         let tabs = UIStackView()
@@ -299,13 +301,13 @@ final class KeyboardViewController: UIInputViewController {
             }
 
             button.titleLabel?.font = .systemFont(
-                ofSize: 11, weight: .bold
+                ofSize: 12, weight: .bold
             )
             button.titleLabel?.numberOfLines = 2
             button.titleLabel?.lineBreakMode = .byWordWrapping
             button.titleLabel?.textAlignment = .center
             button.titleLabel?.adjustsFontSizeToFitWidth = true
-            button.titleLabel?.minimumScaleFactor = 0.78
+            button.titleLabel?.minimumScaleFactor = 0.88
             let symbolName: String
             switch key {
             case "commands":
@@ -425,11 +427,11 @@ final class KeyboardViewController: UIInputViewController {
             }
 
             button.titleLabel?.font = .systemFont(
-                ofSize: 10, weight: .semibold
+                ofSize: 12, weight: .semibold
             )
             button.titleLabel?.adjustsFontSizeToFitWidth = true
             button.titleLabel?.minimumScaleFactor = 0.8
-            button.heightAnchor.constraint(equalToConstant: 34).isActive = true
+            button.heightAnchor.constraint(equalToConstant: 42).isActive = true
             button.contentEdgeInsets = UIEdgeInsets(top: 5, left: 8, bottom: 5, right: 8)
 
             fields.addArrangedSubview(button)
@@ -440,7 +442,7 @@ final class KeyboardViewController: UIInputViewController {
         let commandsScroll = UIScrollView()
         commandsScroll.showsVerticalScrollIndicator = true
         commandsScroll.heightAnchor.constraint(
-            equalToConstant: 18
+            equalToConstant: 22
         ).isActive = true
 
         let commands = UIStackView()
@@ -577,7 +579,7 @@ final class KeyboardViewController: UIInputViewController {
             row.distribution = .fillEqually
 
             row.heightAnchor.constraint(
-                equalToConstant: 32
+                equalToConstant: 43
             ).isActive = true
 
             for key in keys {
@@ -619,7 +621,7 @@ final class KeyboardViewController: UIInputViewController {
             ).isActive = true
 
             button.heightAnchor.constraint(
-                equalToConstant: 40
+                equalToConstant: 50
             ).isActive = true
 
             bottom.addArrangedSubview(button)
@@ -947,7 +949,7 @@ final class KeyboardViewController: UIInputViewController {
 
         button.setTitle(title, for: .normal)
         button.titleLabel?.font = .systemFont(
-            ofSize: title.count == 1 ? 23 : 14,
+            ofSize: title.count == 1 ? 25 : 15,
             weight: title.count == 1 ? .bold : .semibold
         )
         button.setTitleColor(.white, for: .normal)

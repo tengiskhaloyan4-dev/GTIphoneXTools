@@ -93,7 +93,14 @@ final class KeyboardViewController: UIInputViewController {
         ) { [weak self] _ in
             guard let self else { return }
 
-            let defaults = UserDefaults(suiteName: self.appGroup)
+            // Do not acknowledge a sync from an isolated defaults domain:
+            // the extension must first have a real shared App Group container.
+            let hasSharedContainer = FileManager.default.containerURL(
+                forSecurityApplicationGroupIdentifier: self.appGroup
+            ) != nil
+            let defaults = hasSharedContainer
+                ? UserDefaults(suiteName: self.appGroup)
+                : nil
             let commands = defaults?.string(forKey: "commands") ?? ""
             let height = defaults?.integer(forKey: "keyboardHeight") ?? 220
             let storedLevel = defaults?.integer(forKey: "adminLevel") ?? 1
@@ -102,10 +109,18 @@ final class KeyboardViewController: UIInputViewController {
 
             // Confirm to the host app that this keyboard extension read the
             // latest shared payload and settings from the App Group.
+            let decodedCommands = commands.data(using: .utf8).flatMap {
+                try? JSONSerialization.jsonObject(with: $0) as? [String: [[String: Any]]]
+            }
             if let defaults,
+               let decodedCommands,
                let version = defaults.string(forKey: "syncVersion"),
                !version.isEmpty,
                defaults.string(forKey: "keyboardAckVersion") != version {
+                // Acknowledge only after the extension has successfully
+                // decoded the exact shared command payload it will render.
+                let commandCount = decodedCommands.values.reduce(0) { $0 + $1.count }
+                defaults.set(commandCount, forKey: "keyboardCommandsCount")
                 defaults.set(version, forKey: "keyboardAckVersion")
                 defaults.set(Date().timeIntervalSince1970, forKey: "keyboardLastReadAt")
                 defaults.set(normalizedLevel, forKey: "keyboardLastReadLevel")

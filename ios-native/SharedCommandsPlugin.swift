@@ -3,8 +3,22 @@ import Capacitor
 
 @objc(SharedCommandsPlugin)
 public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
+    private let appGroupIdentifier = "group.com.gtiphonextools.shared"
+
     public let identifier = "SharedCommandsPlugin"
     public let jsName = "SharedCommands"
+
+    // UserDefaults(suiteName:) can create a defaults domain even when the
+    // signed process is not entitled to the shared container. Always verify
+    // the actual App Group container before treating the suite as shared.
+    private func sharedDefaults() -> UserDefaults? {
+        guard FileManager.default.containerURL(
+            forSecurityApplicationGroupIdentifier: appGroupIdentifier
+        ) != nil else {
+            return nil
+        }
+        return UserDefaults(suiteName: appGroupIdentifier)
+    }
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveKeyboardSettings", returnType: CAPPluginReturnPromise),
@@ -19,7 +33,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("Invalid tracker report JSON")
             return
         }
-        guard let defaults = UserDefaults(suiteName: "group.com.gtiphonextools.shared") else {
+        guard let defaults = sharedDefaults() else {
             call.reject("App Group is unavailable")
             return
         }
@@ -30,7 +44,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func saveKeyboardSettings(_ call: CAPPluginCall) {
         let height = min(max(call.getInt("height") ?? 220, 210), 220)
-        guard let defaults = UserDefaults(suiteName: "group.com.gtiphonextools.shared") else {
+        guard let defaults = sharedDefaults() else {
             call.reject("App Group is unavailable")
             return
         }
@@ -45,13 +59,14 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func getSyncStatus(_ call: CAPPluginCall) {
-        let group = "group.com.gtiphonextools.shared"
         let containerAvailable = FileManager.default.containerURL(
-            forSecurityApplicationGroupIdentifier: group
+            forSecurityApplicationGroupIdentifier: appGroupIdentifier
         ) != nil
-        guard let defaults = UserDefaults(suiteName: group) else {
+        guard let defaults = sharedDefaults() else {
             call.resolve([
-                "containerAvailable": false,
+                "appGroupIdentifier": appGroupIdentifier,
+                "containerAvailable": containerAvailable,
+                "userDefaultsAvailable": false,
                 "syncVersion": "",
                 "keyboardAckVersion": "",
                 "adminLevel": 0,
@@ -64,7 +79,9 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             as? [String: [[String: Any]]] ?? [:]
         let count = object.values.reduce(0) { $0 + $1.count }
         call.resolve([
+            "appGroupIdentifier": appGroupIdentifier,
             "containerAvailable": containerAvailable,
+            "userDefaultsAvailable": true,
             "syncVersion": defaults.string(forKey: "syncVersion") ?? "",
             "keyboardAckVersion": defaults.string(forKey: "keyboardAckVersion") ?? "",
             "keyboardLastReadAt": defaults.double(forKey: "keyboardLastReadAt"),
@@ -81,7 +98,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("Invalid commands JSON")
             return
         }
-        guard let defaults = UserDefaults(suiteName: "group.com.gtiphonextools.shared") else {
+        guard let defaults = sharedDefaults() else {
             call.reject("App Group is unavailable")
             return
         }

@@ -221,10 +221,10 @@ final class KeyboardViewController: UIInputViewController {
 
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(
-                equalTo: view.leadingAnchor, constant: 2
+                equalTo: view.leadingAnchor, constant: 0
             ),
             stack.trailingAnchor.constraint(
-                equalTo: view.trailingAnchor, constant: -2
+                equalTo: view.trailingAnchor, constant: 0
             ),
             stack.topAnchor.constraint(
                 equalTo: view.topAnchor, constant: 3
@@ -253,7 +253,8 @@ final class KeyboardViewController: UIInputViewController {
 
         let tabs = UIStackView()
         tabs.axis = .horizontal
-        tabs.spacing = 5
+        tabs.spacing = 4
+        tabs.distribution = .fillEqually
         tabs.translatesAutoresizingMaskIntoConstraints = false
         tabsScroll.addSubview(tabs)
 
@@ -291,6 +292,11 @@ final class KeyboardViewController: UIInputViewController {
             button.titleLabel?.font = .systemFont(
                 ofSize: 10, weight: .bold
             )
+            button.titleLabel?.numberOfLines = 2
+            button.titleLabel?.lineBreakMode = .byWordWrapping
+            button.titleLabel?.textAlignment = .center
+            button.titleLabel?.adjustsFontSizeToFitWidth = true
+            button.titleLabel?.minimumScaleFactor = 0.78
             let symbolName: String
             switch key {
             case "commands":
@@ -333,8 +339,8 @@ final class KeyboardViewController: UIInputViewController {
             button.layer.shadowOffset = .zero
 
             button.widthAnchor.constraint(
-                greaterThanOrEqualToConstant:
-                    title == "Быстрый ответ" ? 86 : 68
+                equalTo: tabs.frameLayoutGuide.widthAnchor,
+                multiplier: 0.2
             ).isActive = true
 
             tabs.addArrangedSubview(button)

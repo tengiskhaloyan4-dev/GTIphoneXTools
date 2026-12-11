@@ -904,7 +904,16 @@ async function syncKeyboardCommands(){
     throw new Error('Количество сохранённых кнопок не совпадает с приложением');
    }
    console.info('GTIphonexTools: keyboard commands synced',Object.fromEntries(Object.entries(all).map(([k,v])=>[k,v.length])));
-   if(status)status.textContent='✓ Клавиатура обновлена: '+expectedCount+' кнопок и ответов.';
+   if(status){
+    let receipt='Данные записаны в App Group. Открой клавиатуру GTIphonexTools, чтобы она подтвердила получение.';
+    if(typeof plugin.getSyncStatus==='function'){
+     const state=await plugin.getSyncStatus();
+     if(!state.containerAvailable)throw new Error('Общий контейнер App Group недоступен. Проверь подпись приложения и расширения в BariStore.');
+     if(state.syncVersion&&state.syncVersion===state.keyboardAckVersion)receipt='✓ Клавиатура подтвердила получение '+expectedCount+' кнопок и ответов.';
+     else receipt='✓ Данные записаны ('+expectedCount+'). Открой клавиатуру — приложение пока не получило подтверждение чтения.';
+    }
+    status.textContent=receipt;
+   }
    return true;
   }catch(e){
    console.error('GTIphonexTools: keyboard sync failed',e);

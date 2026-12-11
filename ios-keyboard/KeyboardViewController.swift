@@ -7,6 +7,7 @@ final class KeyboardViewController: UIInputViewController {
     private let categoryTabs: [(String, String)] = [
         ("Обычный", "commands"),
         ("Admin", "admin"),
+        ("Наказания", "punishment"),
         ("Fam-War", "famwar"),
         ("Teleport", "teleport"),
         ("Быстрый ответ", "replies")

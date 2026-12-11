@@ -771,9 +771,10 @@ function openTool(id){
   const hint=document.createElement('p');hint.style.cssText='font-size:12px;color:#c4b8ce;margin:10px 2px 2px';hint.textContent='Карта игры. Для точных координат каждой точки требуется калибровка карты.';map.appendChild(hint);
   content.appendChild(map);
  }
- if(['commands','admin','famwar'].includes(id)){renderCustomCommands(id,content);}
+ if(['commands','admin','famwar','punishment','replies'].includes(id)){renderCustomCommands(id,content);}
 
  if(id==='replies'){
+  renderCustomCommands('replies',content);
   renderJsonImportPanel(content,'replies');
   const input=document.createElement('input');
   input.placeholder='Напиши свой быстрый ответ...';
@@ -867,17 +868,17 @@ function getCustomCommands(category){
  try{return JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')[category]||[]}catch(e){return []}
 }
 function readKeyboardCommandData(){
- let stored={};let replies=[];
+ let stored={};let legacyReplies=[];
  try{stored=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')}catch(e){}
- try{replies=JSON.parse(localStorage.getItem('gtiReplies')||'[]')}catch(e){}
+ try{legacyReplies=JSON.parse(localStorage.getItem('gtiReplies')||'[]')}catch(e){}
  const all={};
- ['commands','admin','famwar','teleport'].forEach(key=>{
+ ['commands','admin','famwar','punishment','teleport','replies'].forEach(key=>{
   const items=Array.isArray(stored?.[key])?stored[key]:[];
   all[key]=items.filter(item=>item&&typeof item==='object'&&typeof item.template==='string')
    .map((item,index)=>({id:String(item.id||key+'-'+index),name:String(item.name||'Кнопка '+(index+1)),template:item.template,spectate:!!item.spectate}));
  });
- all.replies=(Array.isArray(replies)?replies:[]).filter(x=>typeof x==='string'&&x.trim())
-  .map((template,index)=>({id:'reply-'+index,name:'Ответ '+(index+1),template,spectate:false}));
+ (Array.isArray(legacyReplies)?legacyReplies:[]).filter(x=>typeof x==='string'&&x.trim())
+  .forEach((template,index)=>all.replies.push({id:'legacy-reply-'+index,name:'Ответ '+(index+1),template,spectate:false}));
  return all;
 }
 
@@ -933,6 +934,18 @@ function seedDefaultTeleports(){
  localStorage.setItem('gtiDefaultTeleportsSeeded','1');
 }
 seedDefaultTeleports();
+function seedDefaultCommandSets(){
+ if(localStorage.getItem('gtiDefaultCommandSetsSeeded')==='1')return;
+ let all={};try{all=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')}catch(e){}
+ for(const [key,defaults] of Object.entries({replies:DEFAULT_QUICK_REPLIES,famwar:DEFAULT_FAMWAR_COMMANDS,punishment:DEFAULT_PUNISHMENT_COMMANDS})){
+  const current=Array.isArray(all[key])?all[key]:[];
+  const known=new Set(current.map(item=>item&&item.id).filter(Boolean));
+  all[key]=current.concat(defaults.filter(item=>!known.has(item.id)));
+ }
+ localStorage.setItem('gtiCustomCommands',JSON.stringify(all));
+ localStorage.setItem('gtiDefaultCommandSetsSeeded','1');
+}
+seedDefaultCommandSets();
 let keyboardSyncRetryTimers=[];
 function scheduleKeyboardSync(){
  keyboardSyncRetryTimers.forEach(timer=>clearTimeout(timer));
@@ -950,7 +963,7 @@ function refreshKeyboardPanel(){
  let all={};let replies=[];
  try{all=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')}catch(e){}
  try{replies=JSON.parse(localStorage.getItem('gtiReplies')||'[]')}catch(e){}
- const total=['commands','admin','famwar','teleport'].reduce((sum,key)=>sum+(Array.isArray(all[key])?all[key].length:0),0)+replies.length;
+ const total=['commands','admin','famwar','punishment','teleport','replies'].reduce((sum,key)=>sum+(Array.isArray(all[key])?all[key].length:0),0)+replies.length;
  count.textContent='Сохранено кнопок и ответов: '+total;
  if(status&&!window.Capacitor?.Plugins?.SharedCommands?.save)status.textContent='Ожидаем подключения системного модуля клавиатуры…';
 }
@@ -971,7 +984,7 @@ async function saveCustomCommands(category,items){
 function renderCustomCommands(category,container){
  const section=document.createElement('div');section.className='command-section';
  const head=document.createElement('div');head.className='command-section-head';
- const title=document.createElement('strong');title.textContent='Мои кнопки';
+ const title=document.createElement('strong');title.textContent=category==='replies'?'Готовые быстрые ответы':category==='punishment'?'Готовые наказания':'Мои кнопки';
  const add=document.createElement('button');add.className='add-command';add.textContent='＋ Создать кнопку';add.onclick=()=>openCreateCommand(category);
  head.append(title,add);section.appendChild(head);
  const list=document.createElement('div');list.id='customCommandsList';section.appendChild(list);container.appendChild(section);
@@ -980,7 +993,12 @@ function renderCustomCommands(category,container){
 function drawCustomCommands(category,list){
  list.innerHTML='';const items=getCustomCommands(category);
  if(!items.length){const empty=document.createElement('p');empty.style.cssText='font-size:12px;color:#a99bb8;padding:8px 2px';empty.textContent='Пока нет своих кнопок. Нажмите «Создать кнопку».';list.appendChild(empty);return;}
+ let activeGroup='';
  items.forEach(item=>{
+  if(category==='punishment'&&item.group&&item.group!==activeGroup){
+   activeGroup=item.group;
+   const heading=document.createElement('h3');heading.textContent=activeGroup;heading.style.cssText='font-size:14px;font-weight:850;margin:18px 2px 8px;color:var(--role-soft,var(--red))';list.appendChild(heading);
+  }
   const row=document.createElement('div');row.className='command-item';
   const main=document.createElement('button');main.className='command-item-main';
   const name=document.createElement('strong');name.textContent=item.name;

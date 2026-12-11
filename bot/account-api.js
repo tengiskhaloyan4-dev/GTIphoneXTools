@@ -97,9 +97,26 @@ function auth(req) {
 }
 function requireRole(user, roles) { return !!user && roles.includes(user.role); }
 function cleanSecret(v) {
-  let s = String(v ?? "").replace(/[\u00a0\u200b-\u200d\u2060\ufeff]/g, " ").trim();
-  if (s.length >= 2 && ((s[0] === '"' && s.endsWith('"')) || (s[0] === "'" && s.endsWith("'")))) s = s.slice(1, -1).trim();
+  // Убираем то, что ломает сравнение из-за форматирования: невидимые символы,
+  // неразрывные пробелы, «умные» кавычки/тире iOS, внешние кавычки и пробелы.
+  let s = String(v ?? "").normalize("NFKC")
+    .replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff\u00ad]/g, "")
+    .replace(/[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, " ")
+    .replace(/[\u2018\u2019\u201a\u201b\u2032]/g, "'")
+    .replace(/[\u201c\u201d\u201e\u201f\u2033\u00ab\u00bb]/g, '"')
+    .replace(/[\u2010-\u2015\u2212]/g, "-")
+    .replace(/[\r\n\t]+/g, " ")
+    .trim();
+  for (let i = 0; i < 3; i++) {
+    if (s.length >= 2 && ((s[0] === '"' && s.endsWith('"')) || (s[0] === "'" && s.endsWith("'")))) s = s.slice(1, -1).trim();
+    else break;
+  }
   return s;
+}
+function safeEqual(a, b) {
+  const ha = crypto.createHash("sha256").update(String(a)).digest();
+  const hb = crypto.createHash("sha256").update(String(b)).digest();
+  return crypto.timingSafeEqual(ha, hb);
 }
 function normalizeLogin(v) { return cleanSecret(v).toLowerCase(); }
 function validPassword(v) { return typeof v === "string" && v.length >= 12 && v.length <= 200; }
@@ -178,11 +195,13 @@ const server = http.createServer(async (req, res) => {
         { role: "creator", login: normalizeLogin(process.env.CREATOR_LOGIN), password: cleanSecret(process.env.CREATOR_PASSWORD) },
         { role: "developer", login: normalizeLogin(process.env.DEVELOPER_LOGIN), password: cleanSecret(process.env.DEVELOPER_PASSWORD) }
       ];
-      const access = accessPairs.find(x => x.login && x.password && x.login === accessLogin && x.password === accessPassword);
+      // Роль определяется по логину; пароль сверяется только с парой этой же роли.
+      const candidates = accessPairs.filter(x => x.login && x.login === accessLogin);
+      const access = candidates.find(x => x.password && safeEqual(x.password, accessPassword));
       if (!access) {
-        const loginMatched = accessPairs.some(x => x.login && x.login === accessLogin);
-        const passwordMatched = accessPairs.some(x => x.password && x.password === accessPassword);
-        return send(res, 401, { error: !loginMatched ? "Регистрационный логин не совпадает с Railway." : !passwordMatched ? "Регистрационный пароль не совпадает с Railway." : "Логин и пароль существуют, но относятся к разным кодам доступа." });
+        if (!candidates.length) return send(res, 401, { error: "Регистрационный логин не найден среди кодов доступа Railway." });
+        if (candidates.every(x => !x.password)) return send(res, 503, { error: "Для этой роли на сервере не задан регистрационный пароль." });
+        return send(res, 401, { error: "Регистрационный пароль не совпадает с Railway для выбранной роли." });
       }
       const nickname = String(body.nickname || "").trim();
       const login = normalizeLogin(body.login);

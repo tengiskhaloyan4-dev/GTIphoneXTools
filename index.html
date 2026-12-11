@@ -348,7 +348,7 @@ function accountModal(title,hint){
 }
 function accountField(box,label,placeholder,type='text'){
  const l=document.createElement('label');l.textContent=label;box.appendChild(l);
- const i=document.createElement('input');i.type=type;i.placeholder=placeholder;i.autocomplete=type==='password'?'current-password':'off';i.autocapitalize='none';i.autocorrect='off';i.spellcheck=false;i.style.margin='0';box.appendChild(i);return i;
+ const i=document.createElement('input');i.type=type;i.placeholder=placeholder;i.autocomplete=type==='password'?(label==='Регистрационный пароль'?'off':'current-password'):'off';i.setAttribute('data-lpignore','true');i.autocapitalize='none';i.autocapitalize='none';i.autocorrect='off';i.spellcheck=false;i.style.margin='0';box.appendChild(i);return i;
 }
 function accountButtons(box,items){
  const row=document.createElement('div');row.className='modal-buttons';

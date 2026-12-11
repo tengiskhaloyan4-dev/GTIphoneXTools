@@ -289,8 +289,26 @@ final class KeyboardViewController: UIInputViewController {
             }
 
             button.titleLabel?.font = .systemFont(
-                ofSize: 11, weight: .bold
+                ofSize: 10, weight: .bold
             )
+            let symbolName: String
+            switch key {
+            case "commands":
+                symbolName = "keyboard"
+            case "admin":
+                symbolName = "shield.lefthalf.filled"
+            case "famwar":
+                symbolName = "flame.fill"
+            case "teleport":
+                symbolName = "location.north.circle.fill"
+            default:
+                symbolName = "bubble.left.and.bubble.right.fill"
+            }
+            button.setImage(UIImage(systemName: symbolName), for: .normal)
+            button.tintColor = .white
+            button.imageView?.contentMode = .scaleAspectFit
+            button.imageEdgeInsets = UIEdgeInsets(top: 0, left: -3, bottom: 0, right: 4)
+            button.titleEdgeInsets = UIEdgeInsets(top: 0, left: 4, bottom: 0, right: -3)
             let tabColor: UIColor
             switch key {
             case "commands":

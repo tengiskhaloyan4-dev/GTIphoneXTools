@@ -951,12 +951,21 @@ function seedDefaultCommandSets(){
 }
 seedDefaultCommandSets();
 let keyboardSyncRetryTimers=[];
+let keyboardSyncInProgress=false;
 function scheduleKeyboardSync(){
  keyboardSyncRetryTimers.forEach(timer=>clearTimeout(timer));
  keyboardSyncRetryTimers=[];
- syncKeyboardCommands().then(ok=>{
-  if(ok)return;
-  [800,2000].forEach(delay=>keyboardSyncRetryTimers.push(setTimeout(()=>syncKeyboardCommands(),delay)));
+ if(keyboardSyncInProgress)return;
+ keyboardSyncInProgress=true;
+ const retryDelays=[500,1500,3500,7000,15000];
+ const attempt=async(index)=>{
+  const ok=await syncKeyboardCommands();
+  if(ok||index>=retryDelays.length){keyboardSyncInProgress=false;return;}
+  keyboardSyncRetryTimers.push(setTimeout(()=>attempt(index+1),retryDelays[index]));
+ };
+ attempt(0).catch(error=>{
+  keyboardSyncInProgress=false;
+  console.error('GTIphonexTools: keyboard sync retry failed',error);
  });
 }
 
@@ -1102,22 +1111,34 @@ function openKeyboardSettings(){
  try{window.location.href='app-settings:'}catch(e){}
  showMessage('В настройках iPhone открой: Основные → Клавиатура → Клавиатуры → Новые клавиатуры → GTIphonexTools. iOS не разрешает приложению автоматически выбрать стороннюю клавиатуру.');
 }
-function saveAdminLevelSetting(value){
+async function saveAdminLevelSetting(value,options={}){
  const level=Math.min(5,Math.max(1,Number.parseInt(value,10)||1));
+ // Keep the profile level and keyboard setting on one canonical value.
  localStorage.setItem('gtiAdminLevel',String(level));
+ localStorage.setItem('gtiLevel',String(level));
+ selectedLevel=level;
  const select=document.getElementById('adminLevelSelect');if(select)select.value=String(level);
  const native=window.Capacitor?.Plugins?.SharedCommands;
  if(!native||typeof native.saveKeyboardSettings!=='function'){
-  showMessage('Уровень сохранён в приложении. Чтобы передать его клавиатуре, установи обновлённую IPA.');
-  return;
+  if(!options.silent)showMessage('Уровень сохранён в приложении, но системная клавиатура пока не подключена. Открой приложение ещё раз после включения GTIphonexTools Keyboard.');
+  return false;
  }
  const height=Number(localStorage.getItem('gtiKeyboardHeight')||220);
- native.saveKeyboardSettings({height,adminLevel:level})
-  .then(()=>showMessage('Уровень администрации '+level+'/5 передан клавиатуре. Закрой и снова открой клавиатуру.'))
-  .catch(error=>showMessage('Не удалось передать уровень клавиатуре: '+(error.message||'ошибка')));
+ try{
+  const result=await native.saveKeyboardSettings({height,adminLevel:level});
+  if(!result||result.saved!==true||Number(result.adminLevel)!==level)throw new Error('iOS не подтвердил новый уровень');
+  if(!options.silent)showMessage('Уровень администрации '+level+'/5 передан клавиатуре. Заголовок обновится автоматически.');
+  return true;
+ }catch(error){
+  if(!options.silent)showMessage('Уровень сохранён в приложении, но клавиатура не подтвердила обновление: '+(error.message||'ошибка'));
+  return false;
+ }
 }
 function initAdminLevelSetting(){
- const level=Math.min(5,Math.max(1,Number.parseInt(localStorage.getItem('gtiAdminLevel')||'1',10)||1));
+ const level=Math.min(5,Math.max(1,Number.parseInt(localStorage.getItem('gtiAdminLevel')||localStorage.getItem('gtiLevel')||'1',10)||1));
+ localStorage.setItem('gtiAdminLevel',String(level));
+ localStorage.setItem('gtiLevel',String(level));
+ selectedLevel=level;
  const select=document.getElementById('adminLevelSelect');if(select)select.value=String(level);
 }
 document.addEventListener('DOMContentLoaded',initAdminLevelSetting);
@@ -1180,11 +1201,13 @@ function showLevels(){
  navigate('levels');
 }
 
-function applyLevel(){
+async function applyLevel(){
  if(!selectedLevel)return showMessage('Сначала выберите уровень.');
- localStorage.setItem('gtiLevel',selectedLevel);
- document.getElementById('levelValue').textContent=selectedLevel+' уровень';
- showMessage('Уровень выбран: '+selectedLevel);
+ const applied=await saveAdminLevelSetting(selectedLevel,{silent:true});
+ if(!applied)return;
+ const value=document.getElementById('levelValue');
+ if(value)value.textContent=selectedLevel+' уровень';
+ showMessage('Уровень администрации '+selectedLevel+'/5 сохранён и передан клавиатуре. Она обновится автоматически.');
 }
 
 function toggleSwitch(btn){btn.classList.toggle('on')}

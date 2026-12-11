@@ -215,31 +215,37 @@ final class KeyboardViewController: UIInputViewController {
 
         let stack = UIStackView()
         stack.axis = .vertical
-        stack.spacing = 3
+        stack.spacing = 2
         stack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(stack)
 
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(
-                equalTo: view.leadingAnchor, constant: 2
+                equalTo: view.leadingAnchor, constant: 0
             ),
             stack.trailingAnchor.constraint(
-                equalTo: view.trailingAnchor, constant: -2
+                equalTo: view.trailingAnchor, constant: 0
             ),
             stack.topAnchor.constraint(
-                equalTo: view.topAnchor, constant: 3
+                equalTo: view.topAnchor, constant: 0
             ),
             stack.bottomAnchor.constraint(
                 equalTo: view.bottomAnchor, constant: -3
             )
         ])
 
+        // Keep the custom keyboard UI below the host app's input bar.
+        // This top breathing space matches the user's marked red boundary.
+        let topSpacer = UIView()
+        topSpacer.heightAnchor.constraint(equalToConstant: 28).isActive = true
+        stack.addArrangedSubview(topSpacer)
+
         let brand = makeKey("👑  GTIphoneXTools", special: true) { }
         brand.titleLabel?.font = .systemFont(ofSize: 17, weight: .heavy)
         brand.layer.cornerRadius = 12
         brand.layer.borderWidth = 2
         brand.layer.borderColor = UIColor(red: 0.0, green: 0.55, blue: 1.0, alpha: 1).cgColor
-        brand.heightAnchor.constraint(equalToConstant: 28).isActive = true
+        brand.heightAnchor.constraint(equalToConstant: 26).isActive = true
         stack.addArrangedSubview(brand)
 
         let tabsScroll = UIScrollView()
@@ -248,12 +254,13 @@ final class KeyboardViewController: UIInputViewController {
         // Do not activate a cross-view constraint before tabsScroll is
         // attached to stack: on iOS this can throw during extension startup.
         tabsScroll.heightAnchor.constraint(
-            equalToConstant: 36
+            equalToConstant: 38
         ).isActive = true
 
         let tabs = UIStackView()
         tabs.axis = .horizontal
-        tabs.spacing = 5
+        tabs.spacing = 4
+        tabs.distribution = .fillEqually
         tabs.translatesAutoresizingMaskIntoConstraints = false
         tabsScroll.addSubview(tabs)
 
@@ -272,6 +279,9 @@ final class KeyboardViewController: UIInputViewController {
             ),
             tabs.heightAnchor.constraint(
                 equalTo: tabsScroll.frameLayoutGuide.heightAnchor
+            ),
+            tabs.widthAnchor.constraint(
+                equalTo: tabsScroll.frameLayoutGuide.widthAnchor
             )
         ])
 
@@ -289,8 +299,13 @@ final class KeyboardViewController: UIInputViewController {
             }
 
             button.titleLabel?.font = .systemFont(
-                ofSize: 10, weight: .bold
+                ofSize: 11, weight: .bold
             )
+            button.titleLabel?.numberOfLines = 2
+            button.titleLabel?.lineBreakMode = .byWordWrapping
+            button.titleLabel?.textAlignment = .center
+            button.titleLabel?.adjustsFontSizeToFitWidth = true
+            button.titleLabel?.minimumScaleFactor = 0.78
             let symbolName: String
             switch key {
             case "commands":
@@ -331,11 +346,6 @@ final class KeyboardViewController: UIInputViewController {
             button.layer.shadowRadius = selectedCategory == key ? 7 : 3
             button.layer.shadowOpacity = selectedCategory == key ? 0.95 : 0.55
             button.layer.shadowOffset = .zero
-
-            button.widthAnchor.constraint(
-                greaterThanOrEqualToConstant:
-                    title == "Быстрый ответ" ? 86 : 68
-            ).isActive = true
 
             tabs.addArrangedSubview(button)
         }
@@ -430,7 +440,7 @@ final class KeyboardViewController: UIInputViewController {
         let commandsScroll = UIScrollView()
         commandsScroll.showsVerticalScrollIndicator = true
         commandsScroll.heightAnchor.constraint(
-            equalToConstant: 24
+            equalToConstant: 18
         ).isActive = true
 
         let commands = UIStackView()
@@ -567,7 +577,7 @@ final class KeyboardViewController: UIInputViewController {
             row.distribution = .fillEqually
 
             row.heightAnchor.constraint(
-                equalToConstant: 38
+                equalToConstant: 32
             ).isActive = true
 
             for key in keys {
@@ -609,7 +619,7 @@ final class KeyboardViewController: UIInputViewController {
             ).isActive = true
 
             button.heightAnchor.constraint(
-                equalToConstant: 46
+                equalToConstant: 40
             ).isActive = true
 
             bottom.addArrangedSubview(button)

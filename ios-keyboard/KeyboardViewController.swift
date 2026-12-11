@@ -16,7 +16,7 @@ final class KeyboardViewController: UIInputViewController {
     private var quickValues: [String: String] = [
         "id": "", "time": "", "inicial": ""
     ]
-    private var activeQuickField = "id"
+    private var activeQuickField = ""
     private var isShifted = false
     private var isNumbers = false
     private var smartMode = false
@@ -56,7 +56,7 @@ final class KeyboardViewController: UIInputViewController {
         view.backgroundColor = UIColor(
             red: 0.035, green: 0.025, blue: 0.07, alpha: 1
         )
-        selectedMapCommand = UserDefaults(suiteName: appGroup)?.string(forKey: "lastSelectedMapCommand")
+        selectedMapCommand = UserDefaults.standard.string(forKey: "lastSelectedMapCommand")
         applySavedKeyboardHeight()
         buildKeyboard()
     }
@@ -815,7 +815,7 @@ final class KeyboardViewController: UIInputViewController {
         z: Int
     ) {
         selectedMapCommand = "/pos \(x) \(y) \(z)"
-        UserDefaults(suiteName: appGroup)?.set(selectedMapCommand, forKey: "lastSelectedMapCommand")
+        UserDefaults.standard.set(selectedMapCommand, forKey: "lastSelectedMapCommand")
         mapCoordinateLabel?.text = "Координаты: \(selectedMapCommand!)"
 
         mapInsertButton?.setTitle(

@@ -7,7 +7,6 @@ final class KeyboardViewController: UIInputViewController {
     private let categoryTabs: [(String, String)] = [
         ("Обычный", "commands"),
         ("Admin", "admin"),
-        ("Наказание", "punishment"),
         ("Fam-War", "famwar"),
         ("Teleport", "teleport"),
         ("Быстрый ответ", "replies")
@@ -28,6 +27,7 @@ final class KeyboardViewController: UIInputViewController {
     private var smartInput = ""
     private var pendingSpectateID: String?
     private var keyboardHeight: CGFloat = 220
+    private var adminLevel: Int = 1
     private var keyboardHeightConstraint: NSLayoutConstraint?
     private var sharedSettingsTimer: Timer?
     private var lastSharedCommands = ""
@@ -60,6 +60,9 @@ final class KeyboardViewController: UIInputViewController {
             red: 0.035, green: 0.025, blue: 0.07, alpha: 1
         )
         selectedMapCommand = UserDefaults.standard.string(forKey: "lastSelectedMapCommand")
+        let defaults = UserDefaults(suiteName: appGroup)
+        let savedLevel = defaults?.integer(forKey: "adminLevel") ?? 1
+        adminLevel = min(max(savedLevel == 0 ? 1 : savedLevel, 1), 5)
         applySavedKeyboardHeight()
         buildKeyboard()
     }
@@ -92,6 +95,8 @@ final class KeyboardViewController: UIInputViewController {
             let defaults = UserDefaults(suiteName: self.appGroup)
             let commands = defaults?.string(forKey: "commands") ?? ""
             let height = defaults?.integer(forKey: "keyboardHeight") ?? 220
+            let storedLevel = defaults?.integer(forKey: "adminLevel") ?? 1
+            let normalizedLevel = min(max(storedLevel == 0 ? 1 : storedLevel, 1), 5)
             let report = defaults?.string(forKey: "trackerReport") ?? ""
 
             let reportChanged = report != self.lastTrackerReport
@@ -108,6 +113,8 @@ final class KeyboardViewController: UIInputViewController {
 
             let heightChanged =
                 CGFloat(normalizedHeight) != self.keyboardHeight
+            let adminLevelChanged = normalizedLevel != self.adminLevel
+            if adminLevelChanged { self.adminLevel = normalizedLevel }
 
             let commandsChanged = commands != self.lastSharedCommands
 
@@ -119,7 +126,7 @@ final class KeyboardViewController: UIInputViewController {
                 self.applySavedKeyboardHeight()
             }
 
-            if commandsChanged || heightChanged || reportChanged {
+            if commandsChanged || heightChanged || reportChanged || adminLevelChanged {
                 self.buildKeyboard()
             }
         }
@@ -243,12 +250,15 @@ final class KeyboardViewController: UIInputViewController {
         topSpacer.heightAnchor.constraint(equalToConstant: 0).isActive = true
         stack.addArrangedSubview(topSpacer)
 
-        let brand = makeKey("👑  GTIphoneXTools", special: true) { }
-        brand.titleLabel?.font = .systemFont(ofSize: 17, weight: .heavy)
+        let brandTitle = "👑 GTIphoneXTools • Актуальный уровень администрации: \(adminLevel)/5"
+        let brand = makeKey(brandTitle, special: true) { }
+        brand.titleLabel?.font = .systemFont(ofSize: 11, weight: .heavy)
+        brand.titleLabel?.adjustsFontSizeToFitWidth = true
+        brand.titleLabel?.minimumScaleFactor = 0.72
         brand.layer.cornerRadius = 12
         brand.layer.borderWidth = 2
         brand.layer.borderColor = UIColor(red: 0.0, green: 0.55, blue: 1.0, alpha: 1).cgColor
-        brand.heightAnchor.constraint(equalToConstant: 18).isActive = true
+        brand.heightAnchor.constraint(equalToConstant: 21).isActive = true
         stack.addArrangedSubview(brand)
 
         let tabsScroll = UIScrollView()

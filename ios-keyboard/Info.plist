@@ -25,7 +25,7 @@
             <key>PrimaryLanguage</key>
             <string>ru-RU</string>
             <key>RequestsOpenAccess</key>
-            <false/>
+            <true/>
         </dict>
         <key>NSExtensionPointIdentifier</key>
         <string>com.apple.keyboard-service</string>

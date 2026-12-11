@@ -552,6 +552,45 @@ async function showDeveloperDashboard(){
  addAvatarPicker(box);
  accountActionButton(box,'🟢 Проверить API и сервер',async()=>{const note=accountNotice(box,'Проверяем…');try{const d=await gtiRequest('/api/developer/status');note.textContent='API: '+d.api+'\nПриложение: '+d.app+'\nВерсия: '+d.version+'\nNode: '+d.node+'\nХранилище: '+d.storage+'\nВремя работы: '+d.uptimeSeconds+' сек.';}catch(e){note.textContent=e.message}});
  accountActionButton(box,'🔄 Обновить данные аккаунта',async()=>{try{await loadCurrentAccount();showMessage('Данные аккаунта обновлены.')}catch(e){showMessage(e.message)}});
+ accountActionButton(box,'🗑️ Удалить аккаунт любого пользователя',async()=>{
+   const root=accountModal('Управление аккаунтами','Удаление доступно только разработчику. Нельзя удалить текущий аккаунт или последнего разработчика.');
+   const search=document.createElement('input');search.type='search';search.placeholder='Поиск по нику, логину или ID';search.style.margin='10px 0';root.appendChild(search);
+   const area=document.createElement('div');root.appendChild(area);
+   const note=accountNotice(area,'Загружаем список аккаунтов…');
+   try{
+    const data=await gtiRequest('/api/developer/accounts');
+    const accounts=Array.isArray(data.accounts)?data.accounts:[];
+    note.remove();
+    const draw=()=>{
+     area.querySelectorAll('.developer-accounts-list').forEach(el=>el.remove());
+     const list=document.createElement('div');list.className='developer-accounts-list';
+     const q=search.value.trim().toLocaleLowerCase();
+     const filtered=accounts.filter(a=>((a.nickname||'')+' '+(a.login||'')+' '+(a.id||'')).toLocaleLowerCase().includes(q));
+     filtered.forEach(a=>{
+      const card=document.createElement('div');card.className='feed-card';
+      const title=document.createElement('h3');title.textContent=(a.nickname||a.login||'Без ника')+' · '+(a.role==='developer'?'Разработчик':a.role==='creator'?'Создатель':'Игрок');
+      const detail=document.createElement('p');detail.textContent='ID: '+a.id+'\nЛогин: '+a.login+'\nVIP: '+(a.vipActive?'Активен':'Нет');
+      card.append(title,detail);
+      if(a.id===gtiCurrentUser.id){const own=accountNotice(card,'Это текущий аккаунт — удаление недоступно.');own.style.color='#ff9b9b';}
+      else{
+       const delButton=accountActionButton(card,'🗑️ Удалить этот аккаунт',async()=>{
+        if(!confirm('Окончательно удалить аккаунт «'+(a.nickname||a.login)+'» ('+a.role+')? Это действие нельзя отменить.'))return;
+        try{
+         await gtiRequest('/api/developer/accounts/'+encodeURIComponent(a.id)+'/delete',{method:'POST',body:{}});
+         const index=accounts.findIndex(item=>item.id===a.id);if(index>=0)accounts.splice(index,1);
+         draw();showMessage('Аккаунт удалён.');
+        }catch(e){showMessage(e.message);}
+       });
+       delButton.style.borderColor='#ff4d68';delButton.style.color='#ff8798';
+      }
+      list.appendChild(card);
+     });
+     if(!filtered.length)accountNotice(list,'Аккаунты не найдены.');
+     area.appendChild(list);
+    };
+    draw();search.addEventListener('input',draw);
+   }catch(e){note.textContent=e.message;}
+  });
  accountActionButton(box,'🛡️ Открыть журнал сервера',()=>showMessage('Подробные серверные логи и управление deployment пока не предоставляются API приложения.'));
 }
 async function showPlayerDashboard(){
@@ -570,6 +609,18 @@ function showAccountMenu(){
  const box=accountModal('Аккаунт',u?((u.nickname||u.login)+' · '+role):'Проверяем сеанс…');
  if(!u){loadCurrentAccount().then(()=>{closeAccountModal();showAccountMenu()});return}
  accountNotice(box,'Роль аккаунта: '+role+'\nСтатус VIP: '+(u.vipActive?'Активен':'Не активирован'));
+ accountActionButton(box,'✏️ Изменить никнейм',()=>{
+   const form=accountModal('Изменить никнейм','Новый ник должен быть в формате Ник_Фамилия. Изменение сохранится в профиле.');
+   const nickname=accountField(form,'Новый никнейм','Например: Ivan_Ivanov');
+   nickname.value=u.nickname||'';
+   const status=accountNotice(form,'');
+   accountButtons(form,[{label:'Отмена',action:closeAccountModal},{label:'Сохранить ник',primary:true,action:async()=>{
+    const value=nickname.value.trim();
+    if(!value)return status.textContent='Введи новый никнейм.';
+    try{status.textContent='Сохраняем…';await gtiRequest('/api/profile/nickname',{method:'POST',body:{nickname:value}});await loadCurrentAccount();closeAccountModal();showMessage('Никнейм успешно изменён.');}
+    catch(e){status.textContent=e.message;}
+   }}]);
+  });
  if(u.role==='creator')accountActionButton(box,'👑 Панель создателя',showCreatorDashboard);
  else if(u.role==='developer')accountActionButton(box,'🛠️ Панель разработчика',showDeveloperDashboard);
  else accountActionButton(box,'👤 Личный кабинет игрока',showPlayerDashboard);

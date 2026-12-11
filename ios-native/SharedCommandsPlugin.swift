@@ -50,8 +50,16 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         defaults.set(json, forKey: "commands")
-        let synchronized = defaults.synchronize()
+        _ = defaults.synchronize()
+
+        // Verify the exact payload can be read back from the shared App Group.
+        // This catches a failed shared-container write before the app reports success.
+        guard defaults.string(forKey: "commands") == json else {
+            call.reject("Commands were not confirmed in the shared App Group")
+            return
+        }
+
         let count = object.values.reduce(0) { $0 + $1.count }
-        call.resolve(["saved": synchronized, "count": count])
+        call.resolve(["saved": true, "verified": true, "count": count])
     }
 }

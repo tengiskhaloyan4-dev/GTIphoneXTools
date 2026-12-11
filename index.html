@@ -751,7 +751,8 @@ function renderJsonImportPanel(container,kind){
       return template?{id:String(item.id||'import-tp-'+Date.now()+'-'+index),name,template,spectate:false}:null;
      }).filter(Boolean);
      if(!items.length)throw new Error('Не найдено точек с командой или координатами.');
-     saveCustomCommands('teleport',items);refreshKeyboardPanel();
+     const synced=await saveCustomCommands('teleport',items);refreshKeyboardPanel();
+     if(!synced)showMessage('Точки сохранены в приложении, но клавиатура пока не подтвердила получение. Открой раздел «Клавиатура» и нажми «Синхронизировать команды».');
      status.textContent='✓ Импортировано точек: '+items.length+'. Клавиатура синхронизирована.';
      showMessage('Импортировано точек телепорта: '+items.length);
     }
@@ -858,9 +859,15 @@ document.addEventListener('DOMContentLoaded',scheduleKeyboardSync);
 window.addEventListener('capacitorDidLoad',scheduleKeyboardSync);
 scheduleKeyboardSync();
 
-function saveCustomCommands(category,items){
+async function saveCustomCommands(category,items){
  let all={};try{all=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')}catch(e){}
- all[category]=items;localStorage.setItem('gtiCustomCommands',JSON.stringify(all));scheduleKeyboardSync();refreshKeyboardPanel();
+ all[category]=items;
+ localStorage.setItem('gtiCustomCommands',JSON.stringify(all));
+ refreshKeyboardPanel();
+ // Wait for iOS to confirm the latest command list reached the shared App Group.
+ const synced=await syncKeyboardCommands();
+ if(!synced)scheduleKeyboardSync();
+ return synced;
 }
 function renderCustomCommands(category,container){
  const section=document.createElement('div');section.className='command-section';
@@ -883,7 +890,7 @@ function drawCustomCommands(category,list){
   const edit=document.createElement('button');edit.className='command-edit';edit.textContent='✎';edit.setAttribute('aria-label','Редактировать кнопку');edit.title='Редактировать';
   edit.onclick=()=>openEditCommand(category,item);
   const del=document.createElement('button');del.className='command-delete';del.textContent='×';del.setAttribute('aria-label','Удалить кнопку');
-  del.onclick=()=>{saveCustomCommands(category,getCustomCommands(category).filter(x=>x.id!==item.id));drawCustomCommands(category,list)};
+  del.onclick=async()=>{const synced=await saveCustomCommands(category,getCustomCommands(category).filter(x=>x.id!==item.id));drawCustomCommands(category,list);if(!synced)showMessage('Изменение сохранено в приложении, но передача в клавиатуру пока не подтверждена. Повтори синхронизацию в разделе «Клавиатура».')};
   row.append(main,edit,del);list.appendChild(row);
  });
 }
@@ -914,11 +921,14 @@ function openCreateCommand(category){
  noBtn.onclick=()=>{spectate=false;noBtn.classList.add('primary-action');yesBtn.classList.remove('primary-action')};
  yesBtn.onclick=()=>{spectate=true;yesBtn.classList.add('primary-action');noBtn.classList.remove('primary-action')};
  specChoice.append(noBtn,yesBtn);box.appendChild(specChoice);
- modalButtons(box,[{text:'Отмена',action:closeCommandModal},{text:'Сохранить кнопку',primary:true,action:()=>{
+ modalButtons(box,[{text:'Отмена',action:closeCommandModal},{text:'Сохранить кнопку',primary:true,action:async()=>{
   const n=name.value.trim(),t=template.value.trim();
   if(!n||!t)return showMessage('Заполни название и шаблон команды.');
-  const items=getCustomCommands(category);items.push({id:String(Date.now())+'-'+Math.random().toString(36).slice(2,7),name:n,template:t,spectate});saveCustomCommands(category,items);closeCommandModal();
+  const items=getCustomCommands(category);items.push({id:String(Date.now())+'-'+Math.random().toString(36).slice(2,7),name:n,template:t,spectate});
+  const synced=await saveCustomCommands(category,items);
+  closeCommandModal();
   const list=document.getElementById('customCommandsList');if(list)drawCustomCommands(category,list);
+  if(!synced)showMessage('Кнопка сохранена в приложении, но iOS не подтвердила передачу в клавиатуру. Открой раздел «Клавиатура» и нажми «Синхронизировать команды».');
  }}]);
 }
 function openEditCommand(category,item){
@@ -936,12 +946,13 @@ function openEditCommand(category,item){
  specChoice.append(noBtn,yesBtn);box.appendChild(specChoice);
  modalButtons(box,[
   {text:'Отмена',action:closeCommandModal},
-  {text:'Сохранить',primary:true,action:()=>{
+  {text:'Сохранить',primary:true,action:async()=>{
    const n=name.value.trim(),t=template.value.trim();
    if(!n||!t)return showMessage('Название и шаблон команды не могут быть пустыми.');
    const updated=getCustomCommands(category).map(entry=>entry.id===item.id?{...entry,name:n,template:t,spectate}:entry);
-   saveCustomCommands(category,updated);closeCommandModal();
+   const synced=await saveCustomCommands(category,updated);closeCommandModal();
    const list=document.getElementById('customCommandsList');if(list)drawCustomCommands(category,list);
+   if(!synced)showMessage('Кнопка обновлена в приложении, но iOS не подтвердила передачу в клавиатуру. Открой раздел «Клавиатура» и нажми «Синхронизировать команды».');
   }}
  ]);
 }

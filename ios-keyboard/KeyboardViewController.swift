@@ -137,7 +137,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func applySavedKeyboardHeight() {
         let saved = UserDefaults(suiteName: appGroup)?
-            .integer(forKey: "keyboardHeight") ?? 170
+            .integer(forKey: "keyboardHeight") ?? 185
 
         keyboardHeight = CGFloat(min(max(saved == 0 || saved == 170 ? 185 : saved, 150), 190))
 

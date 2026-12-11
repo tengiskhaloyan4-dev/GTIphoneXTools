@@ -1067,7 +1067,8 @@ function openCreateCommand(category){
   const synced=await saveCustomCommands(category,items);
   closeCommandModal();
   const list=document.getElementById('customCommandsList');if(list)drawCustomCommands(category,list);
-  if(!synced)showMessage('Кнопка сохранена в приложении, но iOS не подтвердила передачу в клавиатуру. Открой раздел «Клавиатура» и нажми «Синхронизировать команды».');
+  if(synced)showMessage('✓ Кнопка сохранена и передана клавиатуре.');
+  else showMessage('Кнопка сохранена в приложении, но iOS не подтвердила передачу в клавиатуру. Открой раздел «Клавиатура» и нажми «Синхронизировать команды».');
  }}]);
 }
 function openEditCommand(category,item){
@@ -1091,7 +1092,8 @@ function openEditCommand(category,item){
    const updated=getCustomCommands(category).map(entry=>entry.id===item.id?{...entry,name:n,template:t,spectate}:entry);
    const synced=await saveCustomCommands(category,updated);closeCommandModal();
    const list=document.getElementById('customCommandsList');if(list)drawCustomCommands(category,list);
-   if(!synced)showMessage('Кнопка обновлена в приложении, но iOS не подтвердила передачу в клавиатуру. Открой раздел «Клавиатура» и нажми «Синхронизировать команды».');
+   if(synced)showMessage('✓ Изменения сохранены и переданы клавиатуре.');
+   else showMessage('Кнопка обновлена в приложении, но iOS не подтвердила передачу в клавиатуру. Открой раздел «Клавиатура» и нажми «Синхронизировать команды».');
   }}
  ]);
 }

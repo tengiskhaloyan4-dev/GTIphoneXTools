@@ -267,6 +267,7 @@ body[data-role-theme] .danger{border-color:var(--role-border)!important}
   <div class="setting"><span class="symbol">🌙</span><strong>Тёмная тема</strong><button class="switch on" onclick="toggleSwitch(this)"></button></div><div class="setting"><span class="symbol">🟩</span><strong>Показать индикатор чат-трекера</strong><button id="chatTrackerSwitch" class="switch" onclick="toggleChatTracker()"></button></div><div class="setting" onclick="openTool(&quot;chattracker&quot;)"><span class="symbol">🎯</span><strong>Настроить чат-трекер</strong><span class="setting-value">›</span></div>
   <div class="setting" onclick="openTool(&quot;keyboard&quot;)"><span class="symbol">🔄</span><strong>Синхронизировать клавиатуру</strong><span class="setting-value">›</span></div>
   <div class="setting" onclick="openTool(&quot;keyboardSize&quot;)"><span class="symbol">↕️</span><strong>Размер клавиатуры</strong><span class="setting-value" id="keyboardSizeValue">Средний ›</span></div>
+  <div class="setting"><span class="symbol">👑</span><strong>Актуальный уровень администрации</strong><select id="adminLevelSelect" aria-label="Уровень администрации" onchange="saveAdminLevelSetting(this.value)" style="max-width:76px;padding:7px 8px"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></div>
   <div class="setting" onclick="showMessage('Доступен русский язык.')"><span class="symbol">🌐</span><strong>Язык приложения</strong><span class="setting-value">Русский　›</span></div>
   <div class="setting" onclick="showMessage('GTIphonexTools — инструменты для iPhone.')"><span class="symbol">ⓘ</span><strong>О приложении</strong><span class="setting-value">›</span></div>
   <div class="setting" onclick="refreshUpdates(true)"><span class="symbol">⟳</span><strong>Проверить обновления</strong><span class="setting-value">›</span></div>
@@ -1102,6 +1103,26 @@ function openKeyboardSettings(){
  try{window.location.href='app-settings:'}catch(e){}
  showMessage('В настройках iPhone открой: Основные → Клавиатура → Клавиатуры → Новые клавиатуры → GTIphonexTools. iOS не разрешает приложению автоматически выбрать стороннюю клавиатуру.');
 }
+function saveAdminLevelSetting(value){
+ const level=Math.min(5,Math.max(1,Number.parseInt(value,10)||1));
+ localStorage.setItem('gtiAdminLevel',String(level));
+ const select=document.getElementById('adminLevelSelect');if(select)select.value=String(level);
+ const native=window.Capacitor?.Plugins?.SharedCommands;
+ if(!native||typeof native.saveKeyboardSettings!=='function'){
+  showMessage('Уровень сохранён в приложении. Чтобы передать его клавиатуре, установи обновлённую IPA.');
+  return;
+ }
+ const height=Number(localStorage.getItem('gtiKeyboardHeight')||220);
+ native.saveKeyboardSettings({height,adminLevel:level})
+  .then(()=>showMessage('Уровень администрации '+level+'/5 передан клавиатуре. Закрой и снова открой клавиатуру.'))
+  .catch(error=>showMessage('Не удалось передать уровень клавиатуре: '+(error.message||'ошибка')));
+}
+function initAdminLevelSetting(){
+ const level=Math.min(5,Math.max(1,Number.parseInt(localStorage.getItem('gtiAdminLevel')||'1',10)||1));
+ const select=document.getElementById('adminLevelSelect');if(select)select.value=String(level);
+}
+document.addEventListener('DOMContentLoaded',initAdminLevelSetting);
+
 function closeKeyboardWelcome(){document.getElementById('keyboardWelcome').classList.remove('show');localStorage.setItem('gtiKeyboardWelcomeSeen','1')}
 function showKeyboardWelcome(){if(!localStorage.getItem('gtiKeyboardWelcomeSeen'))document.getElementById('keyboardWelcome').classList.add('show')}
 

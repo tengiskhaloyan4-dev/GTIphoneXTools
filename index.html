@@ -758,7 +758,7 @@ function openTool(id){
   const intro=document.createElement('p');intro.style.margin='8px 0 12px';intro.textContent='Создавай кнопки и быстрые ответы в приложении — они будут доступны в системной клавиатуре iPhone.';panel.appendChild(intro);
   const status=document.createElement('div');status.id='keyboardSyncStatus';status.style.cssText='padding:10px;border-radius:10px;background:#090711;border:1px solid #a65cff66;margin-bottom:12px';status.textContent='Проверяем связь с клавиатурой…';panel.appendChild(status);
   const count=document.createElement('p');count.id='keyboardCommandCount';count.style.margin='0 0 12px';count.style.color='#c4b8ce';panel.appendChild(count);
-  const sync=document.createElement('button');sync.className='primary';sync.textContent='⟳ Синхронизировать команды';sync.onclick=async()=>{sync.disabled=true;sync.textContent='Синхронизация…';const ok=await syncKeyboardCommands();sync.disabled=false;sync.textContent='⟳ Синхронизировать команды';status.textContent=ok?'✓ Команды переданы клавиатуре.':'Клавиатура пока не подключена. Установи IPA и включи GTIphonexTools в настройках iPhone.';};panel.appendChild(sync);
+  const sync=document.createElement('button');sync.className='primary';sync.textContent='⟳ Синхронизировать команды';sync.onclick=async()=>{sync.disabled=true;sync.textContent='Синхронизация…';const ok=await syncKeyboardCommands();sync.disabled=false;sync.textContent='⟳ Синхронизировать команды';if(ok)status.textContent='✓ Команды записаны. Открой клавиатуру, чтобы подтвердить получение.';};panel.appendChild(sync);
   const setup=document.createElement('button');setup.className='primary';setup.style.marginTop='9px';setup.textContent='＋ Как включить клавиатуру';setup.onclick=()=>document.getElementById('keyboardWelcome').classList.add('show');panel.appendChild(setup);
   const note=document.createElement('p');note.style.cssText='font-size:11px;color:#a99bb8;line-height:1.5;margin-top:12px';note.textContent='После установки IPA: Настройки iPhone → Основные → Клавиатура → Клавиатуры → Новые клавиатуры → GTIphonexTools. Для работы в других приложениях переключись на неё кнопкой 🌐.';panel.appendChild(note);
   content.appendChild(panel);refreshKeyboardPanel();
@@ -899,7 +899,7 @@ async function syncKeyboardCommands(){
    }
    const expectedCount=Object.values(all).reduce((n,list)=>n+list.length,0);
    const result=await plugin.save({json:JSON.stringify(all)});
-   if(!result||result.saved===false||result.verified!==true)throw new Error('iOS не подтвердил чтение команд из общего хранилища. Проверь «Полный доступ» для клавиатуры.');
+   if(!result||result.saved===false||result.verified!==true)throw new Error('iOS не подтвердил запись команд в общий контейнер App Group. Проверь доступ приложения и клавиатуры к общей группе.');
    if(typeof result.count==='number'&&result.count!==expectedCount){
     throw new Error('Количество сохранённых кнопок не совпадает с приложением');
    }
@@ -908,7 +908,7 @@ async function syncKeyboardCommands(){
     let receipt='Данные записаны в App Group. Открой клавиатуру GTIphonexTools, чтобы она подтвердила получение.';
     if(typeof plugin.getSyncStatus==='function'){
      const state=await plugin.getSyncStatus();
-     if(!state.containerAvailable)throw new Error('Общий контейнер App Group недоступен. Проверь подпись приложения и расширения в BariStore.');
+     if(!state.containerAvailable)throw new Error('Общий контейнер App Group недоступен для этой подписи iOS. Проверь разрешение App Groups в профилях приложения и клавиатуры.');
      if(state.syncVersion&&state.syncVersion===state.keyboardAckVersion)receipt='✓ Клавиатура подтвердила получение '+expectedCount+' кнопок и ответов.';
      else receipt='✓ Данные записаны ('+expectedCount+'). Открой клавиатуру — приложение пока не получило подтверждение чтения.';
     }
@@ -1067,7 +1067,7 @@ function openCreateCommand(category){
   const synced=await saveCustomCommands(category,items);
   closeCommandModal();
   const list=document.getElementById('customCommandsList');if(list)drawCustomCommands(category,list);
-  if(!synced)showMessage('Кнопка сохранена в приложении, но iOS не подтвердила передачу в клавиатуру. Открой раздел «Клавиатура» и нажми «Синхронизировать команды».');
+  if(!synced)showMessage('Кнопка сохранена в приложении, но передача в клавиатуру не подтверждена. Открой раздел «Клавиатура» и нажми «Синхронизировать команды».');else showMessage('✓ Кнопка сохранена и передана клавиатуре.');
  }}]);
 }
 function openEditCommand(category,item){
@@ -1091,7 +1091,7 @@ function openEditCommand(category,item){
    const updated=getCustomCommands(category).map(entry=>entry.id===item.id?{...entry,name:n,template:t,spectate}:entry);
    const synced=await saveCustomCommands(category,updated);closeCommandModal();
    const list=document.getElementById('customCommandsList');if(list)drawCustomCommands(category,list);
-   if(!synced)showMessage('Кнопка обновлена в приложении, но iOS не подтвердила передачу в клавиатуру. Открой раздел «Клавиатура» и нажми «Синхронизировать команды».');
+   if(!synced)showMessage('Кнопка обновлена в приложении, но передача в клавиатуру не подтверждена. Открой раздел «Клавиатура» и нажми «Синхронизировать команды».');else showMessage('✓ Изменения сохранены и переданы клавиатуре.');
   }}
  ]);
 }

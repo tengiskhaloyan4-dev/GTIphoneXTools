@@ -33,9 +33,13 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("App Group is unavailable")
             return
         }
+        let currentLevel = defaults.integer(forKey: "adminLevel")
+        let requestedLevel = call.getInt("adminLevel") ?? (currentLevel == 0 ? 1 : currentLevel)
+        let adminLevel = min(max(requestedLevel, 1), 5)
         defaults.set(height, forKey: "keyboardHeight")
+        defaults.set(adminLevel, forKey: "adminLevel")
         defaults.synchronize()
-        call.resolve(["saved": true, "height": height])
+        call.resolve(["saved": true, "height": height, "adminLevel": adminLevel])
     }
 
     @objc func save(_ call: CAPPluginCall) {

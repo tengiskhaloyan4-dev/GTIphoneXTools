@@ -753,8 +753,8 @@ function renderJsonImportPanel(container,kind){
      if(!items.length)throw new Error('Не найдено точек с командой или координатами.');
      const synced=await saveCustomCommands('teleport',items);refreshKeyboardPanel();
      if(!synced)showMessage('Точки сохранены в приложении, но клавиатура пока не подтвердила получение. Открой раздел «Клавиатура» и нажми «Синхронизировать команды».');
-     status.textContent='✓ Импортировано точек: '+items.length+'. Клавиатура синхронизирована.';
-     showMessage('Импортировано точек телепорта: '+items.length);
+     status.textContent=synced?'✓ Импортировано точек: '+items.length+'. Клавиатура синхронизирована.':'Импортировано точек: '+items.length+'. Ожидается подтверждение от клавиатуры.';
+     showMessage(synced?'Импортировано точек телепорта: '+items.length+'. Клавиатура обновлена.':'Точки сохранены, но синхронизация клавиатуры пока не подтверждена.');
     }
    }catch(error){status.textContent='Ошибка импорта: '+(error.message||'неверный JSON');showMessage('Не удалось прочитать файл: '+(error.message||'неверный JSON'));}
   };

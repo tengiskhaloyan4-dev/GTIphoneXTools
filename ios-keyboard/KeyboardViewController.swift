@@ -26,7 +26,7 @@ final class KeyboardViewController: UIInputViewController {
     private var smartFieldIndex = 0
     private var smartInput = ""
     private var pendingSpectateID: String?
-    private var keyboardHeight: CGFloat = 185
+    private var keyboardHeight: CGFloat = 220
     private var keyboardHeightConstraint: NSLayoutConstraint?
     private var sharedSettingsTimer: Timer?
     private var lastSharedCommands = ""
@@ -90,7 +90,7 @@ final class KeyboardViewController: UIInputViewController {
 
             let defaults = UserDefaults(suiteName: self.appGroup)
             let commands = defaults?.string(forKey: "commands") ?? ""
-            let height = defaults?.integer(forKey: "keyboardHeight") ?? 185
+            let height = defaults?.integer(forKey: "keyboardHeight") ?? 220
             let report = defaults?.string(forKey: "trackerReport") ?? ""
 
             let reportChanged = report != self.lastTrackerReport
@@ -101,8 +101,8 @@ final class KeyboardViewController: UIInputViewController {
             }
 
             let normalizedHeight = min(
-                max(height == 0 ? 185 : height, 150),
-                190
+                max(height == 0 ? 220 : height, 150),
+                240
             )
 
             let heightChanged =
@@ -137,9 +137,9 @@ final class KeyboardViewController: UIInputViewController {
 
     private func applySavedKeyboardHeight() {
         let saved = UserDefaults(suiteName: appGroup)?
-            .integer(forKey: "keyboardHeight") ?? 185
+            .integer(forKey: "keyboardHeight") ?? 220
 
-        keyboardHeight = CGFloat(min(max(saved == 0 || saved == 170 ? 185 : saved, 150), 190))
+        keyboardHeight = CGFloat(min(max(saved == 0 || saved == 170 || saved == 185 ? 220 : saved, 150), 240))
 
         if let constraint = keyboardHeightConstraint {
             constraint.constant = keyboardHeight
@@ -605,7 +605,6 @@ final class KeyboardViewController: UIInputViewController {
 
         for (key, width) in [
             ("123", 42.0),
-            ("…", 38.0),
             ("space", 150.0),
             (".", 30.0),
             ("↵", 42.0)

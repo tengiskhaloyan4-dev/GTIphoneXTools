@@ -875,7 +875,7 @@ function readKeyboardCommandData(){
  ['commands','admin','famwar','punishment','teleport','replies'].forEach(key=>{
   const items=Array.isArray(stored?.[key])?stored[key]:[];
   all[key]=items.filter(item=>item&&typeof item==='object'&&typeof item.template==='string')
-   .map((item,index)=>({id:String(item.id||key+'-'+index),name:String(item.name||'Кнопка '+(index+1)),template:item.template,spectate:!!item.spectate}));
+   .map((item,index)=>({id:String(item.id||key+'-'+index),name:String(item.name||'Кнопка '+(index+1)),template:item.template,spectate:!!item.spectate,group:typeof item.group==='string'?item.group:'',minlevel:Number.isFinite(Number(item.minlevel))?Number(item.minlevel):null}));
  });
  (Array.isArray(legacyReplies)?legacyReplies:[]).filter(x=>typeof x==='string'&&x.trim())
   .forEach((template,index)=>all.replies.push({id:'legacy-reply-'+index,name:'Ответ '+(index+1),template,spectate:false}));
@@ -935,7 +935,10 @@ function seedDefaultTeleports(){
 }
 seedDefaultTeleports();
 function seedDefaultCommandSets(){
- if(localStorage.getItem('gtiDefaultCommandSetsSeeded')==='1')return;
+ // Versioned one-time migration: existing installs also receive any missing
+ // built-in quick replies, Fam-War actions and punishment buttons.
+ const version=2;
+ if(Number(localStorage.getItem('gtiDefaultCommandSetsVersion')||0)>=version)return;
  let all={};try{all=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')}catch(e){}
  for(const [key,defaults] of Object.entries({replies:DEFAULT_QUICK_REPLIES,famwar:DEFAULT_FAMWAR_COMMANDS,punishment:DEFAULT_PUNISHMENT_COMMANDS})){
   const current=Array.isArray(all[key])?all[key]:[];
@@ -944,6 +947,7 @@ function seedDefaultCommandSets(){
  }
  localStorage.setItem('gtiCustomCommands',JSON.stringify(all));
  localStorage.setItem('gtiDefaultCommandSetsSeeded','1');
+ localStorage.setItem('gtiDefaultCommandSetsVersion',String(version));
 }
 seedDefaultCommandSets();
 let keyboardSyncRetryTimers=[];

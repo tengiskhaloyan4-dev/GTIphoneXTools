@@ -728,7 +728,7 @@ function renderJsonImportPanel(container,kind){
  input.addEventListener('change',()=>{
   const file=input.files&&input.files[0];if(!file)return;
   const reader=new FileReader();
-  reader.onload=()=>{
+  reader.onload=async()=>{
    try{
     const parsed=JSON.parse(String(reader.result||''));
     if(kind==='replies'){

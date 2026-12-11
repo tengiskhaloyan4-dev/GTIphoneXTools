@@ -799,7 +799,7 @@ async function syncKeyboardCommands(){
    }
    const expectedCount=Object.values(all).reduce((n,list)=>n+list.length,0);
    const result=await plugin.save({json:JSON.stringify(all)});
-   if(!result||result.saved===false)throw new Error('iOS не подтвердил сохранение команд в App Group');
+   if(!result||result.saved===false||result.verified!==true)throw new Error('iOS не подтвердил чтение команд из общего хранилища. Проверь «Полный доступ» для клавиатуры.');
    if(typeof result.count==='number'&&result.count!==expectedCount){
     throw new Error('Количество сохранённых кнопок не совпадает с приложением');
    }

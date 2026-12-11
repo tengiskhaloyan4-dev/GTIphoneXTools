@@ -26,7 +26,7 @@ final class KeyboardViewController: UIInputViewController {
     private var smartFieldIndex = 0
     private var smartInput = ""
     private var pendingSpectateID: String?
-    private var keyboardHeight: CGFloat = 380
+    private var keyboardHeight: CGFloat = 300
     private var keyboardHeightConstraint: NSLayoutConstraint?
     private var sharedSettingsTimer: Timer?
     private var lastSharedCommands = ""
@@ -88,7 +88,7 @@ final class KeyboardViewController: UIInputViewController {
 
             let defaults = UserDefaults(suiteName: self.appGroup)
             let commands = defaults?.string(forKey: "commands") ?? ""
-            let height = defaults?.integer(forKey: "keyboardHeight") ?? 380
+            let height = defaults?.integer(forKey: "keyboardHeight") ?? 300
             let report = defaults?.string(forKey: "trackerReport") ?? ""
 
             let reportChanged = report != self.lastTrackerReport
@@ -99,8 +99,8 @@ final class KeyboardViewController: UIInputViewController {
             }
 
             let normalizedHeight = min(
-                max(height == 0 ? 380 : height, 350),
-                410
+                max(height == 0 ? 300 : height, 270),
+                330
             )
 
             let heightChanged =
@@ -135,9 +135,9 @@ final class KeyboardViewController: UIInputViewController {
 
     private func applySavedKeyboardHeight() {
         let saved = UserDefaults(suiteName: appGroup)?
-            .integer(forKey: "keyboardHeight") ?? 220
+            .integer(forKey: "keyboardHeight") ?? 300
 
-        keyboardHeight = CGFloat(min(max(saved == 0 ? 380 : saved, 350), 410))
+        keyboardHeight = CGFloat(min(max(saved == 0 ? 300 : saved, 270), 330))
 
         if let constraint = keyboardHeightConstraint {
             constraint.constant = keyboardHeight
@@ -221,16 +221,16 @@ final class KeyboardViewController: UIInputViewController {
 
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(
-                equalTo: view.leadingAnchor, constant: 4
+                equalTo: view.leadingAnchor, constant: 2
             ),
             stack.trailingAnchor.constraint(
-                equalTo: view.trailingAnchor, constant: -4
+                equalTo: view.trailingAnchor, constant: -2
             ),
             stack.topAnchor.constraint(
-                equalTo: view.topAnchor, constant: 5
+                equalTo: view.topAnchor, constant: 3
             ),
             stack.bottomAnchor.constraint(
-                equalTo: view.bottomAnchor, constant: -5
+                equalTo: view.bottomAnchor, constant: -3
             )
         ])
 
@@ -239,7 +239,7 @@ final class KeyboardViewController: UIInputViewController {
         brand.layer.cornerRadius = 12
         brand.layer.borderWidth = 2
         brand.layer.borderColor = UIColor(red: 0.0, green: 0.55, blue: 1.0, alpha: 1).cgColor
-        brand.heightAnchor.constraint(equalToConstant: 36).isActive = true
+        brand.heightAnchor.constraint(equalToConstant: 28).isActive = true
         stack.addArrangedSubview(brand)
 
         let tabsScroll = UIScrollView()
@@ -248,7 +248,7 @@ final class KeyboardViewController: UIInputViewController {
         // Do not activate a cross-view constraint before tabsScroll is
         // attached to stack: on iOS this can throw during extension startup.
         tabsScroll.heightAnchor.constraint(
-            equalToConstant: 42
+            equalToConstant: 36
         ).isActive = true
 
         let tabs = UIStackView()
@@ -291,10 +291,32 @@ final class KeyboardViewController: UIInputViewController {
             button.titleLabel?.font = .systemFont(
                 ofSize: 11, weight: .bold
             )
+            let tabColor: UIColor
+            switch key {
+            case "commands":
+                tabColor = UIColor(red: 0.02, green: 0.42, blue: 1.0, alpha: 1)
+            case "admin":
+                tabColor = UIColor(red: 1.0, green: 0.04, blue: 0.16, alpha: 1)
+            case "famwar":
+                tabColor = UIColor(red: 1.0, green: 0.67, blue: 0.02, alpha: 1)
+            case "teleport":
+                tabColor = UIColor(red: 0.72, green: 0.12, blue: 1.0, alpha: 1)
+            default:
+                tabColor = UIColor(red: 0.02, green: 0.85, blue: 0.34, alpha: 1)
+            }
+            button.backgroundColor = selectedCategory == key
+                ? tabColor.withAlphaComponent(0.42)
+                : tabColor.withAlphaComponent(0.17)
+            button.layer.borderColor = tabColor.cgColor
+            button.layer.borderWidth = selectedCategory == key ? 2.2 : 1.4
+            button.layer.shadowColor = tabColor.cgColor
+            button.layer.shadowRadius = selectedCategory == key ? 7 : 3
+            button.layer.shadowOpacity = selectedCategory == key ? 0.95 : 0.55
+            button.layer.shadowOffset = .zero
 
             button.widthAnchor.constraint(
                 greaterThanOrEqualToConstant:
-                    title == "Быстрый ответ" ? 110 : 84
+                    title == "Быстрый ответ" ? 86 : 68
             ).isActive = true
 
             tabs.addArrangedSubview(button)
@@ -379,7 +401,7 @@ final class KeyboardViewController: UIInputViewController {
             )
             button.titleLabel?.adjustsFontSizeToFitWidth = true
             button.titleLabel?.minimumScaleFactor = 0.8
-            button.heightAnchor.constraint(equalToConstant: 46).isActive = true
+            button.heightAnchor.constraint(equalToConstant: 34).isActive = true
             button.contentEdgeInsets = UIEdgeInsets(top: 5, left: 8, bottom: 5, right: 8)
 
             fields.addArrangedSubview(button)
@@ -390,7 +412,7 @@ final class KeyboardViewController: UIInputViewController {
         let commandsScroll = UIScrollView()
         commandsScroll.showsVerticalScrollIndicator = true
         commandsScroll.heightAnchor.constraint(
-            equalToConstant: 30
+            equalToConstant: 24
         ).isActive = true
 
         let commands = UIStackView()
@@ -527,7 +549,7 @@ final class KeyboardViewController: UIInputViewController {
             row.distribution = .fillEqually
 
             row.heightAnchor.constraint(
-                equalToConstant: 46
+                equalToConstant: 38
             ).isActive = true
 
             for key in keys {
@@ -553,9 +575,9 @@ final class KeyboardViewController: UIInputViewController {
 
         for (key, width) in [
             ("123", 42.0),
-            ("🌐", 38.0),
-            ("😊", 38.0),
+            ("…", 38.0),
             ("space", 150.0),
+            (".", 30.0),
             ("↵", 42.0)
         ] {
             let title = key == "space" ? "Space" : key

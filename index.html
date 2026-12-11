@@ -399,9 +399,9 @@ function showAccountSetup(){
  }}]);
 }
 async function loadCurrentAccount(){
- if(!gtiToken()){gtiCurrentUser=null;updateAccountHome();return}
+ if(!gtiToken()){gtiCurrentUser=null;applyRoleTheme(null);updateAccountHome();return}
  try{const d=await gtiRequest('/api/me');gtiCurrentUser=d.user;updateAccountHome();updateAccountProfile();applyRoleTheme(d.user);if(d.user.mustChangePassword)showAccountSetup();return d.user}
- catch(e){if(e.message.includes('401')||e.message.includes('Требуется вход')){localStorage.removeItem('gtiAuthToken');gtiCurrentUser=null;updateAccountHome()}else console.warn('Account:',e.message)}
+ catch(e){if(e.message.includes('401')||e.message.includes('Требуется вход')){localStorage.removeItem('gtiAuthToken');gtiCurrentUser=null;applyRoleTheme(null);updateAccountHome()}else console.warn('Account:',e.message)}
 }
 
 function applyRoleTheme(user){

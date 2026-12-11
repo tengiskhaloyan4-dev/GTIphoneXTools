@@ -138,6 +138,20 @@ body.vip-theme .home-avatar,body.vip-theme .avatar{border-color:#e5b94b}
 body.vip-theme .home-vip{border-color:#e5b94b;color:#f0d17d}
 
 
+
+/* Полное применение акцентной темы ко всем основным поверхностям */
+body[data-role-theme] header{background:color-mix(in srgb,var(--bg) 88%,transparent);border-bottom-color:var(--role-border)}
+body[data-role-theme] .hero{border-color:var(--role-border);box-shadow:0 0 24px var(--role-glow)}
+body[data-role-theme] .bottom-nav{background:color-mix(in srgb,var(--bg) 94%,transparent);border-top-color:var(--role-border)}
+body[data-role-theme] .tool-row,body[data-role-theme] .feed-card,body[data-role-theme] .command-modal,body[data-role-theme] .modal,body[data-role-theme] .profile-box,body[data-role-theme] .home-profile,body[data-role-theme] .info-list,body[data-role-theme] .settings,body[data-role-theme] .card,body[data-role-theme] .welcome,body[data-role-theme] .tool-banner,body[data-role-theme] .command-item,body[data-role-theme] .level{background:var(--role-panel);border-color:var(--role-border)}
+body[data-role-theme] .tool-row,body[data-role-theme] .feed-actions button,body[data-role-theme] .add-command,body[data-role-theme] input,body[data-role-theme] textarea,body[data-role-theme] select{border-color:var(--role-border)}
+body[data-role-theme] .feed-actions button,body[data-role-theme] .add-command{color:var(--role-soft);background:var(--role-panel)}
+body[data-role-theme] input,body[data-role-theme] textarea,body[data-role-theme] select{background:var(--card);accent-color:var(--red)}
+body[data-role-theme] .bottom-nav .nav-btn.active,body[data-role-theme] .home-profile-copy .eyebrow,body[data-role-theme] .profile-role,body[data-role-theme] .setting-value{color:var(--role-soft)}
+body[data-role-theme] .online{border-color:var(--role-border)}
+body[data-role-theme] .section-title:before{background:var(--red)}
+body[data-role-theme] .level.selected{background:var(--role-panel);border-color:var(--red)}
+
 /* GTiPhoneXTools: единая система тем по роли аккаунта */
 body[data-role-theme="player"]{--red:#ff263f;--purple:#ff3158;--bg:#070608;--card:rgba(20,8,12,.94);--role-glow:rgba(255,38,63,.32);--role-border:rgba(255,38,63,.78);--role-panel:linear-gradient(125deg,rgba(49,5,14,.96),rgba(12,8,12,.97));--role-soft:#ff7182;--role-text:#fff}
 body[data-role-theme="vip"]{--red:#f5c542;--purple:#d69c22;--bg:#090805;--card:rgba(22,17,6,.95);--role-glow:rgba(245,197,66,.30);--role-border:rgba(245,197,66,.82);--role-panel:linear-gradient(125deg,rgba(55,39,5,.96),rgba(13,11,7,.97));--role-soft:#ffe18a;--role-text:#fff}

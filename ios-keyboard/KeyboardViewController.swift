@@ -131,10 +131,9 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
 
-        if let commands = UserDefaults(suiteName: appGroup)?
-            .string(forKey: "commands") {
-            lastSharedCommands = commands
-        }
+        // Do not overwrite lastSharedCommands here. The watcher must compare
+        // the App Group payload against the last rendered payload and rebuild
+        // the keyboard when commands were saved while the extension was hidden.
 
         let report = UserDefaults(suiteName: appGroup)?
             .string(forKey: "trackerReport") ?? ""
@@ -250,7 +249,7 @@ final class KeyboardViewController: UIInputViewController {
         topSpacer.heightAnchor.constraint(equalToConstant: 0).isActive = true
         stack.addArrangedSubview(topSpacer)
 
-        let brandTitle = "👑 GTIphoneXTools • Актуальный уровень администрации: \(adminLevel)/5"
+        let brandTitle = "[👑 GTIphoneXTools ур. \(adminLevel)]"
         let brand = makeKey(brandTitle, special: true) { }
         brand.titleLabel?.font = .systemFont(ofSize: 11, weight: .heavy)
         brand.titleLabel?.adjustsFontSizeToFitWidth = true
@@ -455,9 +454,12 @@ final class KeyboardViewController: UIInputViewController {
         stack.addArrangedSubview(fields)
 
         let commandsScroll = UIScrollView()
-        commandsScroll.showsVerticalScrollIndicator = true
+        commandsScroll.showsVerticalScrollIndicator = false
+        commandsScroll.showsHorizontalScrollIndicator = true
+        commandsScroll.alwaysBounceHorizontal = true
+        // Give command buttons enough vertical space to remain visible and tappable.
         commandsScroll.heightAnchor.constraint(
-            equalToConstant: 12
+            equalToConstant: 34
         ).isActive = true
 
         let commands = UIStackView()

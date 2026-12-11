@@ -64,6 +64,32 @@ end
 keyboard_target = project.targets.find { |target| target.name == 'GTKeyboard' }
 abort 'GTKeyboard target not found after setup' unless keyboard_target
 
+# Re-apply these settings on every run, not only when the extension target is
+# first created. Existing projects otherwise keep stale/missing entitlements.
+expected_entitlements = '../../ios-native/App.entitlements'
+entitlements_file = 'ios-native/App.entitlements'
+abort 'App Group entitlements file is missing' unless File.file?(entitlements_file)
+entitlements_xml = File.read(entitlements_file)
+abort 'Expected App Group identifier is missing from App.entitlements' unless
+  entitlements_xml.include?('group.com.gtiphonextools.shared')
+
+keyboard_target.build_configurations.each do |config|
+  config.build_settings['PRODUCT_BUNDLE_IDENTIFIER'] = 'com.gtiphonextools.app.keyboard'
+  config.build_settings['PRODUCT_NAME'] = 'GTKeyboard'
+  config.build_settings['SWIFT_VERSION'] = '5.0'
+  config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '14.0'
+  config.build_settings['TARGETED_DEVICE_FAMILY'] = '1,2'
+  config.build_settings['INFOPLIST_FILE'] = '../../ios-keyboard/Info.plist'
+  config.build_settings['GENERATE_INFOPLIST_FILE'] = 'NO'
+  config.build_settings['CODE_SIGN_ENTITLEMENTS'] = expected_entitlements
+  config.build_settings['SKIP_INSTALL'] = 'YES'
+  config.build_settings['CODE_SIGNING_ALLOWED'] = 'NO'
+end
+
+app_target.build_configurations.each do |config|
+  config.build_settings['CODE_SIGN_ENTITLEMENTS'] = expected_entitlements
+end
+
 keyboard_group = project.main_group.groups.find { |group| group.name == 'GTKeyboard' }
 keyboard_group ||= project.main_group.new_group('GTKeyboard', '../../ios-keyboard')
 map_resource = keyboard_group.files.find { |file| File.basename(file.path.to_s) == 'GrandMap.jpg' }

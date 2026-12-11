@@ -99,8 +99,8 @@ final class KeyboardViewController: UIInputViewController {
             }
 
             let normalizedHeight = min(
-                max(height == 0 ? 290 : height, 210),
-                220
+                max(height == 0 ? 290 : height, 270),
+                310
             )
 
             let heightChanged =
@@ -234,10 +234,7 @@ final class KeyboardViewController: UIInputViewController {
             )
         ])
 
-        let brand = makeKey("👑  GTIphoneXTools                         ⚙", special: true) { [weak self] in
-            guard let self else { return }
-            self.advanceToNextInputMode()
-        }
+        let brand = makeKey("👑  GTIphoneXTools                         ⚙", special: true) { }
         brand.titleLabel?.font = .systemFont(ofSize: 17, weight: .heavy)
         brand.layer.cornerRadius = 12
         brand.layer.borderWidth = 2
@@ -534,9 +531,7 @@ final class KeyboardViewController: UIInputViewController {
             ).isActive = true
 
             for key in keys {
-                let shown = isShifted && !isNumbers
-                    ? key.uppercased()
-                    : key
+                let shown = isNumbers ? key : (isShifted ? key.lowercased() : key.uppercased())
 
                 row.addArrangedSubview(
                     makeKey(
@@ -1139,7 +1134,7 @@ final class KeyboardViewController: UIInputViewController {
 
             default:
                 smartInput.append(
-                    isShifted ? key.uppercased() : key
+                    isShifted ? key.lowercased() : key.uppercased()
                 )
 
                 if isShifted {

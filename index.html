@@ -137,6 +137,29 @@ body.vip-theme .home-profile,body.vip-theme .profile-box,body.vip-theme .card,bo
 body.vip-theme .home-avatar,body.vip-theme .avatar{border-color:#e5b94b}
 body.vip-theme .home-vip{border-color:#e5b94b;color:#f0d17d}
 
+
+/* GTiPhoneXTools: единая система тем по роли аккаунта */
+body[data-role-theme="player"]{--red:#ff263f;--purple:#ff3158;--bg:#070608;--card:rgba(20,8,12,.94);--role-glow:rgba(255,38,63,.32);--role-border:rgba(255,38,63,.78);--role-panel:linear-gradient(125deg,rgba(49,5,14,.96),rgba(12,8,12,.97));--role-soft:#ff7182;--role-text:#fff}
+body[data-role-theme="vip"]{--red:#f5c542;--purple:#d69c22;--bg:#090805;--card:rgba(22,17,6,.95);--role-glow:rgba(245,197,66,.30);--role-border:rgba(245,197,66,.82);--role-panel:linear-gradient(125deg,rgba(55,39,5,.96),rgba(13,11,7,.97));--role-soft:#ffe18a;--role-text:#fff}
+body[data-role-theme="creator"]{--red:#d34cff;--purple:#9e35ef;--bg:#08050d;--card:rgba(20,7,30,.95);--role-glow:rgba(211,76,255,.32);--role-border:rgba(211,76,255,.82);--role-panel:linear-gradient(125deg,rgba(48,8,70,.96),rgba(12,7,18,.97));--role-soft:#e5a0ff;--role-text:#fff}
+body[data-role-theme="developer"]{--red:#22aaff;--purple:#2478ff;--bg:#040910;--card:rgba(5,18,34,.95);--role-glow:rgba(34,170,255,.32);--role-border:rgba(34,170,255,.82);--role-panel:linear-gradient(125deg,rgba(4,38,72,.96),rgba(5,10,19,.97));--role-soft:#8bd5ff;--role-text:#fff}
+body[data-role-theme]{background:var(--bg);transition:background .25s ease}
+body[data-role-theme]:before{background:linear-gradient(180deg,#03040a66,#05070fd9 68%,var(--bg)),url("https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=1400&q=90") center/cover no-repeat}
+body[data-role-theme] header,body[data-role-theme] .bottom-nav{border-color:var(--role-border);box-shadow:0 0 18px var(--role-glow)}
+body[data-role-theme] .logo span,body[data-role-theme] .hero-brand span,body[data-role-theme] .welcome-icon,body[data-role-theme] .arrow,body[data-role-theme] .back,body[data-role-theme] .info-row .chevron,body[data-role-theme] .level .crown,body[data-role-theme] .danger{color:var(--red)}
+body[data-role-theme] .hero,body[data-role-theme] .welcome,body[data-role-theme] .card,body[data-role-theme] .tool-banner,body[data-role-theme] .tool-row,body[data-role-theme] .profile-box,body[data-role-theme] .info-list,body[data-role-theme] .level,body[data-role-theme] .settings,body[data-role-theme] .primary,body[data-role-theme] .modal,body[data-role-theme] .command-modal,body[data-role-theme] .feed-card,body[data-role-theme] .home-profile,body[data-role-theme] .command-item{border-color:var(--role-border)!important;box-shadow:0 0 18px var(--role-glow),inset 0 0 18px var(--role-glow)!important}
+body[data-role-theme] .welcome,body[data-role-theme] .card,body[data-role-theme] .tool-banner,body[data-role-theme] .tool-row,body[data-role-theme] .profile-box,body[data-role-theme] .info-list,body[data-role-theme] .settings,body[data-role-theme] .modal,body[data-role-theme] .command-modal,body[data-role-theme] .feed-card,body[data-role-theme] .home-profile,body[data-role-theme] .command-item{background:var(--role-panel)!important}
+body[data-role-theme] .primary,body[data-role-theme] .round-arrow,body[data-role-theme] .modal button,body[data-role-theme] .switch.on{background:linear-gradient(120deg,var(--red),var(--purple))!important;color:#08070a!important;border-color:var(--role-border)!important}
+body[data-role-theme] .nav-btn.active,body[data-role-theme] .home-profile-copy .eyebrow,body[data-role-theme] .home-vip{color:var(--red)!important}
+body[data-role-theme] .home-vip{border-color:var(--role-border)!important}
+body[data-role-theme] .avatar,body[data-role-theme] .home-avatar{border-color:var(--red)!important;box-shadow:0 0 18px var(--role-glow)!important}
+body[data-role-theme] .section-title:before{background:var(--red);box-shadow:0 0 12px var(--role-glow)}
+body[data-role-theme] .level.selected{border-color:var(--red)!important;box-shadow:0 0 14px var(--role-glow)!important}
+body[data-role-theme] .danger{border-color:var(--role-border)!important}
+.avatar, .home-avatar{overflow:hidden;border-radius:50%!important}
+.avatar img,.home-avatar img,.avatar>img,.home-avatar>img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%!important}
+.avatar img,.home-avatar img{aspect-ratio:1/1}
+
 </style>
 </head>
 <body>
@@ -377,9 +400,16 @@ function showAccountSetup(){
 }
 async function loadCurrentAccount(){
  if(!gtiToken()){gtiCurrentUser=null;updateAccountHome();return}
- try{const d=await gtiRequest('/api/me');gtiCurrentUser=d.user;updateAccountHome();updateAccountProfile();document.body.classList.toggle('vip-theme',!!d.user.vipActive);if(d.user.mustChangePassword)showAccountSetup();return d.user}
+ try{const d=await gtiRequest('/api/me');gtiCurrentUser=d.user;updateAccountHome();updateAccountProfile();applyRoleTheme(d.user);if(d.user.mustChangePassword)showAccountSetup();return d.user}
  catch(e){if(e.message.includes('401')||e.message.includes('Требуется вход')){localStorage.removeItem('gtiAuthToken');gtiCurrentUser=null;updateAccountHome()}else console.warn('Account:',e.message)}
 }
+
+function applyRoleTheme(user){
+ const theme=!user?'player':user.role==='creator'?'creator':user.role==='developer'?'developer':user.vipActive?'vip':'player';
+ document.body.dataset.roleTheme=theme;
+ document.body.classList.remove('vip-theme');
+}
+
 function updateAccountHome(){
  const title=document.getElementById('accountHomeTitle'),sub=document.getElementById('accountHomeSubtitle'),action=document.getElementById('accountHomeAction');if(!title)return;
  if(!gtiCurrentUser){title.textContent='Войти или зарегистрироваться';sub.textContent='Сохраняй профиль и получай VIP';action.textContent='ВОЙТИ';return}
@@ -530,7 +560,7 @@ function showAccountMenu(){
  else if(u.role==='developer')accountActionButton(box,'🛠️ Панель разработчика',showDeveloperDashboard);
  else accountActionButton(box,'👤 Личный кабинет игрока',showPlayerDashboard);
  if(u.vipActive)accountActionButton(box,'⭐ VIP-раздел',showPlayerDashboard);
- accountButtons(box,[{label:'Выйти',action:()=>{localStorage.removeItem('gtiAuthToken');gtiCurrentUser=null;document.body.classList.remove('vip-theme');updateAccountHome();closeAccountModal();showMessage('Вы вышли из аккаунта.')}},{label:'Закрыть',primary:true,action:closeAccountModal}]);
+ accountButtons(box,[{label:'Выйти',action:()=>{localStorage.removeItem('gtiAuthToken');gtiCurrentUser=null;applyRoleTheme(null);updateAccountHome();closeAccountModal();showMessage('Вы вышли из аккаунта.')}},{label:'Закрыть',primary:true,action:closeAccountModal}]);
 }
 document.addEventListener('DOMContentLoaded',()=>{if(gtiToken())loadCurrentAccount();else updateAccountHome()});
 function apiUrl(path){return GTI_API_BASE_URL?GTI_API_BASE_URL+path:null}

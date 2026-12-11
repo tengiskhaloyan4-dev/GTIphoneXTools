@@ -8,8 +8,8 @@ final class KeyboardViewController: UIInputViewController {
         ("Обычный", "commands"),
         ("Admin", "admin"),
         ("Fam-War", "famwar"),
-        ("Телепорты", "teleport"),
-        ("Ответы на репорт", "replies")
+        ("Teleport", "teleport"),
+        ("Быстрый ответ", "replies")
     ]
 
     private var selectedCategory = "commands"
@@ -26,7 +26,7 @@ final class KeyboardViewController: UIInputViewController {
     private var smartFieldIndex = 0
     private var smartInput = ""
     private var pendingSpectateID: String?
-    private var keyboardHeight: CGFloat = 220
+    private var keyboardHeight: CGFloat = 380
     private var keyboardHeightConstraint: NSLayoutConstraint?
     private var sharedSettingsTimer: Timer?
     private var lastSharedCommands = ""
@@ -88,7 +88,7 @@ final class KeyboardViewController: UIInputViewController {
 
             let defaults = UserDefaults(suiteName: self.appGroup)
             let commands = defaults?.string(forKey: "commands") ?? ""
-            let height = defaults?.integer(forKey: "keyboardHeight") ?? 220
+            let height = defaults?.integer(forKey: "keyboardHeight") ?? 380
             let report = defaults?.string(forKey: "trackerReport") ?? ""
 
             let reportChanged = report != self.lastTrackerReport
@@ -99,8 +99,8 @@ final class KeyboardViewController: UIInputViewController {
             }
 
             let normalizedHeight = min(
-                max(height == 0 ? 220 : height, 210),
-                220
+                max(height == 0 ? 380 : height, 350),
+                410
             )
 
             let heightChanged =
@@ -137,7 +137,7 @@ final class KeyboardViewController: UIInputViewController {
         let saved = UserDefaults(suiteName: appGroup)?
             .integer(forKey: "keyboardHeight") ?? 220
 
-        keyboardHeight = CGFloat(min(max(saved == 0 ? 220 : saved, 210), 220))
+        keyboardHeight = CGFloat(min(max(saved == 0 ? 380 : saved, 350), 410))
 
         if let constraint = keyboardHeightConstraint {
             constraint.constant = keyboardHeight
@@ -234,13 +234,21 @@ final class KeyboardViewController: UIInputViewController {
             )
         ])
 
+        let brand = makeKey("👑  GTIphoneXTools", special: true) { }
+        brand.titleLabel?.font = .systemFont(ofSize: 17, weight: .heavy)
+        brand.layer.cornerRadius = 12
+        brand.layer.borderWidth = 2
+        brand.layer.borderColor = UIColor(red: 0.0, green: 0.55, blue: 1.0, alpha: 1).cgColor
+        brand.heightAnchor.constraint(equalToConstant: 36).isActive = true
+        stack.addArrangedSubview(brand)
+
         let tabsScroll = UIScrollView()
         tabsScroll.showsHorizontalScrollIndicator = false
         // UIStackView fills arranged subviews horizontally by default.
         // Do not activate a cross-view constraint before tabsScroll is
         // attached to stack: on iOS this can throw during extension startup.
         tabsScroll.heightAnchor.constraint(
-            equalToConstant: 27
+            equalToConstant: 42
         ).isActive = true
 
         let tabs = UIStackView()
@@ -281,12 +289,12 @@ final class KeyboardViewController: UIInputViewController {
             }
 
             button.titleLabel?.font = .systemFont(
-                ofSize: 10, weight: .bold
+                ofSize: 11, weight: .bold
             )
 
             button.widthAnchor.constraint(
                 greaterThanOrEqualToConstant:
-                    title == "Ответы на репорт" ? 102 : 58
+                    title == "Быстрый ответ" ? 110 : 84
             ).isActive = true
 
             tabs.addArrangedSubview(button)
@@ -350,8 +358,8 @@ final class KeyboardViewController: UIInputViewController {
 
         for (key, title) in [
             ("id", "ID"),
-            ("time", "TIME"),
-            ("inicial", "INICIAL")
+            ("time", "Time"),
+            ("inicial", "Inicial")
         ] {
             let value = quickValues[key] ?? ""
             let caption = value.isEmpty
@@ -371,7 +379,7 @@ final class KeyboardViewController: UIInputViewController {
             )
             button.titleLabel?.adjustsFontSizeToFitWidth = true
             button.titleLabel?.minimumScaleFactor = 0.8
-            button.heightAnchor.constraint(equalToConstant: 32).isActive = true
+            button.heightAnchor.constraint(equalToConstant: 46).isActive = true
             button.contentEdgeInsets = UIEdgeInsets(top: 5, left: 8, bottom: 5, right: 8)
 
             fields.addArrangedSubview(button)
@@ -382,7 +390,7 @@ final class KeyboardViewController: UIInputViewController {
         let commandsScroll = UIScrollView()
         commandsScroll.showsVerticalScrollIndicator = true
         commandsScroll.heightAnchor.constraint(
-            equalToConstant: 38
+            equalToConstant: 30
         ).isActive = true
 
         let commands = UIStackView()
@@ -519,13 +527,11 @@ final class KeyboardViewController: UIInputViewController {
             row.distribution = .fillEqually
 
             row.heightAnchor.constraint(
-                equalToConstant: 30
+                equalToConstant: 46
             ).isActive = true
 
             for key in keys {
-                let shown = isShifted && !isNumbers
-                    ? key.uppercased()
-                    : key
+                let shown = isNumbers ? key : (key.uppercased())
 
                 row.addArrangedSubview(
                     makeKey(
@@ -552,7 +558,7 @@ final class KeyboardViewController: UIInputViewController {
             ("space", 150.0),
             ("↵", 42.0)
         ] {
-            let title = key == "space" ? "English" : key
+            let title = key == "space" ? "Space" : key
 
             let button = makeKey(title, special: true) { [weak self] in
                 self?.handle(key)
@@ -563,7 +569,7 @@ final class KeyboardViewController: UIInputViewController {
             ).isActive = true
 
             button.heightAnchor.constraint(
-                equalToConstant: 32
+                equalToConstant: 46
             ).isActive = true
 
             bottom.addArrangedSubview(button)
@@ -891,19 +897,24 @@ final class KeyboardViewController: UIInputViewController {
 
         button.setTitle(title, for: .normal)
         button.titleLabel?.font = .systemFont(
-            ofSize: 14, weight: .medium
+            ofSize: title.count == 1 ? 23 : 14,
+            weight: title.count == 1 ? .bold : .semibold
         )
         button.setTitleColor(.white, for: .normal)
 
         button.backgroundColor = special
-            ? UIColor(red: 0.25, green: 0.10, blue: 0.34, alpha: 1)
-            : UIColor(red: 0.12, green: 0.10, blue: 0.17, alpha: 1)
+            ? UIColor(red: 0.02, green: 0.20, blue: 0.62, alpha: 1)
+            : UIColor(red: 0.025, green: 0.055, blue: 0.15, alpha: 1)
 
-        button.layer.cornerRadius = 6
-        button.layer.borderWidth = 1
+        button.layer.cornerRadius = 11
+        button.layer.borderWidth = 1.8
+        button.layer.shadowColor = UIColor(red: 0.0, green: 0.45, blue: 1.0, alpha: 1).cgColor
+        button.layer.shadowRadius = 5
+        button.layer.shadowOpacity = 0.75
+        button.layer.shadowOffset = .zero
 
         button.layer.borderColor = UIColor(
-            red: 0.65, green: 0.30, blue: 1, alpha: 0.42
+            red: 0.0, green: 0.55, blue: 1.0, alpha: 0.95
         ).cgColor
 
         if title == "🌐" {
@@ -1124,7 +1135,7 @@ final class KeyboardViewController: UIInputViewController {
 
             default:
                 smartInput.append(
-                    isShifted ? key.uppercased() : key
+                    isShifted ? key.lowercased() : key.uppercased()
                 )
 
                 if isShifted {
@@ -1170,7 +1181,7 @@ final class KeyboardViewController: UIInputViewController {
 
             default:
                 quickValues[activeQuickField, default: ""] +=
-                    isShifted ? key.uppercased() : key
+                    isShifted ? key.uppercased() : key.lowercased()
 
                 if isShifted {
                     isShifted = false
@@ -1208,7 +1219,7 @@ final class KeyboardViewController: UIInputViewController {
 
         default:
             textDocumentProxy.insertText(
-                isShifted ? key.uppercased() : key
+                isShifted ? key.uppercased() : key.lowercased()
             )
 
             if isShifted {

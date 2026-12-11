@@ -7,6 +7,7 @@ final class KeyboardViewController: UIInputViewController {
     private let categoryTabs: [(String, String)] = [
         ("Обычный", "commands"),
         ("Admin", "admin"),
+        ("Наказание", "punishment"),
         ("Fam-War", "famwar"),
         ("Teleport", "teleport"),
         ("Быстрый ответ", "replies")
@@ -314,6 +315,8 @@ final class KeyboardViewController: UIInputViewController {
                 symbolName = "keyboard"
             case "admin":
                 symbolName = "shield.lefthalf.filled"
+            case "punishment":
+                symbolName = "gavel.fill"
             case "famwar":
                 symbolName = "flame.fill"
             case "teleport":
@@ -332,6 +335,8 @@ final class KeyboardViewController: UIInputViewController {
                 tabColor = UIColor(red: 0.02, green: 0.42, blue: 1.0, alpha: 1)
             case "admin":
                 tabColor = UIColor(red: 1.0, green: 0.04, blue: 0.16, alpha: 1)
+            case "punishment":
+                tabColor = UIColor(red: 1.0, green: 0.24, blue: 0.12, alpha: 1)
             case "famwar":
                 tabColor = UIColor(red: 1.0, green: 0.67, blue: 0.02, alpha: 1)
             case "teleport":

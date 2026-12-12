@@ -34,7 +34,7 @@ abort 'Failed to register GTBridgeViewController in Main.storyboard' unless xml.
 File.write(storyboard, xml)
 
 unless project.targets.any? { |target| target.name == 'GTKeyboard' }
-  keyboard = project.new_target(:app_extension, 'GTKeyboard', 'com.gtiphonextools.app.keyboard', '14.0')
+  keyboard = project.new_target(:app_extension, 'GTKeyboard', :ios, '14.0')
   group = project.main_group.new_group('GTKeyboard', '../../ios-keyboard')
   source = group.new_file('KeyboardViewController.swift')
   keyboard.source_build_phase.add_file_reference(source)
@@ -102,7 +102,7 @@ end
 
 # Add the ReplayKit Broadcast Upload Extension used by the live chat tracker.
 unless project.targets.any? { |target| target.name == 'GTScreenBroadcast' }
-  broadcast = project.new_target(:app_extension, 'GTScreenBroadcast', 'com.gtiphonextools.app.broadcast', '14.0')
+  broadcast = project.new_target(:app_extension, 'GTScreenBroadcast', :ios, '14.0')
   group = project.main_group.new_group('GTScreenBroadcast', '../../ios-broadcast')
   source = group.new_file('SampleHandler.swift')
   broadcast.source_build_phase.add_file_reference(source)

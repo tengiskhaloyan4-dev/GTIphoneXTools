@@ -61,7 +61,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func saveKeyboardSettings(_ call: CAPPluginCall) {
-        let height = min(max(call.getInt("height") ?? 220, 210), 220)
+        let height = min(max(call.getInt("height") ?? 225, 210), 225)
         guard let defaults = sharedDefaults() else {
             call.reject("App Group is unavailable")
             return

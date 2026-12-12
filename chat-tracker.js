@@ -75,9 +75,9 @@ function suggestedAnswer(text){
 function parseIncomingReport(line,createdAt=Date.now()){
  const text=String(line||"").trim();
  const matches=[
-  text.match(/(?:приш[её]л[оа]?\s+)?(?:новый\s+)?репорт\s+от\s+игрока\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\s*\(?\s*(\d{1,12})\s*\)?\s*[:：-]\s*(.+)$/i),
+  text.match(/(?:приш(?:[её])?л[ао]?\s+)?(?:новый\s+)?репорт\s+от\s+игрока\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\s*\(?\s*(\d{1,12})\s*\)?\s*[:：-]\s*(.+)$/i),
   text.match(/(?:новый\s+)?репорт\s+от\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\s*\[(\d{1,12})\]\s*[:：-]\s*(.+)$/i),
-  text.match(/(?:приш[её]л[оа]?\s+)?(?:новый\s+)?репорт\s+от\s+игрока\s*\(?\s*(\d{1,12})\s*\)?\s*[:：-]\s*(.+)$/i),
+  text.match(/(?:приш(?:[её])?л[ао]?\s+)?(?:новый\s+)?репорт\s+от\s+игрока\s*\(?\s*(\d{1,12})\s*\)?\s*[:：-]\s*(.+)$/i),
   text.match(/репорт\s*\(?\s*(\d{1,12})\s*\)?\s*[:：-]\s*(.+)$/i)
  ];
  let m=matches.find(Boolean), nickname="Игрок", id="", body="";

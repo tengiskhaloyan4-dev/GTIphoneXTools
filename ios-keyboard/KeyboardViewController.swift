@@ -464,48 +464,47 @@ final class KeyboardViewController: UIInputViewController {
             return
         }
 
-        if let report = trackerReport,
-           let playerID = report["id"] as? String,
-           let reportText = report["text"] as? String {
+        if selectedCategory == "replies" {
+            if let report = trackerReport,
+               let playerID = report["id"] as? String,
+               let reportText = report["text"] as? String {
+                let nickname = report["nickname"] as? String ?? "Игрок"
+                let banner = UILabel()
+                banner.numberOfLines = 2
+                banner.text = "[🟢 активный репорт]: \(nickname) \(playerID) : \(reportText)"
+                banner.textColor = .white
+                banner.font = .systemFont(ofSize: 11, weight: .semibold)
+                banner.backgroundColor = UIColor(red: 0.08, green: 0.48, blue: 0.25, alpha: 1)
+                banner.layer.cornerRadius = 7
+                banner.clipsToBounds = true
+                banner.textAlignment = .center
+                stack.addArrangedSubview(banner)
 
-            let banner = UILabel()
-            banner.numberOfLines = 2
-            banner.text = "🟢 Новый репорт от игрока (\(playerID)): \(reportText)"
-            banner.textColor = .white
-            banner.font = .systemFont(
-                ofSize: 11, weight: .semibold
-            )
-            banner.backgroundColor = UIColor(
-                red: 0.08, green: 0.48, blue: 0.25, alpha: 1
-            )
-            banner.layer.cornerRadius = 7
-            banner.clipsToBounds = true
-            banner.textAlignment = .center
-            stack.addArrangedSubview(banner)
-
-            let suggestions = UIStackView()
-            suggestions.axis = .horizontal
-            suggestions.spacing = 5
-            suggestions.distribution = .fillEqually
-
-            let answer = report["answer"] as? String
-                ?? "Приветствую! Сейчас рассмотрю Ваш репорт."
-
-            let ansButton = makeTrackerKey(
-                "/ans \(playerID) \(answer)"
-            ) { [weak self] in
-                self?.insertTrackerCommand("/ans \(playerID) \(answer)")
+                let suggestions = UIStackView()
+                suggestions.axis = .horizontal
+                suggestions.spacing = 5
+                suggestions.distribution = .fillEqually
+                let answer = report["answer"] as? String ?? "Приветствую! Сейчас рассмотрю Ваш репорт."
+                let ansButton = makeTrackerKey("Ответ: \(answer)") { [weak self] in
+                    self?.insertTrackerCommand("/ans \(playerID) \(answer)")
+                }
+                let specButton = makeTrackerKey("/sp \(playerID)") { [weak self] in
+                    self?.insertTrackerCommand("/sp \(playerID)")
+                }
+                suggestions.addArrangedSubview(ansButton)
+                suggestions.addArrangedSubview(specButton)
+                stack.addArrangedSubview(suggestions)
+            } else {
+                let empty = UILabel()
+                empty.text = "[🔴 нет активных репортов]"
+                empty.textColor = .white
+                empty.font = .systemFont(ofSize: 11, weight: .bold)
+                empty.textAlignment = .center
+                empty.backgroundColor = UIColor(red: 0.48, green: 0.08, blue: 0.12, alpha: 1)
+                empty.layer.cornerRadius = 7
+                empty.clipsToBounds = true
+                stack.addArrangedSubview(empty)
             }
-
-            let specButton = makeTrackerKey(
-                "/sp \(playerID)"
-            ) { [weak self] in
-                self?.insertTrackerCommand("/sp \(playerID)")
-            }
-
-            suggestions.addArrangedSubview(ansButton)
-            suggestions.addArrangedSubview(specButton)
-            stack.addArrangedSubview(suggestions)
         }
 
         let fields = UIStackView()

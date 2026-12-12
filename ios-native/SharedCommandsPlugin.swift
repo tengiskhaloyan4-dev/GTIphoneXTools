@@ -47,6 +47,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "getBroadcastStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestTrackerNotifications", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "notifyTrackerReport", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveTrackerPatterns", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getSyncStatus", returnType: CAPPluginReturnPromise)
     ]
 
@@ -107,15 +108,30 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func requestTrackerNotifications(_ call: CAPPluginCall) {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { [weak self] granted, error in
             DispatchQueue.main.async {
                 if let error = error {
-                    call.reject("Не удалось запросить разрешение на уведомления: \\(error.localizedDescription)")
+                    call.reject("Не удалось запросить разрешение на уведомления: \(error.localizedDescription)")
                     return
+                }
+                if let defaults = self?.sharedDefaults() {
+                    defaults.set(granted, forKey: "gtiTrackerNotificationsEnabled")
+                    defaults.synchronize()
                 }
                 call.resolve(["authorized": granted])
             }
         }
+    }
+
+    @objc func saveTrackerPatterns(_ call: CAPPluginCall) {
+        guard let defaults = sharedDefaults() else {
+            call.reject("App Group is unavailable")
+            return
+        }
+        let patterns = call.getArray("patterns", String.self) ?? []
+        defaults.set(patterns, forKey: "gtiTrackerReportPatterns")
+        defaults.synchronize()
+        call.resolve(["saved": true, "count": patterns.count])
     }
 
     @objc func notifyTrackerReport(_ call: CAPPluginCall) {
@@ -129,17 +145,17 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             let playerID = call.getString("id") ?? "?"
             let reportText = call.getString("text") ?? "Новый репорт"
             let content = UNMutableNotificationContent()
-            content.title = "Новый репорт · \\(nickname) (\\(playerID))"
+            content.title = "Новый репорт · \(nickname) (\(playerID))"
             content.body = String(reportText.prefix(180))
             content.sound = .default
             let request = UNNotificationRequest(
-                identifier: "gti-report-\\(playerID)-\\(UUID().uuidString)",
+                identifier: "gti-report-\(playerID)-\\(UUID().uuidString)",
                 content: content,
                 trigger: nil
             )
             center.add(request) { error in
                 if let error = error {
-                    call.reject("Не удалось создать уведомление: \\(error.localizedDescription)")
+                    call.reject("Не удалось создать уведомление: \(error.localizedDescription)")
                 } else {
                     call.resolve(["scheduled": true])
                 }

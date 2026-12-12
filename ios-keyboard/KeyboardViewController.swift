@@ -129,7 +129,9 @@ final class KeyboardViewController: UIInputViewController {
             let height = defaults.integer(forKey: "keyboardHeight")
             let storedLevel = defaults.integer(forKey: "adminLevel")
             let normalizedLevel = min(max(storedLevel == 0 ? 1 : storedLevel, 1), 5)
-            let report = defaults.string(forKey: "trackerReport") ?? ""
+            let report = defaults.string(forKey: "gtiTrackerActiveReport")
+                ?? defaults.string(forKey: "trackerReport")
+                ?? ""
 
             // Confirm to the host app that this keyboard extension read the
             // latest shared payload and settings from the App Group.
@@ -220,8 +222,10 @@ final class KeyboardViewController: UIInputViewController {
         // the App Group payload against the last rendered payload and rebuild
         // the keyboard when commands were saved while the extension was hidden.
 
-        let report = UserDefaults(suiteName: appGroup)?
-            .string(forKey: "trackerReport") ?? ""
+        let defaults = UserDefaults(suiteName: appGroup)
+        let report = defaults?.string(forKey: "gtiTrackerActiveReport")
+            ?? defaults?.string(forKey: "trackerReport")
+            ?? ""
 
         lastTrackerReport = report
         trackerReport = decodeTrackerReport(report)
@@ -303,6 +307,11 @@ final class KeyboardViewController: UIInputViewController {
 
     private func savedCommands() -> [[String: Any]] {
         return savedObject()[selectedCategory] ?? []
+    }
+
+    private func savedTrackerQuickReplies() -> [[String: Any]] {
+        return UserDefaults(suiteName: appGroup)?
+            .array(forKey: "gtiTrackerQuickReplies") as? [[String: Any]] ?? []
     }
 
     private func buildKeyboard() {
@@ -457,7 +466,7 @@ final class KeyboardViewController: UIInputViewController {
                 let nickname = report["nickname"] as? String ?? "Игрок"
                 let banner = UILabel()
                 banner.numberOfLines = 2
-                banner.text = "[🟢 активный репорт]: \(nickname) \(playerID) : \(reportText)"
+                banner.text = "[🟢 вы не ответили на репорт] : [\(nickname)] [\(playerID)] : [\(reportText)]"
                 banner.textColor = .white
                 banner.font = .systemFont(ofSize: 11, weight: .semibold)
                 banner.backgroundColor = UIColor(red: 0.08, green: 0.48, blue: 0.25, alpha: 1)
@@ -569,22 +578,42 @@ final class KeyboardViewController: UIInputViewController {
             commandCount += 1
         }
 
-        // Quick-reply buttons must remain hidden until a report is detected.
-        // Other keyboard categories continue to show their saved commands.
-        if selectedCategory != "replies" || trackerReport != nil {
-            for item in savedCommands() {
-                let name = item["name"] as? String ?? "Кнопка"
-                let button = makeKey(name, special: true) { [weak self] in
-                    self?.runCommand(item)
-                }
-                button.titleLabel?.font = .systemFont(ofSize: 11, weight: .semibold)
-                button.titleLabel?.numberOfLines = 2
-                button.titleLabel?.lineBreakMode = .byWordWrapping
-                button.titleLabel?.textAlignment = .center
-                button.titleLabel?.adjustsFontSizeToFitWidth = true
-                button.titleLabel?.minimumScaleFactor = 0.72
-                addCommandButton(button)
+        // Keep user-saved commands and tracker templates separate, then show
+        // both in the replies tab even when no report is currently active.
+        var categoryCommands = savedCommands()
+        if selectedCategory == "replies" {
+            let trackerCommands = savedTrackerQuickReplies().map { item -> [String: Any] in
+                return [
+                    "name": item["name"] as? String ?? "Быстрый ответ",
+                    "answer": item["answer"] as? String ?? "",
+                    "trackerQuickReply": true
+                ]
             }
+            categoryCommands.append(contentsOf: trackerCommands)
+        }
+
+        for item in categoryCommands {
+            let name = item["name"] as? String ?? "Кнопка"
+            let button = makeKey(name, special: true) { [weak self] in
+                guard let self else { return }
+                if item["trackerQuickReply"] as? Bool == true {
+                    let answer = item["answer"] as? String ?? ""
+                    guard !answer.isEmpty else { return }
+                    let playerID = self.trackerReport?["id"] as? String
+                    let command = playerID.map { "/ans \($0) \(answer)" }
+                        ?? "/ans {id} \(answer)"
+                    self.insertTrackerCommand(command)
+                } else {
+                    self.runCommand(item)
+                }
+            }
+            button.titleLabel?.font = .systemFont(ofSize: 11, weight: .semibold)
+            button.titleLabel?.numberOfLines = 2
+            button.titleLabel?.lineBreakMode = .byWordWrapping
+            button.titleLabel?.textAlignment = .center
+            button.titleLabel?.adjustsFontSizeToFitWidth = true
+            button.titleLabel?.minimumScaleFactor = 0.72
+            addCommandButton(button)
         }
 
         if (selectedCategory != "replies" || trackerReport != nil),

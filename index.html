@@ -489,6 +489,83 @@ body[data-role-theme="player"] #home .card:not(.vip-card) .card-icon{color:#13cf
 }
 @media(min-height:850px){#home .hero{height:170px!important;min-height:170px!important}#home .card:not(.info-strip){height:184px!important;min-height:184px!important}}
 
+
+/* Final compact iPhone dashboard layout: keep every tile and action fully visible */
+.status-bar{display:none!important}
+header{
+ height:calc(60px + env(safe-area-inset-top))!important;
+ min-height:calc(60px + env(safe-area-inset-top))!important;
+ padding:calc(env(safe-area-inset-top) + 5px) 12px 6px!important;
+ gap:6px!important;overflow:hidden!important;
+}
+.brand{flex:1 1 auto!important;min-width:0!important;gap:7px!important}
+.brand-mark{width:46px!important;height:46px!important;flex:0 0 46px!important;border-radius:12px!important;font-size:13px!important}
+.brand-copy{flex:1 1 auto!important;min-width:0!important}
+.brand-name{font-size:clamp(13px,4.2vw,17px)!important;letter-spacing:-.55px!important}
+.online{font-size:10px!important;margin-top:5px!important}
+.header-actions{flex:0 0 auto!important;gap:6px!important}
+.vip-button{width:62px!important;height:39px!important;font-size:11px!important}
+.settings-button{width:40px!important;height:39px!important;font-size:17px!important}
+main{width:100%!important;max-width:none!important;margin:0!important;padding:8px 10px calc(78px + env(safe-area-inset-bottom))!important}
+#home .hero{
+ height:clamp(138px,18vh,158px)!important;min-height:0!important;
+ padding:0 10px 19px!important;border-radius:20px!important;
+ align-items:flex-end!important;justify-content:center!important;
+}
+#home .hero-content{margin-top:0!important;padding:0 4px!important}
+#home .hero-crown{font-size:25px!important;margin-bottom:3px!important}
+#home .hero-brand{font-size:clamp(21px,6.3vw,29px)!important;letter-spacing:-1px!important}
+#home .hero-sub{font-size:9px!important;letter-spacing:1.6px!important;margin-top:5px!important}
+#home .grid{gap:10px!important;margin-top:10px!important}
+#home .card:not(.info-strip){
+ height:clamp(158px,20.5vh,174px)!important;
+ min-height:0!important;padding:8px 8px 9px!important;
+ border-radius:21px!important;overflow:hidden!important;
+ display:flex!important;flex-direction:column!important;align-items:center!important;
+}
+#home .card .card-icon{
+ height:clamp(55px,8vh,66px)!important;flex:0 0 clamp(55px,8vh,66px)!important;
+ margin:0 0 2px!important;font-size:clamp(43px,12vw,55px)!important;
+}
+#home .card strong{font-size:clamp(14px,4.4vw,17px)!important;line-height:1.15!important}
+#home .card p{
+ font-size:clamp(9px,2.7vw,10px)!important;line-height:1.25!important;
+ margin:3px 0 5px!important;min-height:0!important;max-height:2.5em!important;
+ overflow:hidden!important;text-align:center!important;
+}
+#home .card .card-footer{
+ width:86%!important;min-height:29px!important;height:29px!important;flex:0 0 29px!important;
+ margin-top:auto!important;padding:4px 10px!important;border:1.4px solid #009dff!important;
+ border-radius:22px!important;display:flex!important;align-items:center!important;justify-content:center!important;
+ gap:18px!important;font-size:11px!important;background:linear-gradient(180deg,rgba(0,95,190,.25),rgba(0,12,30,.96))!important;
+}
+#home .card.vip-card .card-footer{border-color:#ffd34c!important}
+#home .info-strip{
+ height:52px!important;min-height:52px!important;padding:6px 10px!important;
+ border-radius:15px!important;gap:7px!important;
+}
+#home .strip-icon{width:34px!important;height:34px!important;flex-basis:34px!important;font-size:26px!important}
+#home .strip-copy strong{font-size:12px!important}
+#home .strip-copy p{font-size:8px!important;margin-top:2px!important;line-height:1.2!important}
+#home .strip-lines{width:30px!important;height:25px!important}
+.bottom-nav{
+ height:calc(66px + env(safe-area-inset-bottom))!important;
+ padding:7px 5px calc(7px + env(safe-area-inset-bottom))!important;
+ border-radius:23px 23px 0 0!important;
+ background:linear-gradient(180deg,rgba(4,17,40,.98),rgba(1,5,15,.99))!important;
+ border:1px solid rgba(0,145,255,.78)!important;border-bottom:0!important;
+ box-shadow:0 -5px 22px rgba(0,140,255,.22),inset 0 1px 9px rgba(0,190,255,.15)!important;
+}
+.nav-btn{font-size:10px!important;gap:3px!important}
+.nav-btn .nav-icon{font-size:23px!important}
+.nav-btn.active{color:#13cfff!important}
+@media(max-width:360px){
+ .brand-name{font-size:12px!important}
+ .vip-button{width:56px!important}
+ #home .card:not(.info-strip){height:158px!important}
+ #home .card .card-icon{height:52px!important;flex-basis:52px!important}
+}
+
 </style>
 </head>
 <body>
@@ -501,7 +578,7 @@ body[data-role-theme="player"] #home .card:not(.vip-card) .card-icon{color:#13cf
  </div>
  <div class="header-actions">
   <button class="vip-button" onclick="navigate('promo')"><span>♛</span> VIP</button>
-  <button class="settings-button" onclick="navigate('settings')" aria-label="Настройки">⚙</button>
+  <button class="settings-button" onclick="openTool('keyboard')" aria-label="Клавиатура">⌨</button>
  </div>
 </header>
 

@@ -3,7 +3,22 @@ import Capacitor
 
 @objc(SharedCommandsPlugin)
 public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
-    private let appGroupIdentifier = "group.com.gtiphonextools.shared"
+    // BariStore appends the Apple Team ID to each App Group it provisions.
+    // The source IPA declares the base group; after signing the actual group is
+    // group.com.gtiphonextools.shared.<TEAM_ID>.
+    private var appGroupIdentifier: String {
+        let base = "group.com.gtiphonextools.shared"
+        let bundleID = Bundle.main.bundleIdentifier ?? ""
+        let prefix = "com.gtiphonextools.app."
+        guard bundleID.hasPrefix(prefix),
+              let teamID = bundleID.split(separator: ".").last,
+              teamID.count == 10,
+              teamID == teamID.uppercased(),
+              teamID.allSatisfy({ $0.isLetter || $0.isNumber }) else {
+            return base
+        }
+        return "\(base).\(teamID)"
+    }
 
     public let identifier = "SharedCommandsPlugin"
     public let jsName = "SharedCommands"

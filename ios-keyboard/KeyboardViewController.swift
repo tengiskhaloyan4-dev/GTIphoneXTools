@@ -2,7 +2,21 @@
 import UIKit
 
 final class KeyboardViewController: UIInputViewController {
-    private let appGroup = "group.com.gtiphonextools.shared"
+    // BariStore provisions App Groups with the Apple Team ID appended.
+    // Resolve the installed identifier from this extension's signed bundle ID.
+    private var appGroup: String {
+        let base = "group.com.gtiphonextools.shared"
+        let bundleID = Bundle.main.bundleIdentifier ?? ""
+        let prefix = "com.gtiphonextools.app."
+        guard bundleID.hasPrefix(prefix),
+              let teamID = bundleID.split(separator: ".").last,
+              teamID.count == 10,
+              teamID == teamID.uppercased(),
+              teamID.allSatisfy({ $0.isLetter || $0.isNumber }) else {
+            return base
+        }
+        return "\(base).\(teamID)"
+    }
 
     private let categoryTabs: [(String, String)] = [
         ("Обычный", "commands"),

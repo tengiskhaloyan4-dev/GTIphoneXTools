@@ -64,13 +64,31 @@ function suggestedAnswer(text){
 }
 function parseIncomingReport(line,createdAt=Date.now()){
  const text=String(line||"").trim();
- const m=text.match(/(?:приш[её]л[оа]?\s+)?(?:новый\s+)?репорт\s+от\s+игрока\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\s*\(?\s*(\d{1,12})\s*\)?\s*[:：-]\s*(.+)$/i)
-  || text.match(/(?:приш[её]л[оа]?\s+)?(?:новый\s+)?репорт\s+от\s+игрока\s*\(?\s*(\d{1,12})\s*\)?\s*[:：-]\s*(.+)$/i)
-  || text.match(/репорт\s*\(?\s*(\d{1,12})\s*\)?\s*[:：-]\s*(.+)$/i);
- if(!m)return null;
- const hasNickname=m.length===4;
- const nickname=hasNickname?m[1]:"Игрок";
- const id=hasNickname?m[2]:m[1],body=(hasNickname?m[3]:m[2]).trim();if(!body)return null;
+ const matches=[
+  text.match(/(?:приш[её]л[оа]?\\s+)?(?:новый\\s+)?репорт\\s+от\\s+игрока\\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\\s*\\(?\\s*(\\d{1,12})\\s*\\)?\\s*[:：-]\\s*(.+)$/i),
+  text.match(/(?:новый\\s+)?репорт\\s+от\\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\\s*\\[(\\d{1,12})\\]\\s*[:：-]\\s*(.+)$/i),
+  text.match(/(?:приш[её]л[оа]?\\s+)?(?:новый\\s+)?репорт\\s+от\\s+игрока\\s*\\(?\\s*(\\d{1,12})\\s*\\)?\\s*[:：-]\\s*(.+)$/i),
+  text.match(/репорт\\s*\\(?\\s*(\\d{1,12})\\s*\\)?\\s*[:：-]\\s*(.+)$/i)
+ ];
+ let m=matches.find(Boolean), nickname="Игрок", id="", body="";
+ if(m){
+  if(m.length===4){nickname=m[1];id=m[2];body=m[3].trim();}
+  else{id=m[1];body=m[2].trim();}
+ }else{
+  const rules=Array.isArray(chatTrackerConfig.patterns.report)?chatTrackerConfig.patterns.report:[];
+  const lower=text.toLocaleLowerCase("ru");
+  if(!rules.some(rule=>rule&&lower.includes(String(rule).toLocaleLowerCase("ru"))))return null;
+  const idMatch=text.match(/(?:ID\\s*[:#]?\\s*|#|\\[|\\()?(\\d{1,12})(?:\\]|\\))?/i);
+  if(!idMatch)return null;
+  id=idMatch[1];
+  const before=text.slice(0,idMatch.index).replace(/репорт|игрока|от/ig," ").trim();
+  const candidate=before.split(/\\s+/).filter(Boolean).pop();
+  if(candidate&&/^[A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё0-9_]{1,23}$/.test(candidate))nickname=candidate;
+  const delimiter=text.search(/[:：-]/);
+  if(delimiter>=0)body=text.slice(delimiter+1).trim();
+  else body=text.slice(idMatch.index+idMatch[0].length).trim();
+ }
+ if(!id||!body)return null;
  return {nickname,id,text:body,answer:suggestedAnswer(body),kind:classifyReport(body),createdAt,dismissed:false};
 }
 function addTrackerReport(report){

@@ -342,8 +342,18 @@ function renderChatTrackerSettings(container){
  broadcastButton.onclick=async()=>{
   const native=window.Capacitor?.Plugins?.SharedCommands;
   if(!native||typeof native.showBroadcastPicker!=="function"){showMessage("Нативный модуль ReplayKit отсутствует. Установи IPA со встроенным расширением.");return;}
-  try{await native.showBroadcastPicker();showMessage("Открылось системное окно трансляции. Выбери GT Screen Tracker и нажми «Начать трансляцию».");}
-  catch(e){showMessage("Не удалось открыть трансляцию: "+(e?.message||e));}
+  if(typeof native.setTrackerEnabled!=="function"){showMessage("Нативный модуль не умеет включать распознавание репортов. Установи обновлённую IPA.");return;}
+  try{
+   const enabled=await native.setTrackerEnabled({enabled:true});
+   if(!enabled||enabled.saved!==true||enabled.enabled!==true)throw new Error("iOS не подтвердил включение трекера");
+   chatTrackerConfig.enabled=true;
+   saveChatTrackerConfig();
+   updateChatTrackerSwitch();
+   renderChatTrackerWidget();
+   syncTrackerQuickReplies();
+   await native.showBroadcastPicker();
+   showMessage("Трекер репортов включён. В системном окне выбери GT Screen Tracker и нажми «Начать трансляцию».");
+  }catch(e){showMessage("Не удалось включить трекер или открыть трансляцию: "+(e?.message||e));}
  };
  broadcastCard.appendChild(broadcastButton);
  const broadcastStatus=document.createElement("div");

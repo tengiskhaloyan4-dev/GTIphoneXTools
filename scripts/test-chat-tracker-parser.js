@@ -84,4 +84,40 @@ for (const test of answerCases) {
   if (test.category !== "Не определено") assert.equal(report.answerCategory, test.category);
 }
 
-console.log("Tracker parser tests passed:", cases.length, "+ answer matching:", answerCases.length);
+// Verify that the mapping file is actually bridged into the keyboard and
+// that the keyboard refreshes when the App Group quick-reply list changes.
+const mappingSyncStart = source.indexOf("function syncTrackerQuickReplies(");
+const mappingSyncEnd = source.indexOf("function loadTrackerAnswerMappings(", mappingSyncStart);
+assert.ok(mappingSyncStart >= 0 && mappingSyncEnd > mappingSyncStart, "Quick reply sync function must exist");
+let savedQuickReplies = null;
+const syncSandbox = {
+  trackerAnswerMappings: mappingFile.report_answer_mappings,
+  window: {
+    Capacitor: {
+      Plugins: {
+        SharedCommands: {
+          saveTrackerQuickReplies: ({ json }) => {
+            savedQuickReplies = JSON.parse(json);
+            return Promise.resolve({ saved: true, count: savedQuickReplies.length });
+          },
+        },
+      },
+    },
+  },
+};
+vm.runInNewContext(source.slice(mappingSyncStart, mappingSyncEnd), syncSandbox);
+assert.equal(syncSandbox.syncTrackerQuickReplies(), true);
+assert.ok(Array.isArray(savedQuickReplies), "Quick replies must be sent to the native keyboard bridge");
+assert.ok(savedQuickReplies.length > 0, "At least one usable quick reply must be sent");
+assert.ok(savedQuickReplies.every(item => item.answer && item.name), "Every quick reply must have a title and answer");
+assert.ok(!savedQuickReplies.some(item => ["yes", "no"].includes(item.id)), "Review-required templates must not be sent as automatic quick replies");
+
+const keyboardSource = fs.readFileSync("ios-keyboard/KeyboardViewController.swift", "utf8");
+assert.match(keyboardSource, /lastTrackerQuickReplies/, "Keyboard must track quick-reply payload changes");
+assert.match(keyboardSource, /quickRepliesChanged/, "Keyboard must rebuild after quick replies change");
+assert.match(keyboardSource, /savedTrackerQuickReplies\(\)/, "Replies tab must render saved tracker replies");
+
+const buildScript = fs.readFileSync("scripts/build-ios.js", "utf8");
+assert.match(buildScript, /report-answer-mapping\.json/, "Local iOS builds must package the report-answer mapping file");
+
+console.log("Tracker parser tests passed:", cases.length, "+ answer matching:", answerCases.length, "+ quick reply bridge:", savedQuickReplies.length);

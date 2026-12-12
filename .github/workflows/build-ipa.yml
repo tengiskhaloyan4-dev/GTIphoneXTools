@@ -82,6 +82,21 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$EXT/Info.plist"
           grep -q 'GTBridgeViewController' ios/App/App/Base.lproj/Main.storyboard || grep -R -q 'GTBridgeViewController' ios/App/App
 
+      - name: Embed discoverable App Group entitlements for BariStore
+        run: |
+          APP="build/DerivedData/Build/Products/Release-iphoneos/App.app"
+          EXT="$APP/PlugIns/GTKeyboard.appex"
+          # The IPA is distributed unsigned for the user's own Apple ID.
+          # An ad-hoc signature carries the declared entitlements in each
+          # Mach-O so BariStore can discover and provision the App Group.
+          # BariStore then replaces this temporary signature with its profile.
+          codesign --force --deep --sign - --entitlements ios-native/App.entitlements "$APP"
+          codesign --verify --deep --strict "$APP"
+          codesign -d --entitlements :- "$APP" > /tmp/app-entitlements.plist 2>&1
+          codesign -d --entitlements :- "$EXT" > /tmp/keyboard-entitlements.plist 2>&1
+          grep -Fq 'group.com.gtiphonextools.shared' /tmp/app-entitlements.plist
+          grep -Fq 'group.com.gtiphonextools.shared' /tmp/keyboard-entitlements.plist
+
       - name: Package IPA
         run: |
           mkdir -p build/Payload

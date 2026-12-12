@@ -13,6 +13,7 @@ let chatTrackerConfig = {
 let chatTrackerStats = { date: "", answered: 0, punishments: 0, forms: 0, seen: [] };
 let trackerReportQueue = [];
 let trackerBroadcastPollTimer = null;
+let trackerAnswerMappings = [];
 
 function trackerToday(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");}
 function loadChatTrackerConfig(){
@@ -65,12 +66,57 @@ function classifyReport(text){
  if(/оскорб|мат|угрож/.test(t))return "abuse";
  return "general";
 }
+function normalizeTrackerMatchText(value){
+ return String(value||"").toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/[^\p{L}\p{N}]+/gu," ").replace(/\s+/g," ").trim();
+}
+function loadTrackerAnswerMappings(){
+ const apply=data=>{
+  const list=Array.isArray(data?.report_answer_mappings)?data.report_answer_mappings:[];
+  trackerAnswerMappings=list.filter(x=>x&&typeof x.answer==="string"&&Array.isArray(x.triggers)&&x.triggers.length);
+  try{localStorage.setItem("gtiTrackerAnswerMappings",JSON.stringify(trackerAnswerMappings));}catch(e){}
+  trackerReportQueue=trackerReportQueue.map(report=>{
+   const match=matchTrackerReportAnswer(report.text);
+   return match?{...report,answer:match.answer,answerName:match.answer_name||match.category,answerCategory:match.category,answerConfidence:match.confidence}:report;
+  });
+  saveTrackerQueue();syncTrackerReportToKeyboard();
+ };
+ try{
+  const cached=JSON.parse(localStorage.getItem("gtiTrackerAnswerMappings")||"[]");
+  if(Array.isArray(cached)&&cached.length)trackerAnswerMappings=cached;
+ }catch(e){}
+ return fetch("./templates/report-answer-mapping.json",{cache:"no-cache"})
+  .then(response=>{if(!response.ok)throw new Error("HTTP "+response.status);return response.json();})
+  .then(apply)
+  .catch(error=>{if(!trackerAnswerMappings.length)console.warn("Report answer mapping unavailable:",error);});
+}
+function matchTrackerReportAnswer(text){
+ const normalized=normalizeTrackerMatchText(text);
+ if(!normalized||!trackerAnswerMappings.length)return null;
+ const matches=[];
+ for(const item of trackerAnswerMappings){
+  if(item.review_required)continue;
+  let best=0;
+  for(const trigger of item.triggers){
+   const phrase=normalizeTrackerMatchText(trigger);
+   if(!phrase||!normalized.includes(phrase))continue;
+   const words=phrase.split(" ").filter(Boolean).length;
+   const score=Math.min(0.99,0.72+Math.max(0,words-1)*0.045+Math.min(phrase.length,30)*0.0015);
+   if(score>best)best=score;
+  }
+  if(best>=0.72)matches.push({...item,confidence:best});
+ }
+ matches.sort((a,b)=>b.confidence-a.confidence);
+ if(!matches.length)return null;
+ const winner=matches[0];
+ if(matches[1]&&winner.confidence-matches[1].confidence<0.08)return null;
+ return winner;
+}
 function suggestedAnswer(text){
+ const match=matchTrackerReportAnswer(text);
+ if(match)return match.answer;
  const kind=classifyReport(text);
- if(kind==="help")return "Приветствую, спешу на помощь!";
- if(kind==="cheat")return "Приветствую! Спасибо за информацию, проверю.";
- if(kind==="abuse")return "Приветствую! Рассмотрю Ваше обращение.";
- return "Приветствую! Сейчас рассмотрю Ваш репорт.";
+ if(kind==="help"||kind==="cheat"||kind==="abuse")return "Приветствую, уточните ваш вопрос/жалобу.";
+ return "Приветствую, уточните ваш вопрос/жалобу.";
 }
 function parseIncomingReport(line,createdAt=Date.now()){
  const text=String(line||"").trim();
@@ -99,7 +145,8 @@ function parseIncomingReport(line,createdAt=Date.now()){
   else body=text.slice(idMatch.index+idMatch[0].length).trim();
  }
  if(!id||!body)return null;
- return {nickname,id,text:body,answer:suggestedAnswer(body),kind:classifyReport(body),createdAt,dismissed:false};
+ const answerMatch=matchTrackerReportAnswer(body);
+ return {nickname,id,text:body,answer:answerMatch?answerMatch.answer:suggestedAnswer(body),answerName:answerMatch?(answerMatch.answer_name||answerMatch.category):"Уточнение",answerCategory:answerMatch?.category||"Не определено",answerConfidence:answerMatch?.confidence||0,kind:classifyReport(body),createdAt,dismissed:false};
 }
 function addTrackerReport(report){
  const fingerprint=v=>String(v||"").toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/[^\p{L}\p{N}]+/gu," ").trim();
@@ -308,3 +355,4 @@ function renderChatTrackerSettings(container){
  },2000);
 }
 loadChatTrackerConfig();
+loadTrackerAnswerMappings();

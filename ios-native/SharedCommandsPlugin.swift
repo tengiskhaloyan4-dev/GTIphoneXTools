@@ -48,6 +48,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "requestTrackerNotifications", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "notifyTrackerReport", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveTrackerPatterns", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setTrackerEnabled", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getSyncStatus", returnType: CAPPluginReturnPromise)
     ]
 
@@ -121,6 +122,17 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.resolve(["authorized": granted])
             }
         }
+    }
+
+    @objc func setTrackerEnabled(_ call: CAPPluginCall) {
+        guard let defaults = sharedDefaults() else {
+            call.reject("App Group is unavailable")
+            return
+        }
+        let enabled = call.getBool("enabled") ?? false
+        defaults.set(enabled, forKey: "gtiTrackerEnabled")
+        defaults.synchronize()
+        call.resolve(["saved": true, "enabled": enabled])
     }
 
     @objc func saveTrackerPatterns(_ call: CAPPluginCall) {

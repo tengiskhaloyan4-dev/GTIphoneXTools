@@ -11,6 +11,7 @@ on:
       - 'index.html'
       - 'chat-tracker.js'
       - 'chat-tracker.json'
+      - 'templates/**'
       - 'package.json'
       - 'capacitor.config.json'
       - 'assets/**'
@@ -68,6 +69,8 @@ jobs:
           cp index.html www/index.html
           cp chat-tracker.js www/chat-tracker.js
           cp chat-tracker.json www/chat-tracker.json
+          mkdir -p www/templates
+          cp templates/report-answer-mapping.json www/templates/report-answer-mapping.json
           mkdir -p www/assets
           cp assets/GTIphoneXTools-AppIcon.jpg www/assets/GTIphoneXTools-AppIcon.jpg
 

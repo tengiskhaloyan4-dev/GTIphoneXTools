@@ -5,17 +5,7 @@ import UserNotifications
 
 @objc(SharedCommandsPlugin)
 public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
-    // BariStore appends the Apple Team ID to each App Group it provisions.
-    // The source IPA declares the base group; after signing the actual group is
-    // group.com.gtiphonextools.shared.<TEAM_ID>.
-    private var appGroupIdentifier: String {
-        if let task = SecTaskCreateFromSelf(nil),
-           let groups = SecTaskCopyValueForEntitlement(task, "com.apple.security.application-groups" as CFString, nil) as? [String],
-           let group = groups.first(where: { $0.hasPrefix("group.com.gtiphonextools.shared") }) {
-            return group
-        }
-        return "group.com.gtiphonextools.shared"
-    }
+    private let appGroupIdentifier = "group.com.gtiphonextools.shared"
 
     public let identifier = "SharedCommandsPlugin"
     public let jsName = "SharedCommands"

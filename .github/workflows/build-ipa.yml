@@ -126,6 +126,15 @@ jobs:
           test -n "$(/usr/bin/unzip -Z1 GTIphoneXTools.ipa | grep '^Payload/App.app/Info.plist$')"
           test -n "$(/usr/bin/unzip -Z1 GTIphoneXTools.ipa | grep '^Payload/App.app/PlugIns/GTKeyboard.appex/Info.plist$')"
 
+      - name: Upload IPA for device testing
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: GTIphoneXTools-unsigned-IPA
+          path: build/GTIphoneXTools.ipa
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Publish permanent IPA download
         if: github.ref == 'refs/heads/main'
         env:

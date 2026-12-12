@@ -8,11 +8,14 @@ final class KeyboardViewController: UIInputViewController {
         let base = "group.com.gtiphonextools.shared"
         let bundleID = Bundle.main.bundleIdentifier ?? ""
         let prefix = "com.gtiphonextools.app."
-        guard bundleID.hasPrefix(prefix),
-              let teamID = bundleID.split(separator: ".").last,
-              teamID.count == 10,
-              teamID == teamID.uppercased(),
-              teamID.allSatisfy({ $0.isLetter || $0.isNumber }) else {
+        let suffix = bundleID.hasPrefix(prefix)
+            ? bundleID.dropFirst(prefix.count).split(separator: ".")
+            : []
+        guard let teamID = suffix.first(where: { component in
+            component.count == 10 &&
+            component == component.uppercased() &&
+            component.allSatisfy({ $0.isLetter || $0.isNumber })
+        }) else {
             return base
         }
         return "\(base).\(teamID)"
@@ -41,10 +44,11 @@ final class KeyboardViewController: UIInputViewController {
     private var smartFieldIndex = 0
     private var smartInput = ""
     private var pendingSpectateID: String?
-    private var keyboardHeight: CGFloat = 220
+    private var keyboardHeight: CGFloat = 225
     private var adminLevel: Int = 1
     private var keyboardHeightConstraint: NSLayoutConstraint?
     private var sharedSettingsTimer: Timer?
+    private var lastSyncDiagnostic = ""
     private var lastSharedCommands = ""
     private var lastTrackerReport = ""
     private var trackerReport: [String: Any]?
@@ -115,20 +119,26 @@ final class KeyboardViewController: UIInputViewController {
             let defaults = hasSharedContainer
                 ? UserDefaults(suiteName: self.appGroup)
                 : nil
-            let commands = defaults?.string(forKey: "commands") ?? ""
-            let height = defaults?.integer(forKey: "keyboardHeight") ?? 220
-            let storedLevel = defaults?.integer(forKey: "adminLevel") ?? 1
+            guard hasSharedContainer, let defaults else {
+                self.logSyncDiagnostic(
+                    "App Group container unavailable: bundle=\(Bundle.main.bundleIdentifier ?? "unknown"), group=\(self.appGroup)"
+                )
+                return
+            }
+            let commands = defaults.string(forKey: "commands") ?? ""
+            let height = defaults.integer(forKey: "keyboardHeight")
+            let storedLevel = defaults.integer(forKey: "adminLevel")
             let normalizedLevel = min(max(storedLevel == 0 ? 1 : storedLevel, 1), 5)
-            let report = defaults?.string(forKey: "trackerReport") ?? ""
+            let report = defaults.string(forKey: "trackerReport") ?? ""
 
             // Confirm to the host app that this keyboard extension read the
             // latest shared payload and settings from the App Group.
             let decodedCommands = commands.data(using: .utf8).flatMap {
                 try? JSONSerialization.jsonObject(with: $0) as? [String: [[String: Any]]]
             }
-            if let defaults,
-               let decodedCommands,
-               let version = defaults.string(forKey: "syncVersion"),
+            let version = defaults.string(forKey: "syncVersion") ?? ""
+            var diagnosticsChanged = false
+            if let decodedCommands,
                !version.isEmpty,
                defaults.string(forKey: "keyboardAckVersion") != version {
                 // Acknowledge only after the extension has successfully
@@ -138,8 +148,41 @@ final class KeyboardViewController: UIInputViewController {
                 defaults.set(version, forKey: "keyboardAckVersion")
                 defaults.set(Date().timeIntervalSince1970, forKey: "keyboardLastReadAt")
                 defaults.set(normalizedLevel, forKey: "keyboardLastReadLevel")
-                defaults.synchronize()
+                diagnosticsChanged = true
             }
+            let readStatus: String
+            if commands.isEmpty {
+                readStatus = "commands_missing"
+            } else if decodedCommands == nil {
+                readStatus = "commands_invalid_json"
+            } else if version.isEmpty {
+                readStatus = "sync_version_missing"
+            } else if defaults.string(forKey: "keyboardAckVersion") == version {
+                readStatus = "acknowledged"
+            } else {
+                readStatus = "payload_read_ack_pending"
+            }
+            let bundleIdentifier = Bundle.main.bundleIdentifier ?? ""
+            if defaults.string(forKey: "keyboardBundleIdentifier") != bundleIdentifier {
+                defaults.set(bundleIdentifier, forKey: "keyboardBundleIdentifier")
+                diagnosticsChanged = true
+            }
+            if defaults.string(forKey: "keyboardAppGroupIdentifier") != self.appGroup {
+                defaults.set(self.appGroup, forKey: "keyboardAppGroupIdentifier")
+                diagnosticsChanged = true
+            }
+            if !defaults.bool(forKey: "keyboardContainerAvailable") {
+                defaults.set(true, forKey: "keyboardContainerAvailable")
+                diagnosticsChanged = true
+            }
+            if defaults.string(forKey: "keyboardLastReadStatus") != readStatus {
+                defaults.set(readStatus, forKey: "keyboardLastReadStatus")
+                diagnosticsChanged = true
+            }
+            if diagnosticsChanged { defaults.synchronize() }
+            self.logSyncDiagnostic(
+                "Read stage=\(readStatus), bundle=\(bundleIdentifier), group=\(self.appGroup), commands=\(decodedCommands?.values.reduce(0) { $0 + $1.count } ?? 0)"
+            )
 
             let reportChanged = report != self.lastTrackerReport
 
@@ -149,8 +192,8 @@ final class KeyboardViewController: UIInputViewController {
             }
 
             let normalizedHeight = min(
-                max(height == 0 ? 220 : height, 150),
-                240
+                max(height == 0 || height == 220 ? 225 : height, 150),
+                225
             )
 
             let heightChanged =
@@ -184,11 +227,17 @@ final class KeyboardViewController: UIInputViewController {
         trackerReport = decodeTrackerReport(report)
     }
 
+    private func logSyncDiagnostic(_ message: String) {
+        guard message != lastSyncDiagnostic else { return }
+        lastSyncDiagnostic = message
+        NSLog("GTIphonexTools keyboard sync: %@", message)
+    }
+
     private func applySavedKeyboardHeight() {
         let saved = UserDefaults(suiteName: appGroup)?
-            .integer(forKey: "keyboardHeight") ?? 220
+            .integer(forKey: "keyboardHeight") ?? 225
 
-        keyboardHeight = CGFloat(min(max(saved == 0 || saved == 170 || saved == 185 ? 220 : saved, 150), 240))
+        keyboardHeight = CGFloat(min(max(saved == 0 || saved == 170 || saved == 185 || saved == 220 || saved == 235 ? 225 : saved, 150), 225))
 
         if let constraint = keyboardHeightConstraint {
             constraint.constant = keyboardHeight
@@ -206,7 +255,7 @@ final class KeyboardViewController: UIInputViewController {
         }
 
         preferredContentSize = CGSize(
-            width: view.bounds.width,
+            width: 440,
             height: keyboardHeight
         )
 
@@ -415,48 +464,47 @@ final class KeyboardViewController: UIInputViewController {
             return
         }
 
-        if let report = trackerReport,
-           let playerID = report["id"] as? String,
-           let reportText = report["text"] as? String {
+        if selectedCategory == "replies" {
+            if let report = trackerReport,
+               let playerID = report["id"] as? String,
+               let reportText = report["text"] as? String {
+                let nickname = report["nickname"] as? String ?? "Игрок"
+                let banner = UILabel()
+                banner.numberOfLines = 2
+                banner.text = "[🟢 активный репорт]: \(nickname) \(playerID) : \(reportText)"
+                banner.textColor = .white
+                banner.font = .systemFont(ofSize: 11, weight: .semibold)
+                banner.backgroundColor = UIColor(red: 0.08, green: 0.48, blue: 0.25, alpha: 1)
+                banner.layer.cornerRadius = 7
+                banner.clipsToBounds = true
+                banner.textAlignment = .center
+                stack.addArrangedSubview(banner)
 
-            let banner = UILabel()
-            banner.numberOfLines = 2
-            banner.text = "🟢 Новый репорт от игрока (\(playerID)): \(reportText)"
-            banner.textColor = .white
-            banner.font = .systemFont(
-                ofSize: 11, weight: .semibold
-            )
-            banner.backgroundColor = UIColor(
-                red: 0.08, green: 0.48, blue: 0.25, alpha: 1
-            )
-            banner.layer.cornerRadius = 7
-            banner.clipsToBounds = true
-            banner.textAlignment = .center
-            stack.addArrangedSubview(banner)
-
-            let suggestions = UIStackView()
-            suggestions.axis = .horizontal
-            suggestions.spacing = 5
-            suggestions.distribution = .fillEqually
-
-            let answer = report["answer"] as? String
-                ?? "Приветствую! Сейчас рассмотрю Ваш репорт."
-
-            let ansButton = makeTrackerKey(
-                "/ans \(playerID) \(answer)"
-            ) { [weak self] in
-                self?.insertTrackerCommand("/ans \(playerID) \(answer)")
+                let suggestions = UIStackView()
+                suggestions.axis = .horizontal
+                suggestions.spacing = 5
+                suggestions.distribution = .fillEqually
+                let answer = report["answer"] as? String ?? "Приветствую! Сейчас рассмотрю Ваш репорт."
+                let ansButton = makeTrackerKey("Ответ: \(answer)") { [weak self] in
+                    self?.insertTrackerCommand("/ans \(playerID) \(answer)")
+                }
+                let specButton = makeTrackerKey("/sp \(playerID)") { [weak self] in
+                    self?.insertTrackerCommand("/sp \(playerID)")
+                }
+                suggestions.addArrangedSubview(ansButton)
+                suggestions.addArrangedSubview(specButton)
+                stack.addArrangedSubview(suggestions)
+            } else {
+                let empty = UILabel()
+                empty.text = "[🔴 нет активных репортов]"
+                empty.textColor = .white
+                empty.font = .systemFont(ofSize: 11, weight: .bold)
+                empty.textAlignment = .center
+                empty.backgroundColor = UIColor(red: 0.48, green: 0.08, blue: 0.12, alpha: 1)
+                empty.layer.cornerRadius = 7
+                empty.clipsToBounds = true
+                stack.addArrangedSubview(empty)
             }
-
-            let specButton = makeTrackerKey(
-                "/sp \(playerID)"
-            ) { [weak self] in
-                self?.insertTrackerCommand("/sp \(playerID)")
-            }
-
-            suggestions.addArrangedSubview(ansButton)
-            suggestions.addArrangedSubview(specButton)
-            stack.addArrangedSubview(suggestions)
         }
 
         let fields = UIStackView()
@@ -495,82 +543,89 @@ final class KeyboardViewController: UIInputViewController {
 
         stack.addArrangedSubview(fields)
 
+        // Render saved commands in a three-column grid on every category.
+        // The vertical scroll view keeps every button reachable when a category
+        // contains more than the two visible rows.
         let commandsScroll = UIScrollView()
-        commandsScroll.showsVerticalScrollIndicator = false
-        commandsScroll.showsHorizontalScrollIndicator = true
-        commandsScroll.alwaysBounceHorizontal = true
-        // Give command buttons enough vertical space to remain visible and tappable.
-        commandsScroll.heightAnchor.constraint(
-            equalToConstant: 34
-        ).isActive = true
+        commandsScroll.showsVerticalScrollIndicator = true
+        commandsScroll.showsHorizontalScrollIndicator = false
+        commandsScroll.alwaysBounceVertical = true
+        commandsScroll.heightAnchor.constraint(equalToConstant: 76).isActive = true
 
-        let commands = UIStackView()
-        commands.axis = .horizontal
-        commands.spacing = 6
-        commands.translatesAutoresizingMaskIntoConstraints = false
-        commandsScroll.addSubview(commands)
+        let commandsGrid = UIStackView()
+        commandsGrid.axis = .vertical
+        commandsGrid.spacing = 5
+        commandsGrid.translatesAutoresizingMaskIntoConstraints = false
+        commandsScroll.addSubview(commandsGrid)
 
         NSLayoutConstraint.activate([
-            commands.leadingAnchor.constraint(
-                equalTo: commandsScroll.contentLayoutGuide.leadingAnchor
-            ),
-            commands.trailingAnchor.constraint(
-                equalTo: commandsScroll.contentLayoutGuide.trailingAnchor
-            ),
-            commands.topAnchor.constraint(
-                equalTo: commandsScroll.contentLayoutGuide.topAnchor
-            ),
-            commands.bottomAnchor.constraint(
-                equalTo: commandsScroll.contentLayoutGuide.bottomAnchor
-            ),
-            commands.heightAnchor.constraint(
-                equalTo: commandsScroll.frameLayoutGuide.heightAnchor
-            )
+            commandsGrid.leadingAnchor.constraint(equalTo: commandsScroll.contentLayoutGuide.leadingAnchor),
+            commandsGrid.trailingAnchor.constraint(equalTo: commandsScroll.contentLayoutGuide.trailingAnchor),
+            commandsGrid.topAnchor.constraint(equalTo: commandsScroll.contentLayoutGuide.topAnchor),
+            commandsGrid.bottomAnchor.constraint(equalTo: commandsScroll.contentLayoutGuide.bottomAnchor),
+            commandsGrid.widthAnchor.constraint(equalTo: commandsScroll.frameLayoutGuide.widthAnchor)
         ])
 
-        for item in savedCommands() {
-            let name = item["name"] as? String ?? "Кнопка"
+        var commandRow: UIStackView?
+        var commandCount = 0
 
-            let button = makeKey(name, special: true) { [weak self] in
-                self?.runCommand(item)
+        func addCommandButton(_ button: UIButton) {
+            if commandCount % 3 == 0 {
+                let row = UIStackView()
+                row.axis = .horizontal
+                row.spacing = 5
+                row.distribution = .fillEqually
+                row.heightAnchor.constraint(equalToConstant: 33).isActive = true
+                commandsGrid.addArrangedSubview(row)
+                commandRow = row
             }
-
-            button.titleLabel?.font = .systemFont(
-                ofSize: 11, weight: .semibold
-            )
-
-            button.widthAnchor.constraint(
-                greaterThanOrEqualToConstant: 72
-            ).isActive = true
-
-            commands.addArrangedSubview(button)
+            commandRow?.addArrangedSubview(button)
+            commandCount += 1
         }
 
-        if let playerID = pendingSpectateID {
-            let spec = makeKey(
-                "/sp \(playerID)",
-                special: true
-            ) { [weak self] in
-                guard let self else { return }
+        // Quick-reply buttons must remain hidden until a report is detected.
+        // Other keyboard categories continue to show their saved commands.
+        if selectedCategory != "replies" || trackerReport != nil {
+            for item in savedCommands() {
+                let name = item["name"] as? String ?? "Кнопка"
+                let button = makeKey(name, special: true) { [weak self] in
+                    self?.runCommand(item)
+                }
+                button.titleLabel?.font = .systemFont(ofSize: 11, weight: .semibold)
+                button.titleLabel?.numberOfLines = 2
+                button.titleLabel?.lineBreakMode = .byWordWrapping
+                button.titleLabel?.textAlignment = .center
+                button.titleLabel?.adjustsFontSizeToFitWidth = true
+                button.titleLabel?.minimumScaleFactor = 0.72
+                addCommandButton(button)
+            }
+        }
 
+        if (selectedCategory != "replies" || trackerReport != nil),
+           let playerID = pendingSpectateID {
+            let spec = makeKey("/sp \(playerID)", special: true) { [weak self] in
+                guard let self else { return }
                 self.textDocumentProxy.insertText("/sp \(playerID)")
                 self.pendingSpectateID = nil
                 self.buildKeyboard()
             }
-
-            spec.widthAnchor.constraint(
-                greaterThanOrEqualToConstant: 86
-            ).isActive = true
-
-            commands.addArrangedSubview(spec)
+            addCommandButton(spec)
         }
 
-        if commands.arrangedSubviews.isEmpty {
+        if commandCount == 0 && selectedCategory != "replies" {
             let hint = UILabel()
             hint.text = "Нет кнопок в этой категории"
             hint.textColor = UIColor(white: 0.68, alpha: 1)
             hint.font = .systemFont(ofSize: 11)
-            commands.addArrangedSubview(hint)
+            hint.textAlignment = .center
+            hint.heightAnchor.constraint(equalToConstant: 33).isActive = true
+            commandsGrid.addArrangedSubview(hint)
+        } else if let lastRow = commandRow, commandCount % 3 != 0 {
+            while lastRow.arrangedSubviews.count < 3 {
+                let spacer = UIView()
+                spacer.isUserInteractionEnabled = false
+                lastRow.addArrangedSubview(spacer)
+            }
         }
 
         stack.addArrangedSubview(commandsScroll)

@@ -175,36 +175,238 @@ body[data-role-theme] .danger{border-color:var(--role-border)!important}
 .avatar img,.home-avatar img{aspect-ratio:1/1}
 
 </style>
+<style id="gti-cyber-redesign">
+:root{
+ --bg:#020611;--panel:#061329;--blue:#008cff;--cyan:#00cfff;
+ --gold:#ffc52e;--text:#fff;--muted:#a9b9d5;--online:#00d889;
+ --header-h:64px;
+}
+*{ -webkit-tap-highlight-color:transparent }
+html{background:var(--bg)}
+body{
+ --red:var(--cyan)!important;--purple:var(--blue)!important;
+ --bg:var(--bg)!important;--card:rgba(6,19,41,.96)!important;
+ background:
+  radial-gradient(circle at 50% -10%,rgba(0,140,255,.10),transparent 34%),
+  linear-gradient(180deg,#020611 0%,#030817 58%,#020611 100%) !important;
+ color:var(--text)!important;
+ min-height:100dvh;
+}
+body:before,body:after{display:none!important}
+button,input,select,textarea{border-radius:12px}
+.status-bar{
+ height:calc(24px + env(safe-area-inset-top));
+ padding:env(safe-area-inset-top) 18px 0;
+ display:flex;align-items:flex-end;justify-content:space-between;
+ background:#020611;font-size:12px;font-weight:800;color:#fff;
+ position:relative;z-index:30;
+}
+.status-time{letter-spacing:.2px}
+.status-icons{display:flex;align-items:center;gap:6px;padding-bottom:1px}
+.status-icons i{display:block;width:16px;height:8px;border:1.5px solid #fff;border-radius:2px;position:relative}
+.status-icons i:after{content:"";position:absolute;right:-3px;top:2px;width:2px;height:3px;background:#fff;border-radius:1px}
+header{
+ height:var(--header-h)!important;padding:8px 14px!important;
+ background:linear-gradient(180deg,rgba(3,10,24,.98),rgba(3,12,28,.94))!important;
+ border-bottom:1px solid rgba(0,140,255,.30)!important;
+ box-shadow:0 5px 24px rgba(0,140,255,.09)!important;
+ backdrop-filter:blur(18px)!important;
+}
+.brand{display:flex;align-items:center;gap:9px;min-width:0}
+.brand{cursor:pointer}
+.brand-mark{
+ width:48px;height:48px;position:relative;flex:0 0 48px;
+ border:1.5px solid var(--cyan);border-radius:12px;
+ display:grid;place-items:center;
+ background:linear-gradient(145deg,#0b1d3c,#030919);
+ box-shadow:0 0 12px rgba(0,207,255,.38),inset 0 0 10px rgba(0,140,255,.25);
+ font-size:14px;font-weight:950;letter-spacing:-1.5px;
+}
+.brand-mark:before,.brand-mark:after{content:"";position:absolute;width:8px;height:8px;border-color:var(--cyan)}
+.brand-mark:before{left:-3px;top:-3px;border-left:2px solid;border-top:2px solid}
+.brand-mark:after{right:-3px;bottom:-3px;border-right:2px solid;border-bottom:2px solid}
+.brand-mark .mini-crown{position:absolute;top:-8px;right:-4px;color:var(--gold);font-size:15px;text-shadow:0 0 8px var(--gold)}
+.brand-copy{min-width:0}
+.brand-name{font-size:17px;line-height:1;font-weight:950;white-space:nowrap;letter-spacing:-.5px}
+.brand-name span{color:var(--cyan);text-shadow:0 0 10px var(--cyan)}
+.online{background:transparent!important;border:0!important;padding:0!important;margin-top:6px;font-size:10px!important;color:var(--muted)}
+.online i{width:7px!important;height:7px!important;background:var(--online)!important;box-shadow:0 0 9px var(--online)!important}
+.header-actions{display:flex;gap:7px;align-items:center}
+.vip-button,.settings-button{
+ height:40px;border:1px solid!important;border-radius:11px!important;
+ display:flex;align-items:center;justify-content:center;
+}
+.vip-button{width:62px;background:linear-gradient(145deg,#3a2a09,#151104)!important;border-color:var(--gold)!important;color:var(--gold)!important;gap:4px;font-size:11px;font-weight:900;box-shadow:0 0 12px rgba(255,197,46,.18)}
+.settings-button{width:40px;background:linear-gradient(145deg,#10294e,#061329)!important;border-color:var(--blue)!important;color:var(--cyan)!important;font-size:18px;box-shadow:0 0 12px rgba(0,140,255,.20)}
+main{max-width:560px!important;padding:10px 12px calc(84px + env(safe-area-inset-bottom))!important}
+.hero{
+ min-height:210px!important;border-radius:18px!important;overflow:hidden!important;
+ align-items:flex-end!important;padding:34px 12px 24px!important;
+ border:1.5px solid rgba(0,207,255,.88)!important;
+ background:
+  linear-gradient(180deg,rgba(1,8,20,.05),rgba(2,7,18,.82)),
+  linear-gradient(135deg,rgba(0,207,255,.10),transparent 35%,rgba(0,140,255,.08)),
+  radial-gradient(ellipse at 50% 88%,#064b78 0%,#061329 42%,#020611 72%)!important;
+ box-shadow:0 0 18px rgba(0,207,255,.22),inset 0 0 18px rgba(0,140,255,.12)!important;
+ position:relative;
+}
+.hero:before{
+ content:"";position:absolute;left:-8%;right:-8%;bottom:-18px;height:58%;
+ background:
+  linear-gradient(175deg,transparent 46%,rgba(0,207,255,.34) 47%,transparent 49%) 0 100%/55% 100%,
+  linear-gradient(7deg,transparent 48%,rgba(0,207,255,.18) 49%,transparent 51%) 100% 100%/58% 100%;
+ opacity:.8;
+}
+.hero:after{
+ content:"";position:absolute;right:8%;bottom:12%;width:88px;height:34px;
+ border-radius:55% 20% 18% 25%;background:#02040a;
+ border:1px solid rgba(0,207,255,.45);
+ box-shadow:0 12px 18px rgba(0,207,255,.22),inset 0 -7px 10px rgba(0,140,255,.12);
+ transform:skewX(-10deg);opacity:.95;
+}
+.hero-content{position:relative;z-index:2}
+.hero-crown{display:block;color:var(--gold);font-size:24px;line-height:.8;margin-bottom:10px;text-shadow:0 0 12px var(--gold)}
+.hero-brand{font-size:28px!important;letter-spacing:-1.2px;text-shadow:0 3px 12px #000,0 0 14px rgba(255,255,255,.12)!important}
+.hero-brand span{color:var(--cyan)!important;text-shadow:0 0 14px var(--cyan)!important}
+.hero-sub{color:#d3e2f5!important;font-size:9px!important;letter-spacing:2.1px!important;margin-top:8px!important}
+.banner-building{position:absolute;bottom:34%;width:10px;height:54px;background:#07152a;border:1px solid rgba(0,207,255,.18);z-index:1}
+.banner-building.b1{left:12%;height:62px}.banner-building.b2{left:20%;height:38px}.banner-building.b3{right:15%;height:68px}.banner-building.b4{right:24%;height:44px}
+.home-profile{display:none!important}
+.section-title{display:none!important}
+.grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;margin-top:10px!important}
+.card{
+ min-height:128px!important;padding:12px!important;border-radius:15px!important;
+ background:linear-gradient(145deg,rgba(9,27,54,.96),rgba(3,9,21,.98))!important;
+ border:1px solid rgba(0,140,255,.72)!important;
+ box-shadow:0 0 12px rgba(0,140,255,.12),inset 0 0 16px rgba(0,140,255,.05)!important;
+ display:flex;flex-direction:column;align-items:flex-start;text-align:left!important;
+ transition:transform .16s ease,box-shadow .16s ease!important;
+}
+.card:active{transform:scale(.975)!important;box-shadow:0 0 18px rgba(0,207,255,.30)!important}
+.card.vip-card{background:linear-gradient(145deg,#181204,#050711)!important;border-color:var(--gold)!important;box-shadow:0 0 14px rgba(255,197,46,.16)!important}
+.card .card-icon{width:44px;height:44px;display:grid;place-items:center;margin:0 0 7px;font-size:30px;color:var(--cyan);filter:drop-shadow(0 0 7px rgba(0,207,255,.65))}
+.card.vip-card .card-icon{color:var(--gold);filter:drop-shadow(0 0 7px rgba(255,197,46,.60))}
+.card strong{font-size:14px!important}
+.card p{font-size:10px!important;color:var(--muted)!important;margin-top:3px!important}
+.card-footer{width:100%;margin-top:auto;padding-top:8px;border-top:1px solid rgba(0,140,255,.16);display:flex;justify-content:space-between;align-items:center;color:var(--cyan);font-size:10px;font-weight:850}
+.vip-card .card-footer{border-top-color:rgba(255,197,46,.20);color:var(--gold)}
+.info-strip{
+ grid-column:span 2!important;min-height:68px!important;border-radius:15px!important;
+ display:flex!important;align-items:center!important;justify-content:flex-start!important;
+ padding:10px 12px!important;text-align:left!important;
+ background:linear-gradient(100deg,rgba(5,18,38,.98),rgba(3,9,21,.98))!important;
+ border:1px solid rgba(0,140,255,.64)!important;
+ box-shadow:0 0 12px rgba(0,140,255,.10)!important;
+}
+.strip-icon{width:46px;height:46px;flex:0 0 46px;display:grid;place-items:center;font-size:30px;color:var(--cyan);text-shadow:0 0 10px var(--cyan)}
+.strip-copy strong{display:block!important;font-size:14px!important;color:var(--cyan)}
+.strip-copy p{margin-top:4px!important;font-size:9px!important}
+.strip-lines{margin-left:auto;width:40px;height:34px;transform:skewX(-18deg);background:repeating-linear-gradient(90deg,var(--cyan) 0 3px,transparent 3px 9px);opacity:.70}
+.bottom-nav{
+ height:calc(68px + env(safe-area-inset-bottom))!important;
+ padding:7px 4px calc(7px + env(safe-area-inset-bottom))!important;
+ background:rgba(2,6,17,.97)!important;
+ border-top:1px solid rgba(0,207,255,.58)!important;
+ box-shadow:0 -5px 22px rgba(0,140,255,.10)!important;
+ backdrop-filter:blur(20px)!important;
+}
+.nav-btn{color:#7f91ac!important;font-size:9px!important;gap:2px!important}
+.nav-btn .nav-icon{font-size:19px!important;filter:none}
+.nav-btn.active{color:var(--cyan)!important;text-shadow:0 0 10px var(--cyan)!important}
+.nav-btn.active.vip-nav{color:var(--gold)!important;text-shadow:0 0 10px var(--gold)!important}
+.topbar{margin:2px 0 12px!important}
+.screen-title{font-size:17px!important;color:#fff}
+.back{color:var(--cyan)!important}
+.tool-banner,.profile-box,.info-list,.settings,.feed-card,.command-item,.tracker-setting-panel,.keyboard-guide,.tool-row,.modal,.command-modal{
+ background:linear-gradient(145deg,rgba(9,27,54,.96),rgba(3,9,21,.98))!important;
+ border:1px solid rgba(0,140,255,.58)!important;
+ border-radius:16px!important;
+ box-shadow:0 0 14px rgba(0,140,255,.10)!important;
+}
+.round-arrow,.primary,.modal button,.command-modal .modal-buttons button.primary-action,.tracker-setting-panel .tracker-save{
+ background:linear-gradient(135deg,var(--blue),#0067b9)!important;
+ border:1px solid var(--cyan)!important;color:#fff!important;
+ box-shadow:0 0 12px rgba(0,140,255,.24)!important;
+}
+.switch.on{background:var(--blue)!important}
+input,textarea,select{
+ background:#050d1d!important;border:1px solid rgba(0,140,255,.50)!important;
+ color:#fff!important
+}
+.account-welcome{padding:4px 0 2px}
+.account-welcome .account-crown{font-size:34px;color:var(--gold);text-align:center;text-shadow:0 0 12px var(--gold)}
+@media(max-width:360px){
+ .brand-name{font-size:15px}.brand-mark{width:44px;height:44px;flex-basis:44px}
+ .vip-button{width:55px}.hero{min-height:190px!important}.card{min-height:118px!important}
+}
+@media(min-height:850px){.hero{min-height:230px!important}.card{min-height:138px!important}}
+.brand{cursor:pointer}
+.account-profile-strip{
+ margin-bottom:12px;min-height:58px;padding:12px 14px;
+ display:flex;align-items:center;gap:10px;
+ border:1px solid rgba(0,140,255,.58);border-radius:15px;
+ background:linear-gradient(145deg,rgba(9,27,54,.96),rgba(3,9,21,.98));
+ box-shadow:0 0 12px rgba(0,140,255,.10);
+}
+.account-profile-strip .account-symbol{font-size:24px;color:var(--cyan)}
+.account-profile-strip strong{display:block;font-size:13px}
+.account-profile-strip small{display:block;margin-top:3px;color:var(--muted);font-size:10px}
+.account-profile-strip .account-chevron{margin-left:auto;color:var(--cyan);font-size:22px}
+body[data-role-theme="vip"]{
+ --red:#ffc52e!important;--purple:#ffc52e!important;
+ --role-glow:rgba(255,197,46,.30)!important;
+ --role-border:rgba(255,197,46,.82)!important;
+ --role-soft:#ffe18a!important;
+ --role-panel:linear-gradient(125deg,rgba(55,39,5,.96),rgba(13,11,7,.97))!important;
+}
+</style>
 </head>
 <body>
 
+<div class="status-bar"><span class="status-time" id="statusTime">09:41</span><span class="status-icons"><span>•••</span><i></i></span></div>
 <header>
- <div class="logo">GTIphone<span>x</span>Tools</div>
- <div class="online"><i></i>Online</div>
+ <div class="brand" onclick="openAccount()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')openAccount()">
+  <div class="brand-mark"><span class="mini-crown">♛</span>GTI</div>
+  <div class="brand-copy"><div class="brand-name">GTIphone<span>X</span>Tools</div><div class="online"><i></i>Онлайн</div></div>
+ </div>
+ <div class="header-actions">
+  <button class="vip-button" onclick="navigate('promo')"><span>♛</span> VIP</button>
+  <button class="settings-button" onclick="navigate('settings')" aria-label="Настройки">⚙</button>
+ </div>
 </header>
 
 <main>
 <section id="home" class="screen active">
- <div class="hero"><div>
-  <div class="hero-brand">GTIphone<span>X</span>Tools</div>
-  <div class="hero-sub">ТВОИ ИНСТРУМЕНТЫ. ТВОЙ ПРОФИЛЬ.</div>
- </div></div>
- <div id="accountHomeCard" class="home-profile" onclick="openAccount()"><div class="home-avatar" id="accountHomeAvatar">🔐</div><div class="home-profile-copy"><span class="eyebrow">АККАУНТ GTIPH ONEXTOOLS</span><strong id="accountHomeTitle">Войти или зарегистрироваться</strong><small id="accountHomeSubtitle">Сохраняй профиль и получай VIP</small></div><div class="home-vip" id="accountHomeAction">ВОЙТИ</div></div>
- <div class="home-profile" onclick="navigate('profile')">
-  <div class="home-avatar" id="homePlayerAvatar">👤</div>
-  <div class="home-profile-copy">
-   <span class="eyebrow">ВАШ ПРОФИЛЬ</span>
-   <strong id="homePlayerNick">Игровой ник</strong>
-   <small id="homePlayerId">ID: будет присвоен после регистрации</small>
+ <div class="hero">
+  <span class="banner-building b1"></span><span class="banner-building b2"></span><span class="banner-building b3"></span><span class="banner-building b4"></span>
+  <div class="hero-content">
+   <span class="hero-crown">♛</span>
+   <div class="hero-brand">GTIphone<span>X</span>Tools</div>
+   <div class="hero-sub">ТВОЙ ИНСТРУМЕНТ. ТВОЙ ПРОФИЛЬ.</div>
   </div>
-  <div class="home-vip" id="homeVipStatus">ОБЫЧНЫЙ</div>
  </div>
- <div class="section-title">Быстрый доступ</div>
  <div class="grid">
-  <div class="card" onclick="navigate('promo')"><div class="emoji">🎟️</div><strong>Промокод</strong><p>Активировать VIP-код</p></div>
-  <div class="card" onclick="navigate('updates')"><div class="emoji">🔔</div><strong>Обновления</strong><p>Новости и новые функции</p></div>
-  <div class="card" onclick="navigate('tools')"><div class="emoji">🧰</div><strong>Инструменты</strong><p>Все функции приложения</p></div>
-  <div class="card" onclick="navigate('settings')"><div class="emoji">⚙️</div><strong>Настройки</strong><p>Параметры приложения</p></div>
+  <div class="card vip-card" onclick="navigate('promo')">
+   <div class="card-icon">♛</div><strong>VIP</strong><p>Преимущества для VIP пользователей</p>
+   <div class="card-footer"><span>Открыть</span><span>→</span></div>
+  </div>
+  <div class="card" onclick="navigate('updates')">
+   <div class="card-icon">⇩</div><strong>Обновления</strong><p>Проверка и установка обновлений</p>
+   <div class="card-footer"><span>Открыть</span><span>→</span></div>
+  </div>
+  <div class="card" onclick="navigate('profile')">
+   <div class="card-icon">♙</div><strong>Профиль</strong><p>Ваша информация и статистика</p>
+   <div class="card-footer"><span>Открыть</span><span>→</span></div>
+  </div>
+  <div class="card" onclick="navigate('settings')">
+   <div class="card-icon">⚙</div><strong>Настройки</strong><p>Настройте приложение под себя</p>
+   <div class="card-footer"><span>Открыть</span><span>→</span></div>
+  </div>
+  <div class="card info-strip">
+   <div class="strip-icon">ϟ</div>
+   <div class="strip-copy"><strong>GTIphoneXTools</strong><p>Всегда с вами. Быстро. Удобно. Надёжно.</p></div>
+   <div class="strip-lines"></div>
+  </div>
  </div>
 </section>
 
@@ -221,6 +423,11 @@ body[data-role-theme] .danger{border-color:var(--role-border)!important}
 
 <section id="profile" class="screen">
  <div class="topbar"><div class="screen-title">Профиль</div></div>
+ <div class="account-profile-strip" onclick="openAccount()" role="button" tabindex="0">
+  <span class="account-symbol">♙</span>
+  <div><strong id="accountProfileTitle">Аккаунт GTIphoneXTools</strong><small id="accountProfileSubtitle">Вход или регистрация</small></div>
+  <span class="account-chevron">›</span>
+ </div>
  <div class="profile-box">
   <div class="avatar" id="profileAvatar">👤</div>
   <div>
@@ -289,8 +496,8 @@ body[data-role-theme] .danger{border-color:var(--role-border)!important}
 
 <nav class="bottom-nav">
  <button class="nav-btn active" onclick="navigate('home',this)"><span class="nav-icon">⌂</span>Главная</button>
- <button class="nav-btn" onclick="navigate('promo',this)"><span class="nav-icon">🎟️</span>Промокод</button>
- <button class="nav-btn" onclick="navigate('updates',this)"><span class="nav-icon">🔔</span>Обновления</button>
+ <button class="nav-btn vip-nav" onclick="navigate('promo',this)"><span class="nav-icon">♛</span>VIP</button>
+ <button class="nav-btn" onclick="navigate('updates',this)"><span class="nav-icon">⇩</span>Обновления</button>
  <button class="nav-btn" onclick="navigate('profile',this)"><span class="nav-icon">👤</span>Профиль</button>
 </nav>
 
@@ -436,6 +643,8 @@ function updateAccountHome(){
 function updateAccountProfile(){
  const u=gtiCurrentUser;if(!u)return;const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v};
  const role=u.role==='creator'?'Создатель':u.role==='developer'?'Разработчик':'Игрок';
+ set('accountProfileTitle',u.nickname||u.login||'Аккаунт GTIphoneXTools');
+ set('accountProfileSubtitle',role+' · '+(u.vipActive?'VIP активен':'Обычный доступ'));
  set('homePlayerNick',u.nickname||u.login);set('homePlayerId','ID: '+u.id);set('profilePlayerNick',u.nickname||u.login);set('profileAccountType','Аккаунт: '+role);
  set('profilePlayerId',u.id);set('profileRegDate',u.createdAt?new Date(u.createdAt).toLocaleDateString('ru-RU'):'—');
  set('profileVipStatus',u.vipActive?'Активен до '+new Date(u.vipUntil).toLocaleDateString('ru-RU'):'Не активирован');
@@ -703,11 +912,23 @@ function navigate(id,btn){
  const target=document.getElementById(id);
  if(!target)return;
  target.classList.add('active');
- document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
- if(btn)btn.classList.add('active');
- else{
-  const nav=[...document.querySelectorAll('.nav-btn')].find(b=>b.getAttribute('onclick')?.includes("'"+id+"'"));
-  if(nav)nav.classList.add('active');
+ const bottomScreens=['home','promo','updates','profile'];
+ const navButtons=[...document.querySelectorAll('.nav-btn')];
+ if(bottomScreens.includes(id)){
+  navButtons.forEach(b=>b.classList.remove('active'));
+  if(btn){
+   btn.classList.add('active');
+  }else{
+   const nav=navButtons.find(b=>b.getAttribute('onclick')?.includes("'"+id+"'"));
+   if(nav)nav.classList.add('active');
+  }
+ }else if(!btn){
+  // Nested/detail screens do not have their own bottom-nav item.
+  // Preserve the last active primary tab instead of clearing navigation.
+  if(!document.querySelector('.nav-btn.active')){
+   const fallback=document.querySelector('.nav-btn[onclick*="navigate(\'home\'"]');
+   if(fallback)fallback.classList.add('active');
+  }
  }
  if(id!=='detail'&&id!=='levels')previousScreen=id;
  if(id==='updates'||id==='promo')refreshUpdates(false);
@@ -732,9 +953,9 @@ function openTool(id){
  if(id==='keyboardSize'){
   const panel=document.createElement('div');panel.className='keyboard-guide';panel.style.marginTop='0';
   const heading=document.createElement('strong');heading.textContent='↕️ Размер системной клавиатуры';panel.appendChild(heading);
-  const current=Number(localStorage.getItem('gtiKeyboardHeight')||220);
+  const current=Number(localStorage.getItem('gtiKeyboardHeight')||225);
   const value=document.createElement('div');value.style.cssText='font-size:24px;font-weight:900;text-align:center;margin:16px 0 8px;color:#ff426a';value.textContent=current+' px';panel.appendChild(value);
-  const slider=document.createElement('input');slider.type='range';slider.min='210';slider.max='220';slider.step='10';slider.value=String(current);slider.style.cssText='width:100%;accent-color:#ff315b;margin:10px 0 16px';
+  const slider=document.createElement('input');slider.type='range';slider.min='210';slider.max='225';slider.step='5';slider.value=String(current);slider.style.cssText='width:100%;accent-color:#ff315b;margin:10px 0 16px';
   slider.oninput=()=>{value.textContent=slider.value+' px';};
   panel.appendChild(slider);
   const labels=document.createElement('div');labels.style.cssText='display:flex;justify-content:space-between;color:#bdb1c9;font-size:11px';labels.innerHTML='<span>Компактная</span><span>Высокая</span>';panel.appendChild(labels);
@@ -757,8 +978,11 @@ function openTool(id){
   const heading=document.createElement('strong');heading.textContent='⌨️ Единая система GTIphonexTools';panel.appendChild(heading);
   const intro=document.createElement('p');intro.style.margin='8px 0 12px';intro.textContent='Создавай кнопки и быстрые ответы в приложении — они будут доступны в системной клавиатуре iPhone.';panel.appendChild(intro);
   const status=document.createElement('div');status.id='keyboardSyncStatus';status.style.cssText='padding:10px;border-radius:10px;background:#090711;border:1px solid #a65cff66;margin-bottom:12px';status.textContent='Проверяем связь с клавиатурой…';panel.appendChild(status);
+  const diagnostics=document.createElement('details');diagnostics.style.cssText='margin:0 0 12px;color:#c4b8ce;font-size:11px';
+  const diagnosticSummary=document.createElement('summary');diagnosticSummary.textContent='Диагностика синхронизации';diagnosticSummary.style.cursor='pointer';diagnostics.appendChild(diagnosticSummary);
+  const diagnosticText=document.createElement('pre');diagnosticText.id='keyboardSyncDiagnostics';diagnosticText.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;font:inherit';diagnosticText.textContent='Нажми «Синхронизировать команды», затем открой клавиатуру и снова проверь статус.';diagnostics.appendChild(diagnosticText);panel.appendChild(diagnostics);
   const count=document.createElement('p');count.id='keyboardCommandCount';count.style.margin='0 0 12px';count.style.color='#c4b8ce';panel.appendChild(count);
-  const sync=document.createElement('button');sync.className='primary';sync.textContent='⟳ Синхронизировать команды';sync.onclick=async()=>{sync.disabled=true;sync.textContent='Синхронизация…';const ok=await syncKeyboardCommands();sync.disabled=false;sync.textContent='⟳ Синхронизировать команды';if(ok)status.textContent='✓ Команды записаны. Открой клавиатуру, чтобы подтвердить получение.';};panel.appendChild(sync);
+  const sync=document.createElement('button');sync.className='primary';sync.textContent='⟳ Синхронизировать команды';sync.onclick=async()=>{sync.disabled=true;sync.textContent='Синхронизация…';await syncKeyboardCommands();sync.disabled=false;sync.textContent='⟳ Синхронизировать команды';};panel.appendChild(sync);
   const setup=document.createElement('button');setup.className='primary';setup.style.marginTop='9px';setup.textContent='＋ Как включить клавиатуру';setup.onclick=()=>document.getElementById('keyboardWelcome').classList.add('show');panel.appendChild(setup);
   const note=document.createElement('p');note.style.cssText='font-size:11px;color:#a99bb8;line-height:1.5;margin-top:12px';note.textContent='После установки IPA: Настройки iPhone → Основные → Клавиатура → Клавиатуры → Новые клавиатуры → GTIphonexTools. Для работы в других приложениях переключись на неё кнопкой 🌐.';panel.appendChild(note);
   content.appendChild(panel);refreshKeyboardPanel();
@@ -887,6 +1111,7 @@ function readKeyboardCommandData(){
 let keyboardSyncQueue=Promise.resolve();
 async function syncKeyboardCommands(){
  const status=document.getElementById('keyboardSyncStatus');
+ const diagnostics=document.getElementById('keyboardSyncDiagnostics');
  const saveTask=keyboardSyncQueue.catch(()=>false).then(async()=>{
   try{
    // Read the latest local data when this queued save actually runs.
@@ -908,9 +1133,27 @@ async function syncKeyboardCommands(){
     let receipt='Данные записаны в App Group. Открой клавиатуру GTIphonexTools, чтобы она подтвердила получение.';
     if(typeof plugin.getSyncStatus==='function'){
      const state=await plugin.getSyncStatus();
+     if(diagnostics){
+      diagnostics.textContent=[
+       'Приложение Bundle ID: '+(state.bundleIdentifier||'неизвестен'),
+       'Приложение App Group: '+(state.appGroupIdentifier||'неизвестна'),
+       'Контейнер приложения: '+(state.containerAvailable?'доступен':'недоступен'),
+       'JSON команд: '+(state.commandsValid?'корректный':'отсутствует или не разбирается'),
+       'Команд в App Group: '+(state.commandsCount??0),
+       'Клавиатура Bundle ID: '+(state.keyboardBundleIdentifier||'нет отчёта расширения'),
+       'Клавиатура App Group: '+(state.keyboardAppGroupIdentifier||'нет отчёта расширения'),
+       'Контейнер клавиатуры: '+(state.keyboardContainerAvailable?'доступен':'нет отчёта расширения'),
+       'Этап чтения: '+(state.keyboardLastReadStatus||'расширение ещё не сообщило о чтении'),
+       'Команд прочитано клавиатурой: '+(state.keyboardCommandsCount??'нет отчёта'),
+       'Время чтения: '+(state.keyboardLastReadAt?new Date(state.keyboardLastReadAt*1000).toISOString():'нет отчёта'),
+       'Текущая версия подтверждена: '+(state.syncVersion&&state.syncVersion===state.keyboardAckVersion?'да':'нет'),
+       'syncVersion: '+(state.syncVersion||'отсутствует'),
+       'keyboardAckVersion: '+(state.keyboardAckVersion||'отсутствует')
+      ].join('\n');
+     }
      if(!state.containerAvailable)throw new Error('Общий контейнер App Group недоступен для этой подписи iOS. Проверь разрешение App Groups в профилях приложения и клавиатуры.');
      if(state.syncVersion&&state.syncVersion===state.keyboardAckVersion)receipt='✓ Клавиатура подтвердила получение '+expectedCount+' кнопок и ответов.';
-     else receipt='✓ Данные записаны ('+expectedCount+'). Открой клавиатуру — приложение пока не получило подтверждение чтения.';
+     else receipt='✓ Данные записаны ('+expectedCount+'). Подтверждение клавиатуры отсутствует; смотри «Диагностика синхронизации».';
     }
     status.textContent=receipt;
    }
@@ -1132,7 +1375,7 @@ async function saveAdminLevelSetting(value,options={}){
   if(!options.silent)showMessage('Уровень сохранён в приложении, но системная клавиатура пока не подключена. Открой приложение ещё раз после включения GTIphonexTools Keyboard.');
   return false;
  }
- const height=Number(localStorage.getItem('gtiKeyboardHeight')||220);
+ const height=Number(localStorage.getItem('gtiKeyboardHeight')||225);
  try{
   const result=await native.saveKeyboardSettings({height,adminLevel:level});
   if(!result||result.saved!==true||Number(result.adminLevel)!==level)throw new Error('iOS не подтвердил новый уровень');
@@ -1231,11 +1474,22 @@ function copyText(text){
  }else showMessage('Копирование недоступно в этом браузере.');
 }
 
-showKeyboardWelcome();
+if(gtiToken())showKeyboardWelcome();
 
 if(selectedLevel){
  document.getElementById('levelValue').textContent=selectedLevel+' уровень';
 }
+
+function updateStatusTime(){
+ const el=document.getElementById('statusTime');
+ if(el)el.textContent=new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date());
+}
+updateStatusTime();
+setInterval(updateStatusTime,30000);
+
+document.addEventListener('DOMContentLoaded',()=>{
+ if(!gtiToken())setTimeout(showAccountLogin,250);
+});
 </script>
 <script src="chat-tracker.js"></script>
 </body>

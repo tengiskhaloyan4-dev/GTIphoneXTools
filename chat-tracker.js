@@ -63,11 +63,14 @@ function suggestedAnswer(text){
 }
 function parseIncomingReport(line){
  const text=String(line||"").trim();
- const m=text.match(/(?:приш[её]л[оа]?\s+)?(?:новый\s+)?репорт\s+от\s+игрока\s*\(?\s*(\d{1,12})\s*\)?\s*[:：-]\s*(.+)$/i)
+ const m=text.match(/(?:приш[её]л[оа]?\s+)?(?:новый\s+)?репорт\s+от\s+игрока\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\s*\(?\s*(\d{1,12})\s*\)?\s*[:：-]\s*(.+)$/i)
+  || text.match(/(?:приш[её]л[оа]?\s+)?(?:новый\s+)?репорт\s+от\s+игрока\s*\(?\s*(\d{1,12})\s*\)?\s*[:：-]\s*(.+)$/i)
   || text.match(/репорт\s*\(?\s*(\d{1,12})\s*\)?\s*[:：-]\s*(.+)$/i);
  if(!m)return null;
- const id=m[1],body=m[2].trim();if(!body)return null;
- return {id,text:body,answer:suggestedAnswer(body),kind:classifyReport(body),createdAt:Date.now(),dismissed:false};
+ const hasNickname=m.length===4;
+ const nickname=hasNickname?m[1]:"Игрок";
+ const id=hasNickname?m[2]:m[1],body=(hasNickname?m[3]:m[2]).trim();if(!body)return null;
+ return {nickname,id,text:body,answer:suggestedAnswer(body),kind:classifyReport(body),createdAt:Date.now(),dismissed:false};
 }
 function addTrackerReport(report){
  if(trackerReportQueue.some(x=>x.id===report.id&&x.text===report.text))return false;

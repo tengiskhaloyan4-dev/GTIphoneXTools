@@ -583,21 +583,26 @@ final class KeyboardViewController: UIInputViewController {
             commandCount += 1
         }
 
-        for item in savedCommands() {
-            let name = item["name"] as? String ?? "Кнопка"
-            let button = makeKey(name, special: true) { [weak self] in
-                self?.runCommand(item)
+        // Quick-reply buttons must remain hidden until a report is detected.
+        // Other keyboard categories continue to show their saved commands.
+        if selectedCategory != "replies" || trackerReport != nil {
+            for item in savedCommands() {
+                let name = item["name"] as? String ?? "Кнопка"
+                let button = makeKey(name, special: true) { [weak self] in
+                    self?.runCommand(item)
+                }
+                button.titleLabel?.font = .systemFont(ofSize: 11, weight: .semibold)
+                button.titleLabel?.numberOfLines = 2
+                button.titleLabel?.lineBreakMode = .byWordWrapping
+                button.titleLabel?.textAlignment = .center
+                button.titleLabel?.adjustsFontSizeToFitWidth = true
+                button.titleLabel?.minimumScaleFactor = 0.72
+                addCommandButton(button)
             }
-            button.titleLabel?.font = .systemFont(ofSize: 11, weight: .semibold)
-            button.titleLabel?.numberOfLines = 2
-            button.titleLabel?.lineBreakMode = .byWordWrapping
-            button.titleLabel?.textAlignment = .center
-            button.titleLabel?.adjustsFontSizeToFitWidth = true
-            button.titleLabel?.minimumScaleFactor = 0.72
-            addCommandButton(button)
         }
 
-        if let playerID = pendingSpectateID {
+        if (selectedCategory != "replies" || trackerReport != nil),
+           let playerID = pendingSpectateID {
             let spec = makeKey("/sp \(playerID)", special: true) { [weak self] in
                 guard let self else { return }
                 self.textDocumentProxy.insertText("/sp \(playerID)")
@@ -607,7 +612,7 @@ final class KeyboardViewController: UIInputViewController {
             addCommandButton(spec)
         }
 
-        if commandCount == 0 {
+        if commandCount == 0 && selectedCategory != "replies" {
             let hint = UILabel()
             hint.text = "Нет кнопок в этой категории"
             hint.textColor = UIColor(white: 0.68, alpha: 1)

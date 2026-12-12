@@ -359,6 +359,56 @@ body[data-role-theme="vip"]{
  --role-soft:#ffe18a!important;
  --role-panel:linear-gradient(125deg,rgba(55,39,5,.96),rgba(13,11,7,.97))!important;
 }
+
+/* Home dashboard: exact blue-neon reference, with functional Tools and Keyboard cards */
+#home .grid{gap:14px!important}
+#home .card:not(.info-strip){
+ min-height:178px!important;padding:18px 14px 13px!important;
+ display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;
+ border:1.5px solid rgba(0,151,255,.92)!important;border-radius:25px!important;
+ background:
+  linear-gradient(145deg,rgba(0,125,255,.20),transparent 30%,transparent 68%,rgba(0,190,255,.13)),
+  repeating-linear-gradient(135deg,rgba(20,115,255,.09) 0 2px,transparent 2px 17px),
+  linear-gradient(145deg,#071a36 0%,#030916 56%,#061a34 100%)!important;
+ box-shadow:0 0 9px rgba(0,145,255,.65),0 0 22px rgba(0,110,255,.22),inset 0 1px 9px rgba(70,190,255,.22),inset 0 -7px 15px rgba(0,0,0,.7)!important;
+ position:relative;overflow:hidden;
+}
+#home .card:not(.info-strip):before{
+ content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+ background:linear-gradient(125deg,rgba(255,255,255,.18),transparent 18%,transparent 75%,rgba(0,190,255,.18));
+}
+#home .card .card-icon{
+ width:100%!important;height:76px!important;display:grid!important;place-items:center!important;
+ margin:0 0 5px!important;font-size:57px!important;line-height:1!important;
+ color:#13cfff!important;
+ filter:drop-shadow(0 0 5px #00aaff) drop-shadow(0 0 13px rgba(0,115,255,.9))!important;
+ text-shadow:0 2px 0 #064d9b,0 5px 0 #032c65,0 8px 14px #000!important;
+}
+#home .card strong{font-size:17px!important;color:#fff!important;text-shadow:0 0 10px rgba(0,170,255,.35)}
+#home .card p{font-size:11px!important;line-height:1.35!important;min-height:30px;color:#b9c9e8!important}
+#home .card .card-footer{
+ margin-top:auto!important;padding:9px 13px!important;width:90%!important;
+ border:1.5px solid #009dff!important;border-radius:24px!important;
+ background:linear-gradient(180deg,rgba(0,95,190,.22),rgba(0,12,30,.95))!important;
+ box-shadow:0 0 9px rgba(0,145,255,.42),inset 0 1px 4px rgba(120,215,255,.18)!important;
+ color:#fff!important;font-size:12px!important;
+}
+#home .card.vip-card{
+ border-color:#ffd34c!important;
+ background:
+  linear-gradient(145deg,rgba(255,193,35,.22),transparent 35%,rgba(255,184,30,.09)),
+  repeating-linear-gradient(135deg,rgba(255,199,50,.09) 0 2px,transparent 2px 17px),
+  linear-gradient(145deg,#30200a,#090a12 58%,#241806)!important;
+ box-shadow:0 0 10px rgba(255,190,35,.72),0 0 23px rgba(255,170,0,.22),inset 0 1px 10px rgba(255,220,110,.20),inset 0 -7px 15px rgba(0,0,0,.72)!important;
+}
+#home .card.vip-card .card-icon{color:#ffd34c!important;filter:drop-shadow(0 0 7px #ffbd25) drop-shadow(0 0 15px #d98b00)!important}
+#home .card.vip-card .card-footer{border-color:#ffd34c!important;color:#ffe27a!important;box-shadow:0 0 10px rgba(255,190,35,.45)!important}
+#home .card:active{transform:translateY(2px) scale(.985)!important}
+#home .info-strip{min-height:68px!important}
+body[data-role-theme="player"] #home .card:not(.vip-card){border-color:rgba(0,151,255,.92)!important}
+body[data-role-theme="player"] #home .card:not(.vip-card) .card-icon{color:#13cfff!important}
+@media(max-width:380px){#home .card:not(.info-strip){min-height:166px!important;padding:14px 10px 11px!important}#home .card .card-icon{height:68px!important;font-size:51px!important}}
+
 </style>
 </head>
 <body>
@@ -390,16 +440,16 @@ body[data-role-theme="vip"]{
    <div class="card-icon">♛</div><strong>VIP</strong><p>Преимущества для VIP пользователей</p>
    <div class="card-footer"><span>Открыть</span><span>→</span></div>
   </div>
-  <div class="card" onclick="navigate('updates')">
-   <div class="card-icon">⇩</div><strong>Обновления</strong><p>Проверка и установка обновлений</p>
+  <div class="card home-tool-card" onclick="navigate('tools')">
+   <div class="card-icon tool-card-icon" aria-hidden="true">🔧</div><strong>Инструменты</strong><p>Команды, быстрые ответы и полезные функции</p>
    <div class="card-footer"><span>Открыть</span><span>→</span></div>
   </div>
   <div class="card" onclick="navigate('profile')">
    <div class="card-icon">♙</div><strong>Профиль</strong><p>Ваша информация и статистика</p>
    <div class="card-footer"><span>Открыть</span><span>→</span></div>
   </div>
-  <div class="card" onclick="navigate('settings')">
-   <div class="card-icon">⚙</div><strong>Настройки</strong><p>Настройте приложение под себя</p>
+  <div class="card home-keyboard-card" onclick="openTool('keyboard')">
+   <div class="card-icon keyboard-card-icon" aria-hidden="true">⌨</div><strong>Клавиатура</strong><p>Настройка и синхронизация клавиатуры iPhone</p>
    <div class="card-footer"><span>Открыть</span><span>→</span></div>
   </div>
   <div class="card info-strip">

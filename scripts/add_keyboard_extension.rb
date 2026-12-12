@@ -8,7 +8,7 @@ abort 'App target not found' unless app_target
 
 native_group = project.main_group.find_subpath('GTINative', true)
 native_group.set_path('../../ios-native')
-['SharedCommandsPlugin.swift', 'GTBridgeViewController.swift'].each do |filename|
+['SharedCommandsPlugin.swift', 'GTBridgeViewController.swift', 'GTBroadcastPickerViewController.swift'].each do |filename|
   ref = native_group.files.find { |file| file.path == filename } || native_group.new_file(filename)
   app_target.source_build_phase.add_file_reference(ref) unless app_target.source_build_phase.files_references.include?(ref)
 end
@@ -97,6 +97,57 @@ map_resource ||= keyboard_group.new_file('GrandMap.jpg')
 
 unless keyboard_target.resources_build_phase.files_references.include?(map_resource)
   keyboard_target.resources_build_phase.add_file_reference(map_resource)
+end
+
+
+# Add the ReplayKit Broadcast Upload Extension used by the live chat tracker.
+unless project.targets.any? { |target| target.name == 'GTScreenBroadcast' }
+  broadcast = project.new_target(:app_extension, 'GTScreenBroadcast', 'com.gtiphonextools.app.broadcast', '14.0')
+  group = project.main_group.new_group('GTScreenBroadcast', '../../ios-broadcast')
+  source = group.new_file('SampleHandler.swift')
+  broadcast.source_build_phase.add_file_reference(source)
+
+  broadcast.build_configurations.each do |config|
+    config.build_settings['PRODUCT_BUNDLE_IDENTIFIER'] = 'com.gtiphonextools.app.broadcast'
+    config.build_settings['PRODUCT_NAME'] = 'GTScreenBroadcast'
+    config.build_settings['SWIFT_VERSION'] = '5.0'
+    config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '14.0'
+    config.build_settings['TARGETED_DEVICE_FAMILY'] = '1,2'
+    config.build_settings['INFOPLIST_FILE'] = '../../ios-broadcast/Info.plist'
+    config.build_settings['GENERATE_INFOPLIST_FILE'] = 'NO'
+    config.build_settings['CODE_SIGN_ENTITLEMENTS'] = '../../ios-native/App.entitlements'
+    config.build_settings['APPLICATION_EXTENSION_API_ONLY'] = 'YES'
+    config.build_settings['SKIP_INSTALL'] = 'YES'
+    config.build_settings['CODE_SIGNING_ALLOWED'] = 'NO'
+  end
+
+  app_target.add_dependency(broadcast)
+end
+
+broadcast_target = project.targets.find { |target| target.name == 'GTScreenBroadcast' }
+abort 'GTScreenBroadcast target not found after setup' unless broadcast_target
+
+broadcast_target.build_configurations.each do |config|
+  config.build_settings['PRODUCT_BUNDLE_IDENTIFIER'] = 'com.gtiphonextools.app.broadcast'
+  config.build_settings['PRODUCT_NAME'] = 'GTScreenBroadcast'
+  config.build_settings['SWIFT_VERSION'] = '5.0'
+  config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '14.0'
+  config.build_settings['TARGETED_DEVICE_FAMILY'] = '1,2'
+  config.build_settings['INFOPLIST_FILE'] = '../../ios-broadcast/Info.plist'
+  config.build_settings['GENERATE_INFOPLIST_FILE'] = 'NO'
+  config.build_settings['CODE_SIGN_ENTITLEMENTS'] = expected_entitlements
+  config.build_settings['APPLICATION_EXTENSION_API_ONLY'] = 'YES'
+  config.build_settings['SKIP_INSTALL'] = 'YES'
+  config.build_settings['CODE_SIGNING_ALLOWED'] = 'NO'
+end
+
+# Keep both app extensions in one Embed App Extensions build phase.
+embed_phase = app_target.copy_files_build_phases.find { |phase| phase.name == 'Embed App Extensions' }
+embed_phase ||= app_target.new_copy_files_build_phase('Embed App Extensions')
+embed_phase.dst_subfolder_spec = '13'
+unless embed_phase.files_references.include?(broadcast_target.product_reference)
+  embedded_broadcast = embed_phase.add_file_reference(broadcast_target.product_reference, true)
+  embedded_broadcast.settings = { 'ATTRIBUTES' => ['CodeSignOnCopy', 'RemoveHeadersOnCopy'] }
 end
 
 project.save

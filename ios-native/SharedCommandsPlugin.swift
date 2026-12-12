@@ -1,5 +1,7 @@
 import Foundation
+import UIKit
 import Capacitor
+import UserNotifications
 
 @objc(SharedCommandsPlugin)
 public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -41,6 +43,12 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveKeyboardSettings", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveTrackerReport", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "showBroadcastPicker", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getBroadcastStatus", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "requestTrackerNotifications", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "notifyTrackerReport", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveTrackerPatterns", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setTrackerEnabled", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getSyncStatus", returnType: CAPPluginReturnPromise)
     ]
 
@@ -58,6 +66,113 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         defaults.set(object["id"] == nil ? "" : json, forKey: "trackerReport")
         defaults.synchronize()
         call.resolve(["saved": true, "hasReport": object["id"] != nil])
+    }
+
+
+    @objc func showBroadcastPicker(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { [weak self] in
+            guard let presenter = self?.bridge?.viewController else {
+                call.reject("Не удалось открыть окно трансляции экрана")
+                return
+            }
+            let picker = GTBroadcastPickerViewController()
+            picker.modalPresentationStyle = .pageSheet
+            presenter.present(picker, animated: true) {
+                call.resolve(["presented": true])
+            }
+        }
+    }
+
+    @objc func getBroadcastStatus(_ call: CAPPluginCall) {
+        guard let defaults = sharedDefaults() else {
+            call.resolve([
+                "available": false,
+                "status": "unavailable",
+                "frameCount": 0,
+                "lastFrameAt": 0,
+                "latestOCRText": "",
+                "lastError": "",
+                "events": []
+            ])
+            return
+        }
+        let events = defaults.array(forKey: "gtiBroadcastOCRHistory") as? [[String: Any]] ?? []
+        call.resolve([
+            "available": true,
+            "status": defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting",
+            "frameCount": defaults.integer(forKey: "gtiBroadcastFrameCount"),
+            "lastFrameAt": defaults.double(forKey: "gtiBroadcastLastFrameAt"),
+            "latestOCRText": defaults.string(forKey: "gtiBroadcastLatestOCRText") ?? "",
+            "lastError": defaults.string(forKey: "gtiBroadcastLastError") ?? "",
+            "events": events
+        ])
+    }
+
+    @objc func requestTrackerNotifications(_ call: CAPPluginCall) {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { [weak self] granted, error in
+            DispatchQueue.main.async {
+                if let error = error {
+                    call.reject("Не удалось запросить разрешение на уведомления: \(error.localizedDescription)")
+                    return
+                }
+                if let defaults = self?.sharedDefaults() {
+                    defaults.set(granted, forKey: "gtiTrackerNotificationsEnabled")
+                    defaults.synchronize()
+                }
+                call.resolve(["authorized": granted])
+            }
+        }
+    }
+
+    @objc func setTrackerEnabled(_ call: CAPPluginCall) {
+        guard let defaults = sharedDefaults() else {
+            call.reject("App Group is unavailable")
+            return
+        }
+        let enabled = call.getBool("enabled") ?? false
+        defaults.set(enabled, forKey: "gtiTrackerEnabled")
+        defaults.synchronize()
+        call.resolve(["saved": true, "enabled": enabled])
+    }
+
+    @objc func saveTrackerPatterns(_ call: CAPPluginCall) {
+        guard let defaults = sharedDefaults() else {
+            call.reject("App Group is unavailable")
+            return
+        }
+        let patterns = call.getArray("patterns", String.self) ?? []
+        defaults.set(patterns, forKey: "gtiTrackerReportPatterns")
+        defaults.synchronize()
+        call.resolve(["saved": true, "count": patterns.count])
+    }
+
+    @objc func notifyTrackerReport(_ call: CAPPluginCall) {
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationSettings { settings in
+            guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else {
+                call.resolve(["scheduled": false, "reason": "notifications_not_authorized"])
+                return
+            }
+            let nickname = call.getString("nickname") ?? "Игрок"
+            let playerID = call.getString("id") ?? "?"
+            let reportText = call.getString("text") ?? "Новый репорт"
+            let content = UNMutableNotificationContent()
+            content.title = "Новый репорт · \(nickname) (\(playerID))"
+            content.body = String(reportText.prefix(180))
+            content.sound = .default
+            let request = UNNotificationRequest(
+                identifier: "gti-report-\(playerID)-\\(UUID().uuidString)",
+                content: content,
+                trigger: nil
+            )
+            center.add(request) { error in
+                if let error = error {
+                    call.reject("Не удалось создать уведомление: \(error.localizedDescription)")
+                } else {
+                    call.resolve(["scheduled": true])
+                }
+            }
+        }
     }
 
     @objc func saveKeyboardSettings(_ call: CAPPluginCall) {

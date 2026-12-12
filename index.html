@@ -732,9 +732,9 @@ function openTool(id){
  if(id==='keyboardSize'){
   const panel=document.createElement('div');panel.className='keyboard-guide';panel.style.marginTop='0';
   const heading=document.createElement('strong');heading.textContent='↕️ Размер системной клавиатуры';panel.appendChild(heading);
-  const current=Number(localStorage.getItem('gtiKeyboardHeight')||220);
+  const current=Number(localStorage.getItem('gtiKeyboardHeight')||225);
   const value=document.createElement('div');value.style.cssText='font-size:24px;font-weight:900;text-align:center;margin:16px 0 8px;color:#ff426a';value.textContent=current+' px';panel.appendChild(value);
-  const slider=document.createElement('input');slider.type='range';slider.min='210';slider.max='220';slider.step='10';slider.value=String(current);slider.style.cssText='width:100%;accent-color:#ff315b;margin:10px 0 16px';
+  const slider=document.createElement('input');slider.type='range';slider.min='210';slider.max='225';slider.step='5';slider.value=String(current);slider.style.cssText='width:100%;accent-color:#ff315b;margin:10px 0 16px';
   slider.oninput=()=>{value.textContent=slider.value+' px';};
   panel.appendChild(slider);
   const labels=document.createElement('div');labels.style.cssText='display:flex;justify-content:space-between;color:#bdb1c9;font-size:11px';labels.innerHTML='<span>Компактная</span><span>Высокая</span>';panel.appendChild(labels);
@@ -1154,7 +1154,7 @@ async function saveAdminLevelSetting(value,options={}){
   if(!options.silent)showMessage('Уровень сохранён в приложении, но системная клавиатура пока не подключена. Открой приложение ещё раз после включения GTIphonexTools Keyboard.');
   return false;
  }
- const height=Number(localStorage.getItem('gtiKeyboardHeight')||220);
+ const height=Number(localStorage.getItem('gtiKeyboardHeight')||225);
  try{
   const result=await native.saveKeyboardSettings({height,adminLevel:level});
   if(!result||result.saved!==true||Number(result.adminLevel)!==level)throw new Error('iOS не подтвердил новый уровень');

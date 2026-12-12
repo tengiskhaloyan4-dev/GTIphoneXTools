@@ -11,6 +11,9 @@ const mappingFile = JSON.parse(fs.readFileSync("templates/report-answer-mapping.
 const sandbox = {
   chatTrackerConfig: { patterns: { report: [] } },
   trackerAnswerMappings: mappingFile.report_answer_mappings,
+  // The parser source also registers browser lifecycle listeners.
+  window: { addEventListener() {} },
+  document: { addEventListener() {}, visibilityState: "hidden" },
 };
 vm.runInNewContext(source.slice(start, end), sandbox);
 

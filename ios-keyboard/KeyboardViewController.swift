@@ -192,7 +192,7 @@ final class KeyboardViewController: UIInputViewController {
             }
 
             let normalizedHeight = min(
-                max(height == 0 ? 225 : height, 150),
+                max(height == 0 || height == 220 ? 225 : height, 150),
                 225
             )
 
@@ -235,9 +235,9 @@ final class KeyboardViewController: UIInputViewController {
 
     private func applySavedKeyboardHeight() {
         let saved = UserDefaults(suiteName: appGroup)?
-            .integer(forKey: "keyboardHeight") ?? 220
+            .integer(forKey: "keyboardHeight") ?? 225
 
-        keyboardHeight = CGFloat(min(max(saved == 0 || saved == 170 || saved == 185 || saved == 235 ? 225 : saved, 150), 225))
+        keyboardHeight = CGFloat(min(max(saved == 0 || saved == 170 || saved == 185 || saved == 220 || saved == 235 ? 225 : saved, 150), 225))
 
         if let constraint = keyboardHeightConstraint {
             constraint.constant = keyboardHeight

@@ -135,7 +135,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             .filter { !$0.isEmpty }
         let combined = lines.joined(separator: " ")
         let noActiveReport = try? NSRegularExpression(
-            pattern: "нет\\s+активн(?:ых|ого)\\s+репорт",
+            pattern: "нет\\s+активн(?:ых|ый|ого)\\s+репорт",
             options: [.caseInsensitive]
         )
         if let noActiveReport,

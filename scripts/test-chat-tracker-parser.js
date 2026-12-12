@@ -37,6 +37,12 @@ const cases = [
     id: "999",
     text: "застрял в текстурах",
   },
+  {
+    input: "[🟢 вы не ответили на репорт] : [Ivan_Ivanov] [523] : [хелп]",
+    id: "523",
+    nickname: "Ivan_Ivanov",
+    text: "хелп",
+  },
 ];
 
 for (const test of cases) {

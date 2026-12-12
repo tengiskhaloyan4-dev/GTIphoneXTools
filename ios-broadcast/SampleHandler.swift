@@ -121,7 +121,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         guard defaults.bool(forKey: "gtiTrackerEnabled"),
               defaults.bool(forKey: "gtiTrackerNotificationsEnabled") else { return }
         let customPatterns = defaults.stringArray(forKey: "gtiTrackerReportPatterns") ?? []
-        let lines = frameText.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty } + [frameText.replacingOccurrences(of: "\\n", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)]
+        let lines = frameText.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty } + [frameText.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)]
         let regexes = [
             try? NSRegularExpression(pattern: "(?:приш[её]л[оа]?\\s+)?(?:новый\\s+)?репорт\\s+от\\s+игрока\\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\\s*\\(?\\s*(\\d{1,12})\\s*\\)?\\s*[:：-]\\s*(.+)", options: [.caseInsensitive]),
             try? NSRegularExpression(pattern: "репорт\\s*\\(?\\s*(\\d{1,12})\\s*\\)?\\s*[:：-]\\s*(.+)", options: [.caseInsensitive])

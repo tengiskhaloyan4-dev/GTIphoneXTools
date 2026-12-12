@@ -83,6 +83,16 @@ final class KeyboardViewController: UIInputViewController {
         let defaults = UserDefaults(suiteName: appGroup)
         let savedLevel = defaults?.integer(forKey: "adminLevel") ?? 1
         adminLevel = min(max(savedLevel == 0 ? 1 : savedLevel, 1), 5)
+
+        // Load the report state before the first keyboard render. Without this,
+        // an empty report value never triggers the watcher and the red
+        // "no active report" indicator can remain missing until another update.
+        let initialReport = defaults?.string(forKey: "gtiTrackerActiveReport")
+            ?? defaults?.string(forKey: "trackerReport")
+            ?? ""
+        lastTrackerReport = initialReport
+        trackerReport = decodeTrackerReport(initialReport)
+
         applySavedKeyboardHeight()
         buildKeyboard()
     }
@@ -503,7 +513,7 @@ final class KeyboardViewController: UIInputViewController {
                 stack.addArrangedSubview(suggestions)
             } else {
                 let empty = UILabel()
-                empty.text = "[🔴 нет активных репортов]"
+                empty.text = "[🔴 нет активный репорт]"
                 empty.textColor = .white
                 empty.font = .systemFont(ofSize: 11, weight: .bold)
                 empty.textAlignment = .center

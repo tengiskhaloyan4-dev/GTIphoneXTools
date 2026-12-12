@@ -97,8 +97,14 @@ function parseIncomingReport(line,createdAt=Date.now()){
 }
 function addTrackerReport(report){
  const fingerprint=v=>String(v||"").toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/[^\p{L}\p{N}]+/gu," ").trim();
- const key=fingerprint(report.text);
- if(trackerReportQueue.some(x=>String(x.id)===String(report.id)&&fingerprint(x.text)===key))return false;
+ const key=String(report.id)+"|"+fingerprint(report.text);
+ let seen={};try{seen=JSON.parse(localStorage.getItem("gtiTrackerSeenReports")||"{}");if(!seen||typeof seen!=="object")seen={};}catch(e){seen={};}
+ const now=Date.now();
+ for(const [k,t] of Object.entries(seen))if(now-Number(t)>86400000)delete seen[k];
+ if(seen[key]||trackerReportQueue.some(x=>String(x.id)===String(report.id)&&fingerprint(x.text)===fingerprint(report.text)))return false;
+ seen[key]=now;
+ const entries=Object.entries(seen).sort((a,b)=>Number(b[1])-Number(a[1])).slice(0,500);
+ try{localStorage.setItem("gtiTrackerSeenReports",JSON.stringify(Object.fromEntries(entries)));}catch(e){}
  trackerReportQueue.unshift(report);trackerReportQueue=trackerReportQueue.slice(0,30);
  chatTrackerStats.answered++;saveTrackerQueue();saveChatTrackerStats();syncTrackerReportToKeyboard();renderChatTrackerWidget();
  return true;

@@ -9,8 +9,16 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#090611",
-  "theme_color": "#090611",
+  "background_color": "#020611",
+  "theme_color": "#020611",
+  "icons": [
+    {
+      "src": "assets/GTIphoneXTools-AppIcon.jpg",
+      "sizes": "1254x1254",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ],
   "categories": [
     "utilities",
     "tools"

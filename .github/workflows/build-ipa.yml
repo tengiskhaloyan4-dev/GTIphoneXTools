@@ -13,6 +13,7 @@ on:
       - 'chat-tracker.json'
       - 'package.json'
       - 'capacitor.config.json'
+      - 'assets/**'
       - '.github/workflows/build-ipa.yml'
       - 'ios-keyboard/**'
       - 'ios-native/**'
@@ -25,6 +26,7 @@ on:
       - 'chat-tracker.json'
       - 'package.json'
       - 'capacitor.config.json'
+      - 'assets/**'
       - '.github/workflows/build-ipa.yml'
       - 'ios-keyboard/**'
       - 'ios-native/**'
@@ -55,11 +57,16 @@ jobs:
           cp index.html www/index.html
           cp chat-tracker.js www/chat-tracker.js
           cp chat-tracker.json www/chat-tracker.json
+          mkdir -p www/assets
+          cp assets/GTIphoneXTools-AppIcon.jpg www/assets/GTIphoneXTools-AppIcon.jpg
 
       - name: Create iOS project
         run: |
           npx cap add ios
           npx cap sync ios
+
+      - name: Install app icon
+        run: node scripts/install-ios-app-icon.js
 
       - name: Install iOS CocoaPods
         run: |

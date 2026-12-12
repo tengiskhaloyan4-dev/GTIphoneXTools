@@ -157,7 +157,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 }
             }
             guard let id = playerID, !body.isEmpty else { continue }
-            let fingerprint = "\(id)|\\(body.lowercased().folding(options: [.diacriticInsensitive], locale: Locale(identifier: "ru_RU")))"
+            let fingerprint = "\(id)|\(body.lowercased().folding(options: [.diacriticInsensitive], locale: Locale(identifier: "ru_RU")))"
             var recent = defaults.dictionary(forKey: "gtiTrackerNotifiedReports") as? [String: TimeInterval] ?? [:]
             recent = recent.filter { capturedAt - $0.value < 86_400 }
             guard recent[fingerprint] == nil else { continue }

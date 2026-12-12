@@ -22,7 +22,7 @@ function loadChatTrackerConfig(){
   chatTrackerStats={...chatTrackerStats,...JSON.parse(localStorage.getItem("gtiChatTrackerStats")||"{}")};
   trackerReportQueue=JSON.parse(localStorage.getItem("gtiTrackerReportQueue")||"[]");
  }catch(e){console.warn("Tracker load failed",e);}
- resetTrackerDayIfNeeded();saveChatTrackerConfig();syncTrackerEnabledState();updateChatTrackerSwitch();renderChatTrackerWidget();syncTrackerReportToKeyboard();
+ resetTrackerDayIfNeeded();saveChatTrackerConfig();syncTrackerEnabledState();syncTrackerPatterns();updateChatTrackerSwitch();renderChatTrackerWidget();syncTrackerReportToKeyboard();
 }
 function resetTrackerDayIfNeeded(){const today=trackerToday();if(chatTrackerStats.date!==today)chatTrackerStats={date:today,answered:0,punishments:0,forms:0,seen:[]};saveChatTrackerStats();}
 function saveChatTrackerConfig(){try{localStorage.setItem("gtiChatTrackerConfig",JSON.stringify(chatTrackerConfig));}catch(e){}}
@@ -32,6 +32,12 @@ function updateChatTrackerSwitch(){const toggle=document.getElementById("chatTra
 function syncTrackerEnabledState(){
  const native=window.Capacitor?.Plugins?.SharedCommands;
  if(native&&typeof native.setTrackerEnabled==="function")native.setTrackerEnabled({enabled:!!chatTrackerConfig.enabled}).catch(e=>console.warn("Tracker state sync failed",e));
+}
+function syncTrackerPatterns(){
+ const native=window.Capacitor?.Plugins?.SharedCommands;
+ if(native&&typeof native.saveTrackerPatterns==="function"){
+  native.saveTrackerPatterns({patterns:chatTrackerConfig.patterns.report||[]}).catch(e=>console.warn("Tracker patterns sync failed",e));
+ }
 }
 function toggleChatTracker(){chatTrackerConfig.enabled=!chatTrackerConfig.enabled;saveChatTrackerConfig();syncTrackerEnabledState();updateChatTrackerSwitch();renderChatTrackerWidget();}
 function escapeTrackerValue(value){return String(value||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -110,7 +116,12 @@ function addTrackerReport(report){
  return true;
 }
 function processTrackerTranscript(raw,capturedAt=Date.now()){
- resetTrackerDayIfNeeded();if(!chatTrackerConfig.enabled)return {lines:0,added:0};const lines=String(raw||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);let added=0;
+ resetTrackerDayIfNeeded();if(!chatTrackerConfig.enabled)return {lines:0,added:0};const source=String(raw||"");const lines=source.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);let added=0;
+ const combined=source.replace(/\s+/g," ").trim();
+ if(combined&&combined!==lines.join(" ")){
+  const wholeReport=parseIncomingReport(combined,capturedAt);
+  if(wholeReport&&addTrackerReport(wholeReport))added++;
+ }
  for(const line of lines){
   const report=parseIncomingReport(line,capturedAt);
   if(report&&addTrackerReport(report)){added++;continue;}
@@ -170,7 +181,7 @@ function parseTrackerRulesFile(raw,name){
  saveChatTrackerConfig();
  const native=window.Capacitor?.Plugins?.SharedCommands;
  if(native&&typeof native.saveTrackerPatterns==="function"){
-  native.saveTrackerPatterns({patterns:chatTrackerConfig.patterns.report}).catch(e=>console.warn("Tracker patterns sync failed",e));
+  native.saveTrackerPatterns({patterns:chatTrackerConfig.patterns.report||[]}).catch(e=>console.warn("Tracker patterns sync failed",e));
  }
  return report.length+punishment.length+acceptedForm.length;
 }
@@ -287,7 +298,7 @@ function renderChatTrackerSettings(container){
  const parse=document.createElement("button");parse.className="tracker-save";parse.textContent="Распознать сообщения";parse.onclick=()=>{const result=processTrackerTranscript(transcript.value);updateStats();showMessage("Проверено строк: "+result.lines+". Новых репортов: "+result.added+". Открой клавиатуру GTIphonexTools.");};panel.appendChild(parse);
  const queue=document.createElement("div");queue.style.cssText="margin-top:12px;font-size:12px;line-height:1.6";queue.textContent="В очереди: "+trackerReportQueue.filter(x=>!x.dismissed).length+" репортов";panel.appendChild(queue);
  const save=document.createElement("button");save.className="tracker-save";save.style.marginTop="8px";save.textContent="Сохранить настройки";save.onclick=()=>{chatTrackerConfig.widget.size=size.value;chatTrackerConfig.widget.opacity=Number(opacity.value);saveChatTrackerConfig();renderChatTrackerWidget();showMessage("Настройки сохранены.");};panel.appendChild(save);
- const note=document.createElement("p");note.style.cssText="font-size:11px;color:#b8c8bf;line-height:1.5;margin-top:12px";note.textContent="Клавиатура подставляет ID в /ans и /sp. Команды вставляются в поле ввода — отправить их нужно вручную. Живое распознавание экрана пока не работает.";panel.appendChild(note);
+ const note=document.createElement("p");note.style.cssText="font-size:11px;color:#b8c8bf;line-height:1.5;margin-top:12px";note.textContent="Клавиатура подставляет ID в /ans и /sp. Команды вставляются в поле ввода — отправить их нужно вручную. Живой захват требует запущенной трансляции ReplayKit и разрешения на уведомления для оповещений.";panel.appendChild(note);
  container.appendChild(panel);
 
  if(trackerBroadcastPollTimer)clearInterval(trackerBroadcastPollTimer);

@@ -69,19 +69,28 @@ function classifyReport(text){
 function normalizeTrackerMatchText(value){
  return String(value||"").toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/[^\p{L}\p{N}]+/gu," ").replace(/\s+/g," ").trim();
 }
+function syncTrackerQuickReplies(){
+ const native=window.Capacitor?.Plugins?.SharedCommands;
+ if(!native||typeof native.saveTrackerQuickReplies!=="function")return false;
+ const quickReplies=trackerAnswerMappings.filter(x=>!x.review_required).map(x=>({
+  id:String(x.id||x.category||"reply"),
+  name:String(x.answer_name||x.category||"Быстрый ответ"),
+  answer:String(x.answer||"")
+ })).filter(x=>x.answer);
+ native.saveTrackerQuickReplies({json:JSON.stringify(quickReplies)})
+  .then(result=>{
+   if(!result||result.saved!==true||Number(result.count)!==quickReplies.length){
+    console.warn("Quick replies sync was not confirmed",result);
+   }
+  })
+  .catch(e=>console.warn("Quick replies sync failed",e));
+ return true;
+}
 function loadTrackerAnswerMappings(){
  const apply=data=>{
   const list=Array.isArray(data?.report_answer_mappings)?data.report_answer_mappings:[];
   trackerAnswerMappings=list.filter(x=>x&&typeof x.answer==="string"&&Array.isArray(x.triggers)&&x.triggers.length);
-  const native=window.Capacitor?.Plugins?.SharedCommands;
-  if(native&&typeof native.saveTrackerQuickReplies==="function"){
-   const quickReplies=trackerAnswerMappings.filter(x=>!x.review_required).map(x=>({
-    id:String(x.id||x.category||"reply"),
-    name:String(x.answer_name||x.category||"Быстрый ответ"),
-    answer:String(x.answer||"")
-   })).filter(x=>x.answer);
-   native.saveTrackerQuickReplies({json:JSON.stringify(quickReplies)}).catch(e=>console.warn("Quick replies sync failed",e));
-  }
+  syncTrackerQuickReplies();
   try{localStorage.setItem("gtiTrackerAnswerMappings",JSON.stringify(trackerAnswerMappings));}catch(e){}
   trackerReportQueue=trackerReportQueue.map(report=>{
    const match=matchTrackerReportAnswer(report.text);
@@ -91,13 +100,22 @@ function loadTrackerAnswerMappings(){
  };
  try{
   const cached=JSON.parse(localStorage.getItem("gtiTrackerAnswerMappings")||"[]");
-  if(Array.isArray(cached)&&cached.length)trackerAnswerMappings=cached;
+  if(Array.isArray(cached)&&cached.length){
+   trackerAnswerMappings=cached;
+   syncTrackerQuickReplies();
+  }
  }catch(e){}
  return fetch("./templates/report-answer-mapping.json",{cache:"no-cache"})
   .then(response=>{if(!response.ok)throw new Error("HTTP "+response.status);return response.json();})
   .then(apply)
-  .catch(error=>{if(!trackerAnswerMappings.length)console.warn("Report answer mapping unavailable:",error);});
+  .catch(error=>{syncTrackerQuickReplies();if(!trackerAnswerMappings.length)console.warn("Report answer mapping unavailable:",error);});
 }
+window.addEventListener("gtiSharedCommandsReady",syncTrackerQuickReplies);
+window.addEventListener("capacitorDidLoad",syncTrackerQuickReplies);
+window.addEventListener("pageshow",syncTrackerQuickReplies);
+document.addEventListener("visibilitychange",()=>{
+ if(document.visibilityState==="visible")syncTrackerQuickReplies();
+});
 function matchTrackerReportAnswer(text){
  const normalized=normalizeTrackerMatchText(text);
  if(!normalized||!trackerAnswerMappings.length)return null;

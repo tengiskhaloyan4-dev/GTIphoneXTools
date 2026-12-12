@@ -22,14 +22,18 @@ function loadChatTrackerConfig(){
   chatTrackerStats={...chatTrackerStats,...JSON.parse(localStorage.getItem("gtiChatTrackerStats")||"{}")};
   trackerReportQueue=JSON.parse(localStorage.getItem("gtiTrackerReportQueue")||"[]");
  }catch(e){console.warn("Tracker load failed",e);}
- resetTrackerDayIfNeeded();saveChatTrackerConfig();updateChatTrackerSwitch();renderChatTrackerWidget();syncTrackerReportToKeyboard();
+ resetTrackerDayIfNeeded();saveChatTrackerConfig();syncTrackerEnabledState();updateChatTrackerSwitch();renderChatTrackerWidget();syncTrackerReportToKeyboard();
 }
 function resetTrackerDayIfNeeded(){const today=trackerToday();if(chatTrackerStats.date!==today)chatTrackerStats={date:today,answered:0,punishments:0,forms:0,seen:[]};saveChatTrackerStats();}
 function saveChatTrackerConfig(){try{localStorage.setItem("gtiChatTrackerConfig",JSON.stringify(chatTrackerConfig));}catch(e){}}
 function saveChatTrackerStats(){try{localStorage.setItem("gtiChatTrackerStats",JSON.stringify(chatTrackerStats));}catch(e){}}
 function saveTrackerQueue(){try{localStorage.setItem("gtiTrackerReportQueue",JSON.stringify(trackerReportQueue));}catch(e){}}
 function updateChatTrackerSwitch(){const toggle=document.getElementById("chatTrackerSwitch");if(toggle)toggle.classList.toggle("on",!!chatTrackerConfig.enabled);}
-function toggleChatTracker(){chatTrackerConfig.enabled=!chatTrackerConfig.enabled;saveChatTrackerConfig();updateChatTrackerSwitch();renderChatTrackerWidget();}
+function syncTrackerEnabledState(){
+ const native=window.Capacitor?.Plugins?.SharedCommands;
+ if(native&&typeof native.setTrackerEnabled==="function")native.setTrackerEnabled({enabled:!!chatTrackerConfig.enabled}).catch(e=>console.warn("Tracker state sync failed",e));
+}
+function toggleChatTracker(){chatTrackerConfig.enabled=!chatTrackerConfig.enabled;saveChatTrackerConfig();syncTrackerEnabledState();updateChatTrackerSwitch();renderChatTrackerWidget();}
 function escapeTrackerValue(value){return String(value||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function syncTrackerReportToKeyboard(){
  const report=trackerReportQueue.find(x=>!x.dismissed)||null;
@@ -97,14 +101,10 @@ function addTrackerReport(report){
  if(trackerReportQueue.some(x=>String(x.id)===String(report.id)&&fingerprint(x.text)===key))return false;
  trackerReportQueue.unshift(report);trackerReportQueue=trackerReportQueue.slice(0,30);
  chatTrackerStats.answered++;saveTrackerQueue();saveChatTrackerStats();syncTrackerReportToKeyboard();renderChatTrackerWidget();
- const native=window.Capacitor?.Plugins?.SharedCommands;
- if(chatTrackerConfig.enabled&&native&&typeof native.notifyTrackerReport==="function"){
-  native.notifyTrackerReport({nickname:report.nickname||"Игрок",id:String(report.id),text:report.text}).catch(e=>console.warn("Tracker notification failed",e));
- }
  return true;
 }
 function processTrackerTranscript(raw,capturedAt=Date.now()){
- resetTrackerDayIfNeeded();const lines=String(raw||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);let added=0;
+ resetTrackerDayIfNeeded();if(!chatTrackerConfig.enabled)return {lines:0,added:0};const lines=String(raw||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);let added=0;
  for(const line of lines){
   const report=parseIncomingReport(line,capturedAt);
   if(report&&addTrackerReport(report)){added++;continue;}
@@ -139,6 +139,10 @@ function parseTrackerRulesFile(raw,name){
  chatTrackerConfig.patterns.punishment=clean([...(chatTrackerConfig.patterns.punishment||[]),...punishment]);
  chatTrackerConfig.patterns.acceptedForm=clean([...(chatTrackerConfig.patterns.acceptedForm||[]),...acceptedForm]);
  saveChatTrackerConfig();
+ const native=window.Capacitor?.Plugins?.SharedCommands;
+ if(native&&typeof native.saveTrackerPatterns==="function"){
+  native.saveTrackerPatterns({patterns:chatTrackerConfig.patterns.report}).catch(e=>console.warn("Tracker patterns sync failed",e));
+ }
  return report.length+punishment.length+acceptedForm.length;
 }
 async function requestTrackerNotifications(){

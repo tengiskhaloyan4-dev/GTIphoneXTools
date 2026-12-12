@@ -10,11 +10,14 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         let base = "group.com.gtiphonextools.shared"
         let bundleID = Bundle.main.bundleIdentifier ?? ""
         let prefix = "com.gtiphonextools.app."
-        guard bundleID.hasPrefix(prefix),
-              let teamID = bundleID.split(separator: ".").last,
-              teamID.count == 10,
-              teamID == teamID.uppercased(),
-              teamID.allSatisfy({ $0.isLetter || $0.isNumber }) else {
+        let suffix = bundleID.hasPrefix(prefix)
+            ? bundleID.dropFirst(prefix.count).split(separator: ".")
+            : []
+        guard let teamID = suffix.first(where: { component in
+              component.count == 10 &&
+              component == component.uppercased() &&
+              component.allSatisfy({ $0.isLetter || $0.isNumber })
+        }) else {
             return base
         }
         return "\(base).\(teamID)"
@@ -79,28 +82,42 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         ) != nil
         guard let defaults = sharedDefaults() else {
             call.resolve([
+                "bundleIdentifier": Bundle.main.bundleIdentifier ?? "",
                 "appGroupIdentifier": appGroupIdentifier,
                 "containerAvailable": containerAvailable,
                 "userDefaultsAvailable": false,
+                "commandsValid": false,
                 "syncVersion": "",
                 "keyboardAckVersion": "",
+                "keyboardBundleIdentifier": "",
+                "keyboardAppGroupIdentifier": "",
+                "keyboardContainerAvailable": false,
+                "keyboardLastReadStatus": "",
+                "keyboardCommandsCount": 0,
                 "adminLevel": 0,
                 "commandsCount": 0
             ])
             return
         }
         let raw = defaults.string(forKey: "commands") ?? ""
-        let object = (try? JSONSerialization.jsonObject(with: Data(raw.utf8)))
-            as? [String: [[String: Any]]] ?? [:]
+        let parsed = try? JSONSerialization.jsonObject(with: Data(raw.utf8))
+        let object = parsed as? [String: [[String: Any]]] ?? [:]
         let count = object.values.reduce(0) { $0 + $1.count }
         call.resolve([
+            "bundleIdentifier": Bundle.main.bundleIdentifier ?? "",
             "appGroupIdentifier": appGroupIdentifier,
             "containerAvailable": containerAvailable,
             "userDefaultsAvailable": true,
+            "commandsValid": parsed is [String: [[String: Any]]],
             "syncVersion": defaults.string(forKey: "syncVersion") ?? "",
             "keyboardAckVersion": defaults.string(forKey: "keyboardAckVersion") ?? "",
             "keyboardLastReadAt": defaults.double(forKey: "keyboardLastReadAt"),
             "keyboardLastReadLevel": defaults.integer(forKey: "keyboardLastReadLevel"),
+            "keyboardBundleIdentifier": defaults.string(forKey: "keyboardBundleIdentifier") ?? "",
+            "keyboardAppGroupIdentifier": defaults.string(forKey: "keyboardAppGroupIdentifier") ?? "",
+            "keyboardContainerAvailable": defaults.bool(forKey: "keyboardContainerAvailable"),
+            "keyboardLastReadStatus": defaults.string(forKey: "keyboardLastReadStatus") ?? "",
+            "keyboardCommandsCount": defaults.integer(forKey: "keyboardCommandsCount"),
             "adminLevel": defaults.integer(forKey: "adminLevel"),
             "commandsCount": count
         ])
@@ -117,8 +134,11 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("App Group is unavailable")
             return
         }
-        defaults.set(json, forKey: "commands")
-        defaults.set(UUID().uuidString, forKey: "syncVersion")
+        let currentVersion = defaults.string(forKey: "syncVersion") ?? ""
+        if defaults.string(forKey: "commands") != json || currentVersion.isEmpty {
+            defaults.set(json, forKey: "commands")
+            defaults.set(UUID().uuidString, forKey: "syncVersion")
+        }
         _ = defaults.synchronize()
 
         // Verify the exact payload can be read back from the shared App Group.

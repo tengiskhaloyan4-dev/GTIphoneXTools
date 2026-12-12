@@ -8,11 +8,14 @@ final class KeyboardViewController: UIInputViewController {
         let base = "group.com.gtiphonextools.shared"
         let bundleID = Bundle.main.bundleIdentifier ?? ""
         let prefix = "com.gtiphonextools.app."
-        guard bundleID.hasPrefix(prefix),
-              let teamID = bundleID.split(separator: ".").last,
-              teamID.count == 10,
-              teamID == teamID.uppercased(),
-              teamID.allSatisfy({ $0.isLetter || $0.isNumber }) else {
+        let suffix = bundleID.hasPrefix(prefix)
+            ? bundleID.dropFirst(prefix.count).split(separator: ".")
+            : []
+        guard let teamID = suffix.first(where: { component in
+            component.count == 10 &&
+            component == component.uppercased() &&
+            component.allSatisfy({ $0.isLetter || $0.isNumber })
+        }) else {
             return base
         }
         return "\(base).\(teamID)"
@@ -41,10 +44,11 @@ final class KeyboardViewController: UIInputViewController {
     private var smartFieldIndex = 0
     private var smartInput = ""
     private var pendingSpectateID: String?
-    private var keyboardHeight: CGFloat = 220
+    private var keyboardHeight: CGFloat = 235
     private var adminLevel: Int = 1
     private var keyboardHeightConstraint: NSLayoutConstraint?
     private var sharedSettingsTimer: Timer?
+    private var lastSyncDiagnostic = ""
     private var lastSharedCommands = ""
     private var lastTrackerReport = ""
     private var trackerReport: [String: Any]?
@@ -115,20 +119,26 @@ final class KeyboardViewController: UIInputViewController {
             let defaults = hasSharedContainer
                 ? UserDefaults(suiteName: self.appGroup)
                 : nil
-            let commands = defaults?.string(forKey: "commands") ?? ""
-            let height = defaults?.integer(forKey: "keyboardHeight") ?? 220
-            let storedLevel = defaults?.integer(forKey: "adminLevel") ?? 1
+            guard hasSharedContainer, let defaults else {
+                self.logSyncDiagnostic(
+                    "App Group container unavailable: bundle=\(Bundle.main.bundleIdentifier ?? "unknown"), group=\(self.appGroup)"
+                )
+                return
+            }
+            let commands = defaults.string(forKey: "commands") ?? ""
+            let height = defaults.integer(forKey: "keyboardHeight")
+            let storedLevel = defaults.integer(forKey: "adminLevel")
             let normalizedLevel = min(max(storedLevel == 0 ? 1 : storedLevel, 1), 5)
-            let report = defaults?.string(forKey: "trackerReport") ?? ""
+            let report = defaults.string(forKey: "trackerReport") ?? ""
 
             // Confirm to the host app that this keyboard extension read the
             // latest shared payload and settings from the App Group.
             let decodedCommands = commands.data(using: .utf8).flatMap {
                 try? JSONSerialization.jsonObject(with: $0) as? [String: [[String: Any]]]
             }
-            if let defaults,
-               let decodedCommands,
-               let version = defaults.string(forKey: "syncVersion"),
+            let version = defaults.string(forKey: "syncVersion") ?? ""
+            var diagnosticsChanged = false
+            if let decodedCommands,
                !version.isEmpty,
                defaults.string(forKey: "keyboardAckVersion") != version {
                 // Acknowledge only after the extension has successfully
@@ -138,8 +148,41 @@ final class KeyboardViewController: UIInputViewController {
                 defaults.set(version, forKey: "keyboardAckVersion")
                 defaults.set(Date().timeIntervalSince1970, forKey: "keyboardLastReadAt")
                 defaults.set(normalizedLevel, forKey: "keyboardLastReadLevel")
-                defaults.synchronize()
+                diagnosticsChanged = true
             }
+            let readStatus: String
+            if commands.isEmpty {
+                readStatus = "commands_missing"
+            } else if decodedCommands == nil {
+                readStatus = "commands_invalid_json"
+            } else if version.isEmpty {
+                readStatus = "sync_version_missing"
+            } else if defaults.string(forKey: "keyboardAckVersion") == version {
+                readStatus = "acknowledged"
+            } else {
+                readStatus = "payload_read_ack_pending"
+            }
+            let bundleIdentifier = Bundle.main.bundleIdentifier ?? ""
+            if defaults.string(forKey: "keyboardBundleIdentifier") != bundleIdentifier {
+                defaults.set(bundleIdentifier, forKey: "keyboardBundleIdentifier")
+                diagnosticsChanged = true
+            }
+            if defaults.string(forKey: "keyboardAppGroupIdentifier") != self.appGroup {
+                defaults.set(self.appGroup, forKey: "keyboardAppGroupIdentifier")
+                diagnosticsChanged = true
+            }
+            if !defaults.bool(forKey: "keyboardContainerAvailable") {
+                defaults.set(true, forKey: "keyboardContainerAvailable")
+                diagnosticsChanged = true
+            }
+            if defaults.string(forKey: "keyboardLastReadStatus") != readStatus {
+                defaults.set(readStatus, forKey: "keyboardLastReadStatus")
+                diagnosticsChanged = true
+            }
+            if diagnosticsChanged { defaults.synchronize() }
+            self.logSyncDiagnostic(
+                "Read stage=\(readStatus), bundle=\(bundleIdentifier), group=\(self.appGroup), commands=\(decodedCommands?.values.reduce(0) { $0 + $1.count } ?? 0)"
+            )
 
             let reportChanged = report != self.lastTrackerReport
 
@@ -149,7 +192,7 @@ final class KeyboardViewController: UIInputViewController {
             }
 
             let normalizedHeight = min(
-                max(height == 0 ? 220 : height, 150),
+                max(height == 0 ? 235 : height, 150),
                 240
             )
 
@@ -184,11 +227,17 @@ final class KeyboardViewController: UIInputViewController {
         trackerReport = decodeTrackerReport(report)
     }
 
+    private func logSyncDiagnostic(_ message: String) {
+        guard message != lastSyncDiagnostic else { return }
+        lastSyncDiagnostic = message
+        NSLog("GTIphonexTools keyboard sync: %@", message)
+    }
+
     private func applySavedKeyboardHeight() {
         let saved = UserDefaults(suiteName: appGroup)?
             .integer(forKey: "keyboardHeight") ?? 220
 
-        keyboardHeight = CGFloat(min(max(saved == 0 || saved == 170 || saved == 185 ? 220 : saved, 150), 240))
+        keyboardHeight = CGFloat(min(max(saved == 0 || saved == 170 || saved == 185 ? 235 : saved, 150), 240))
 
         if let constraint = keyboardHeightConstraint {
             constraint.constant = keyboardHeight
@@ -206,7 +255,7 @@ final class KeyboardViewController: UIInputViewController {
         }
 
         preferredContentSize = CGSize(
-            width: view.bounds.width,
+            width: 440,
             height: keyboardHeight
         )
 

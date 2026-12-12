@@ -409,6 +409,86 @@ body[data-role-theme="player"] #home .card:not(.vip-card){border-color:rgba(0,15
 body[data-role-theme="player"] #home .card:not(.vip-card) .card-icon{color:#13cfff!important}
 @media(max-width:380px){#home .card:not(.info-strip){min-height:166px!important;padding:14px 10px 11px!important}#home .card .card-icon{height:68px!important;font-size:51px!important}}
 
+
+/* Reference-matched dashboard: artwork, centered dimensional tiles, and compact mobile rhythm */
+#home .hero{
+ min-height:170px!important;height:170px!important;padding:0!important;
+ border-radius:24px!important;border:2px solid #08baff!important;
+ background:#020b20!important;box-shadow:0 0 18px rgba(0,157,255,.55),inset 0 0 18px rgba(0,157,255,.28)!important;
+ align-items:center!important;justify-content:center!important;position:relative!important;
+}
+#home .hero-art{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover}
+#home .hero:before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(0,8,25,.03),rgba(0,7,22,.20) 50%,rgba(0,5,16,.68));pointer-events:none}
+#home .hero:after{display:none!important}
+#home .hero-content{z-index:2;margin-top:24px;text-align:center;width:100%;padding:0 8px}
+#home .hero-crown{font-size:30px!important;color:#00cfff!important;text-shadow:0 0 7px #00bfff,0 0 18px #007bff!important;margin-bottom:8px!important}
+#home .hero-brand{font-size:clamp(23px,6.8vw,34px)!important;font-style:italic!important;font-weight:1000!important;letter-spacing:-1.3px!important;color:#fff!important;text-shadow:0 3px 1px #182e50,0 5px 12px #000!important}
+#home .hero-brand span{color:#04bfff!important}
+#home .hero-sub{font-size:clamp(8px,2.2vw,11px)!important;letter-spacing:2.2px!important;margin-top:8px!important}
+#home .grid{gap:12px!important;margin-top:14px!important}
+#home .card:not(.info-strip){
+ min-height:184px!important;height:184px!important;padding:13px 12px 12px!important;
+ display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;
+ text-align:center!important;border-radius:24px!important;position:relative!important;overflow:hidden!important;
+ border:1.6px solid rgba(0,151,255,.98)!important;
+ background:linear-gradient(145deg,rgba(8,33,69,.96),rgba(2,7,20,.99) 58%,rgba(5,24,52,.98))!important;
+ box-shadow:0 0 9px rgba(0,145,255,.7),0 0 22px rgba(0,110,255,.25),inset 0 1px 9px rgba(70,190,255,.2),inset 0 -7px 15px rgba(0,0,0,.7)!important;
+}
+#home .card:not(.info-strip):before{
+ content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+ background:repeating-linear-gradient(132deg,rgba(44,150,255,.11) 0 2px,transparent 2px 20px),linear-gradient(125deg,rgba(255,255,255,.13),transparent 22%,transparent 75%,rgba(0,190,255,.14));
+}
+#home .card .card-icon{
+ z-index:1;width:100%!important;height:83px!important;flex:0 0 83px!important;
+ display:grid!important;place-items:center!important;margin:0 0 2px!important;
+ font-size:62px!important;line-height:1!important;color:#10cfff!important;
+ filter:drop-shadow(0 0 5px #00aaff) drop-shadow(0 0 14px rgba(0,115,255,.9))!important;
+ text-shadow:0 3px 0 #064d9b,0 6px 0 #032c65,0 9px 13px #000!important;
+}
+#home .card strong{z-index:1;display:block!important;width:100%;font-size:17px!important;text-align:center!important;color:#fff!important;text-shadow:0 0 10px rgba(0,170,255,.35)}
+#home .card p{z-index:1;font-size:11px!important;line-height:1.35!important;min-height:30px!important;margin:3px 0 7px!important;color:#bdcbe7!important;text-align:center!important}
+#home .card .card-footer{
+ z-index:1;margin-top:auto!important;padding:8px 13px!important;width:84%!important;min-height:34px!important;
+ border:1.5px solid #009dff!important;border-radius:24px!important;
+ background:linear-gradient(180deg,rgba(0,95,190,.25),rgba(0,12,30,.96))!important;
+ box-shadow:0 0 9px rgba(0,145,255,.42),inset 0 1px 4px rgba(120,215,255,.18)!important;
+ color:#fff!important;font-size:12px!important;display:flex!important;justify-content:center!important;gap:22px!important;
+}
+#home .card.vip-card{
+ border-color:#ffd34c!important;
+ background:linear-gradient(145deg,rgba(55,37,5,.96),rgba(7,8,16,.98) 58%,rgba(37,25,5,.96))!important;
+ box-shadow:0 0 10px rgba(255,190,35,.75),0 0 23px rgba(255,170,0,.25),inset 0 1px 10px rgba(255,220,110,.2),inset 0 -7px 15px rgba(0,0,0,.72)!important;
+}
+#home .card.vip-card:before{background:repeating-linear-gradient(132deg,rgba(255,199,50,.12) 0 2px,transparent 2px 20px),linear-gradient(125deg,rgba(255,255,255,.14),transparent 25%,transparent 75%,rgba(255,190,30,.13))}
+#home .card.vip-card .card-icon{color:#ffd34c!important;filter:drop-shadow(0 0 7px #ffbd25) drop-shadow(0 0 15px #d98b00)!important}
+#home .card.vip-card .card-footer{border-color:#ffd34c!important;color:#ffe27a!important;box-shadow:0 0 10px rgba(255,190,35,.45)!important}
+#home .card:active{transform:translateY(2px) scale(.985)!important}
+#home .info-strip{
+ grid-column:span 2!important;min-height:62px!important;height:62px!important;padding:8px 12px!important;
+ border-radius:18px!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;
+ border:1px solid rgba(0,151,255,.75)!important;background:linear-gradient(100deg,#06152e,#020713)!important;
+ box-shadow:0 0 12px rgba(0,140,255,.16)!important
+}
+#home .strip-icon{font-size:32px!important;color:#12cfff!important;filter:drop-shadow(0 0 7px #009dff)}
+#home .strip-copy strong{font-size:13px!important;color:#12cfff!important}
+#home .strip-copy p{font-size:9px!important;text-align:left!important}
+#home .bottom-nav{}
+.bottom-nav{
+ height:calc(76px + env(safe-area-inset-bottom))!important;padding:9px 5px calc(9px + env(safe-area-inset-bottom))!important;
+ background:linear-gradient(180deg,rgba(4,17,40,.98),rgba(1,5,15,.99))!important;
+ border:1px solid rgba(0,145,255,.78)!important;border-bottom:0!important;border-radius:26px 26px 0 0!important;
+ box-shadow:0 -5px 22px rgba(0,140,255,.22),inset 0 1px 9px rgba(0,190,255,.15)!important;
+}
+.nav-btn{font-size:10px!important;gap:4px!important}
+.nav-btn .nav-icon{font-size:24px!important;filter:drop-shadow(0 0 5px currentColor)}
+.nav-btn.active{color:#13cfff!important}
+@media(max-width:380px){
+ #home .hero{height:164px!important;min-height:164px!important}
+ #home .card:not(.info-strip){height:176px!important;min-height:176px!important}
+ #home .card .card-icon{height:76px!important;flex-basis:76px!important;font-size:56px!important}
+}
+@media(min-height:850px){#home .hero{height:170px!important;min-height:170px!important}#home .card:not(.info-strip){height:184px!important;min-height:184px!important}}
+
 </style>
 </head>
 <body>
@@ -428,16 +508,47 @@ body[data-role-theme="player"] #home .card:not(.vip-card) .card-icon{color:#13cf
 <main>
 <section id="home" class="screen active">
  <div class="hero">
-  <span class="banner-building b1"></span><span class="banner-building b2"></span><span class="banner-building b3"></span><span class="banner-building b4"></span>
-  <div class="hero-content">
-   <span class="hero-crown">♛</span>
-   <div class="hero-brand">GTIphone<span>X</span>Tools</div>
-   <div class="hero-sub">ТВОЙ ИНСТРУМЕНТ. ТВОЙ ПРОФИЛЬ.</div>
-  </div>
+  <svg class="hero-art" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Ночной неоновый город, пальмы, вертолёт и спортивный автомобиль">
+   <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#02091c"/><stop offset=".48" stop-color="#062c70"/><stop offset="1" stop-color="#010714"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#087cff" stop-opacity=".85"/><stop offset="1" stop-color="#03102b" stop-opacity="0"/></radialGradient>
+    <linearGradient id="road" x2="0" y2="1"><stop stop-color="#061b3d"/><stop offset="1" stop-color="#02040c"/></linearGradient>
+    <linearGradient id="carpaint" x2="0" y2="1"><stop stop-color="#536d9a"/><stop offset=".35" stop-color="#101c37"/><stop offset=".72" stop-color="#030711"/><stop offset="1" stop-color="#182e55"/></linearGradient>
+    <filter id="neon"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+   </defs>
+   <rect width="1200" height="520" fill="url(#sky)"/><ellipse cx="600" cy="320" rx="590" ry="230" fill="url(#glow)"/>
+   <g fill="#07142d" stroke="#1268bc" stroke-opacity=".45" stroke-width="3">
+    <path d="M0 300V185h52v115h24V145h52v155h38V210h49v90h35V165h60v135h35V225h55v75h50V135h62v165h35V195h53v105h39V165h56v135h30V220h58v80h38V150h56v150h34V190h62v110h32V165h58v135h40V210h52v90h25V180h52v120h40V225h58v75h35V165h58v135h40V205h65v95h40V185h60v115h30V215h50v85h40V170h65v130h40V210h55v90h30V190h62v110h20v-1z"/>
+   </g>
+   <g fill="#0b2a5a" opacity=".8"><path d="M45 300v-70h22v70m95 0v-95h20v95m195 0v-60h27v60m118 0v-105h30v105m145 0v-80h22v80m160 0v-120h26v120m180 0v-95h28v95m110 0v-75h22v75"/></g>
+   <g stroke="#0cbcff" stroke-width="3" opacity=".5"><path d="M0 335H1200M0 360H1200M0 390H1200"/></g>
+   <g fill="#020914" stroke="#087fcf" stroke-width="3" opacity=".95">
+    <path d="M70 310Q55 225 12 205Q65 211 86 264Q67 186 112 146Q95 215 103 263Q130 204 178 199Q124 232 111 311Z"/>
+    <path d="M1130 310Q1140 224 1188 201Q1134 210 1114 263Q1130 185 1087 146Q1102 214 1095 263Q1065 205 1020 199Q1074 232 1088 311Z"/>
+   </g>
+   <g fill="none" stroke="#071225" stroke-width="8" stroke-linecap="round"><path d="M88 310Q95 245 72 185M1090 310Q1085 245 1110 185"/></g>
+   <g transform="translate(825 130)" fill="#02050d" stroke="#1b8bdb" stroke-width="3" filter="url(#neon)">
+    <path d="M-65 0q28-22 75-15l36 13 38 3-5 12-55 2-38 15-37-4-25-10z"/><path d="M-10-12l10-25 9 0 8 25M-28-25H60M10-30L85-36M-45-24l-55-18"/>
+    <path d="M-95-42h190M-6-44v10" stroke-width="4"/>
+   </g>
+   <path d="M0 365L1200 350V520H0Z" fill="url(#road)"/>
+   <g stroke="#00baff" stroke-width="3" opacity=".55"><path d="M0 390L600 360 1200 390M0 435L600 380 1200 435M120 520L560 385M1080 520L640 385"/></g>
+   <g transform="translate(600 405)">
+    <ellipse cx="0" cy="52" rx="310" ry="25" fill="#00aaff" opacity=".3" filter="url(#neon)"/>
+    <path d="M-270 28Q-245-6-170-23L-85-60Q-10-82 110-64L215-35Q270-18 292 17L278 38H-260Z" fill="url(#carpaint)" stroke="#178fe7" stroke-width="5"/>
+    <path d="M-145-25L-80-57Q-5-75 95-57L164-31Z" fill="#07172e" stroke="#1c9de9" stroke-width="4"/>
+    <path d="M-70-57L-48-18M95-57L112-18" stroke="#1a75b5" stroke-width="4"/>
+    <path d="M-265 18H-208M220 17H280" stroke="#05cfff" stroke-width="9" filter="url(#neon)"/>
+    <path d="M-210 37H215" stroke="#3b5f89" stroke-width="4"/>
+    <circle cx="-175" cy="38" r="31" fill="#02050c" stroke="#56749c" stroke-width="8"/><circle cx="185" cy="38" r="31" fill="#02050c" stroke="#56749c" stroke-width="8"/>
+   </g>
+   <rect width="1200" height="520" fill="none" stroke="#12bfff" stroke-width="7" opacity=".55"/>
+  </svg>
+  <div class="hero-content"><span class="hero-crown">♛</span><div class="hero-brand">GTIphone<span>X</span>Tools</div><div class="hero-sub">ТВОЙ ИНСТРУМЕНТ. ТВОЙ ПРОФИЛЬ.</div></div>
  </div>
  <div class="grid">
   <div class="card vip-card" onclick="navigate('promo')">
-   <div class="card-icon">♛</div><strong>VIP</strong><p>Преимущества для VIP пользователей</p>
+   <div class="card-icon vip-emblem" aria-hidden="true">♛</div><strong>VIP</strong><p>Преимущества для VIP пользователей</p>
    <div class="card-footer"><span>Открыть</span><span>→</span></div>
   </div>
   <div class="card home-tool-card" onclick="navigate('tools')">
@@ -445,7 +556,7 @@ body[data-role-theme="player"] #home .card:not(.vip-card) .card-icon{color:#13cf
    <div class="card-footer"><span>Открыть</span><span>→</span></div>
   </div>
   <div class="card" onclick="navigate('profile')">
-   <div class="card-icon">♙</div><strong>Профиль</strong><p>Ваша информация и статистика</p>
+   <div class="card-icon profile-emblem" aria-hidden="true">♙</div><strong>Профиль</strong><p>Ваша информация и статистика</p>
    <div class="card-footer"><span>Открыть</span><span>→</span></div>
   </div>
   <div class="card home-keyboard-card" onclick="openTool('keyboard')">

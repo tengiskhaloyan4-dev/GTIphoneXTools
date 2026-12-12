@@ -378,9 +378,9 @@ function showAccountLogin(){
  }},{label:'Зарегистрироваться',action:()=>showAccountRegister()}]);
 }
 function showAccountRegister(){
- const box=accountModal('Регистрация GTiPhoneXTools','Сначала введи постоянный код доступа, затем создай личный аккаунт.');
- const accessLogin=accountField(box,'Регистрационный логин','Логин доступа');
- const accessPassword=accountField(box,'Регистрационный пароль','Пароль доступа','password');
+ const box=accountModal('Регистрация GTiPhoneXTools','Игроки оставляют поля кода доступа пустыми. Код нужен только создателю и разработчику.');
+ const accessLogin=accountField(box,'Регистрационный логин','Только создатель/разработчик');
+ const accessPassword=accountField(box,'Регистрационный пароль','Только создатель/разработчик','password');
  const nickname=accountField(box,'Ваш ник','Например: Ivan_Ivanov');
  const login=accountField(box,'Ваш личный логин','Придумай логин для входа');
  const password=accountField(box,'Ваш пароль','Минимум 12 символов','password');

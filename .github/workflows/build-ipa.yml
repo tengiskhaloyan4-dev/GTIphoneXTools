@@ -56,6 +56,9 @@ jobs:
       - name: Validate tracker JavaScript
         run: node --check chat-tracker.js
 
+      - name: Test tracker report parsing
+        run: node scripts/test-chat-tracker-parser.js
+
       - name: Validate iOS project script
         run: ruby -c scripts/add_keyboard_extension.rb
 

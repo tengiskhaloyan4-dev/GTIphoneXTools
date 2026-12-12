@@ -43,6 +43,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveKeyboardSettings", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveTrackerReport", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveTrackerQuickReplies", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "showBroadcastPicker", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getBroadcastStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestTrackerNotifications", returnType: CAPPluginReturnPromise),
@@ -66,6 +67,28 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         defaults.set(object["id"] == nil ? "" : json, forKey: "trackerReport")
         defaults.synchronize()
         call.resolve(["saved": true, "hasReport": object["id"] != nil])
+    }
+
+
+    @objc func saveTrackerQuickReplies(_ call: CAPPluginCall) {
+        let json = call.getString("json") ?? "[]"
+        guard let data = json.data(using: .utf8),
+              let items = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
+            call.reject("Invalid quick replies JSON")
+            return
+        }
+        guard let defaults = sharedDefaults() else {
+            call.reject("App Group is unavailable")
+            return
+        }
+        defaults.set(items, forKey: "gtiTrackerQuickReplies")
+        defaults.synchronize()
+        let saved = defaults.array(forKey: "gtiTrackerQuickReplies") as? [[String: Any]] ?? []
+        guard saved.count == items.count else {
+            call.reject("Quick replies were not confirmed in the shared App Group")
+            return
+        }
+        call.resolve(["saved": true, "count": saved.count])
     }
 
 

@@ -757,8 +757,11 @@ function openTool(id){
   const heading=document.createElement('strong');heading.textContent='⌨️ Единая система GTIphonexTools';panel.appendChild(heading);
   const intro=document.createElement('p');intro.style.margin='8px 0 12px';intro.textContent='Создавай кнопки и быстрые ответы в приложении — они будут доступны в системной клавиатуре iPhone.';panel.appendChild(intro);
   const status=document.createElement('div');status.id='keyboardSyncStatus';status.style.cssText='padding:10px;border-radius:10px;background:#090711;border:1px solid #a65cff66;margin-bottom:12px';status.textContent='Проверяем связь с клавиатурой…';panel.appendChild(status);
+  const diagnostics=document.createElement('details');diagnostics.style.cssText='margin:0 0 12px;color:#c4b8ce;font-size:11px';
+  const diagnosticSummary=document.createElement('summary');diagnosticSummary.textContent='Диагностика синхронизации';diagnosticSummary.style.cursor='pointer';diagnostics.appendChild(diagnosticSummary);
+  const diagnosticText=document.createElement('pre');diagnosticText.id='keyboardSyncDiagnostics';diagnosticText.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;font:inherit';diagnosticText.textContent='Нажми «Синхронизировать команды», затем открой клавиатуру и снова проверь статус.';diagnostics.appendChild(diagnosticText);panel.appendChild(diagnostics);
   const count=document.createElement('p');count.id='keyboardCommandCount';count.style.margin='0 0 12px';count.style.color='#c4b8ce';panel.appendChild(count);
-  const sync=document.createElement('button');sync.className='primary';sync.textContent='⟳ Синхронизировать команды';sync.onclick=async()=>{sync.disabled=true;sync.textContent='Синхронизация…';const ok=await syncKeyboardCommands();sync.disabled=false;sync.textContent='⟳ Синхронизировать команды';if(ok)status.textContent='✓ Команды записаны. Открой клавиатуру, чтобы подтвердить получение.';};panel.appendChild(sync);
+  const sync=document.createElement('button');sync.className='primary';sync.textContent='⟳ Синхронизировать команды';sync.onclick=async()=>{sync.disabled=true;sync.textContent='Синхронизация…';await syncKeyboardCommands();sync.disabled=false;sync.textContent='⟳ Синхронизировать команды';};panel.appendChild(sync);
   const setup=document.createElement('button');setup.className='primary';setup.style.marginTop='9px';setup.textContent='＋ Как включить клавиатуру';setup.onclick=()=>document.getElementById('keyboardWelcome').classList.add('show');panel.appendChild(setup);
   const note=document.createElement('p');note.style.cssText='font-size:11px;color:#a99bb8;line-height:1.5;margin-top:12px';note.textContent='После установки IPA: Настройки iPhone → Основные → Клавиатура → Клавиатуры → Новые клавиатуры → GTIphonexTools. Для работы в других приложениях переключись на неё кнопкой 🌐.';panel.appendChild(note);
   content.appendChild(panel);refreshKeyboardPanel();
@@ -887,6 +890,7 @@ function readKeyboardCommandData(){
 let keyboardSyncQueue=Promise.resolve();
 async function syncKeyboardCommands(){
  const status=document.getElementById('keyboardSyncStatus');
+ const diagnostics=document.getElementById('keyboardSyncDiagnostics');
  const saveTask=keyboardSyncQueue.catch(()=>false).then(async()=>{
   try{
    // Read the latest local data when this queued save actually runs.
@@ -908,9 +912,27 @@ async function syncKeyboardCommands(){
     let receipt='Данные записаны в App Group. Открой клавиатуру GTIphonexTools, чтобы она подтвердила получение.';
     if(typeof plugin.getSyncStatus==='function'){
      const state=await plugin.getSyncStatus();
+     if(diagnostics){
+      diagnostics.textContent=[
+       'Приложение Bundle ID: '+(state.bundleIdentifier||'неизвестен'),
+       'Приложение App Group: '+(state.appGroupIdentifier||'неизвестна'),
+       'Контейнер приложения: '+(state.containerAvailable?'доступен':'недоступен'),
+       'JSON команд: '+(state.commandsValid?'корректный':'отсутствует или не разбирается'),
+       'Команд в App Group: '+(state.commandsCount??0),
+       'Клавиатура Bundle ID: '+(state.keyboardBundleIdentifier||'нет отчёта расширения'),
+       'Клавиатура App Group: '+(state.keyboardAppGroupIdentifier||'нет отчёта расширения'),
+       'Контейнер клавиатуры: '+(state.keyboardContainerAvailable?'доступен':'нет отчёта расширения'),
+       'Этап чтения: '+(state.keyboardLastReadStatus||'расширение ещё не сообщило о чтении'),
+       'Команд прочитано клавиатурой: '+(state.keyboardCommandsCount??'нет отчёта'),
+       'Время чтения: '+(state.keyboardLastReadAt?new Date(state.keyboardLastReadAt*1000).toISOString():'нет отчёта'),
+       'Текущая версия подтверждена: '+(state.syncVersion&&state.syncVersion===state.keyboardAckVersion?'да':'нет'),
+       'syncVersion: '+(state.syncVersion||'отсутствует'),
+       'keyboardAckVersion: '+(state.keyboardAckVersion||'отсутствует')
+      ].join('\n');
+     }
      if(!state.containerAvailable)throw new Error('Общий контейнер App Group недоступен для этой подписи iOS. Проверь разрешение App Groups в профилях приложения и клавиатуры.');
      if(state.syncVersion&&state.syncVersion===state.keyboardAckVersion)receipt='✓ Клавиатура подтвердила получение '+expectedCount+' кнопок и ответов.';
-     else receipt='✓ Данные записаны ('+expectedCount+'). Открой клавиатуру — приложение пока не получило подтверждение чтения.';
+     else receipt='✓ Данные записаны ('+expectedCount+'). Подтверждение клавиатуры отсутствует; смотри «Диагностика синхронизации».';
     }
     status.textContent=receipt;
    }

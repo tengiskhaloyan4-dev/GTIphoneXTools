@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import Capacitor
 
 @objc(SharedCommandsPlugin)
@@ -41,6 +42,8 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveKeyboardSettings", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveTrackerReport", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "showBroadcastPicker", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getBroadcastStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getSyncStatus", returnType: CAPPluginReturnPromise)
     ]
 
@@ -58,6 +61,46 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         defaults.set(object["id"] == nil ? "" : json, forKey: "trackerReport")
         defaults.synchronize()
         call.resolve(["saved": true, "hasReport": object["id"] != nil])
+    }
+
+
+    @objc func showBroadcastPicker(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { [weak self] in
+            guard let presenter = self?.bridge?.viewController else {
+                call.reject("Не удалось открыть окно трансляции экрана")
+                return
+            }
+            let picker = GTBroadcastPickerViewController()
+            picker.modalPresentationStyle = .pageSheet
+            presenter.present(picker, animated: true) {
+                call.resolve(["presented": true])
+            }
+        }
+    }
+
+    @objc func getBroadcastStatus(_ call: CAPPluginCall) {
+        guard let defaults = sharedDefaults() else {
+            call.resolve([
+                "available": false,
+                "status": "unavailable",
+                "frameCount": 0,
+                "lastFrameAt": 0,
+                "latestOCRText": "",
+                "lastError": "",
+                "events": []
+            ])
+            return
+        }
+        let events = defaults.array(forKey: "gtiBroadcastOCRHistory") as? [[String: Any]] ?? []
+        call.resolve([
+            "available": true,
+            "status": defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting",
+            "frameCount": defaults.integer(forKey: "gtiBroadcastFrameCount"),
+            "lastFrameAt": defaults.double(forKey: "gtiBroadcastLastFrameAt"),
+            "latestOCRText": defaults.string(forKey: "gtiBroadcastLatestOCRText") ?? "",
+            "lastError": defaults.string(forKey: "gtiBroadcastLastError") ?? "",
+            "events": events
+        ])
     }
 
     @objc func saveKeyboardSettings(_ call: CAPPluginCall) {

@@ -73,6 +73,15 @@ function loadTrackerAnswerMappings(){
  const apply=data=>{
   const list=Array.isArray(data?.report_answer_mappings)?data.report_answer_mappings:[];
   trackerAnswerMappings=list.filter(x=>x&&typeof x.answer==="string"&&Array.isArray(x.triggers)&&x.triggers.length);
+  const native=window.Capacitor?.Plugins?.SharedCommands;
+  if(native&&typeof native.saveTrackerQuickReplies==="function"){
+   const quickReplies=trackerAnswerMappings.filter(x=>!x.review_required).map(x=>({
+    id:String(x.id||x.category||"reply"),
+    name:String(x.answer_name||x.category||"Быстрый ответ"),
+    answer:String(x.answer||"")
+   })).filter(x=>x.answer);
+   native.saveTrackerQuickReplies({json:JSON.stringify(quickReplies)}).catch(e=>console.warn("Quick replies sync failed",e));
+  }
   try{localStorage.setItem("gtiTrackerAnswerMappings",JSON.stringify(trackerAnswerMappings));}catch(e){}
   trackerReportQueue=trackerReportQueue.map(report=>{
    const match=matchTrackerReportAnswer(report.text);
@@ -120,6 +129,7 @@ function suggestedAnswer(text){
 }
 function parseIncomingReport(line,createdAt=Date.now()){
  const text=String(line||"").trim();
+ const bracketed=text.match(/\[\s*🟢?\s*вы не ответили на репорт\s*\]\s*[:：-]\s*\[\s*([A-Za-zА-Яа-яЁё0-9_]{2,24})\s*\]\s*\[\s*(\d{1,12})\s*\]\s*[:：-]\s*\[\s*(.+?)\s*\]\s*$/i);
  const matches=[
   text.match(/(?:приш(?:[её])?л[ао]?\s+)?(?:новый\s+)?репорт\s+от\s+игрока\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\s*\(?\s*(\d{1,12})\s*\)?\s*[:：-]\s*(.+)$/i),
   text.match(/(?:новый\s+)?репорт\s+от\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\s*\[(\d{1,12})\]\s*[:：-]\s*(.+)$/i),

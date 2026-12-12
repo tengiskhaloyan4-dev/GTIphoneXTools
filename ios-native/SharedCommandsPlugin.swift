@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
 import Capacitor
+import UserNotifications
 
 @objc(SharedCommandsPlugin)
 public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -44,6 +45,8 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "saveTrackerReport", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "showBroadcastPicker", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getBroadcastStatus", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "requestTrackerNotifications", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "notifyTrackerReport", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getSyncStatus", returnType: CAPPluginReturnPromise)
     ]
 
@@ -101,6 +104,47 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             "lastError": defaults.string(forKey: "gtiBroadcastLastError") ?? "",
             "events": events
         ])
+    }
+
+    @objc func requestTrackerNotifications(_ call: CAPPluginCall) {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
+            DispatchQueue.main.async {
+                if let error = error {
+                    call.reject("Не удалось запросить разрешение на уведомления: \\(error.localizedDescription)")
+                    return
+                }
+                call.resolve(["authorized": granted])
+            }
+        }
+    }
+
+    @objc func notifyTrackerReport(_ call: CAPPluginCall) {
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationSettings { settings in
+            guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else {
+                call.resolve(["scheduled": false, "reason": "notifications_not_authorized"])
+                return
+            }
+            let nickname = call.getString("nickname") ?? "Игрок"
+            let playerID = call.getString("id") ?? "?"
+            let reportText = call.getString("text") ?? "Новый репорт"
+            let content = UNMutableNotificationContent()
+            content.title = "Новый репорт · \\(nickname) (\\(playerID))"
+            content.body = String(reportText.prefix(180))
+            content.sound = .default
+            let request = UNNotificationRequest(
+                identifier: "gti-report-\\(playerID)-\\(UUID().uuidString)",
+                content: content,
+                trigger: nil
+            )
+            center.add(request) { error in
+                if let error = error {
+                    call.reject("Не удалось создать уведомление: \\(error.localizedDescription)")
+                } else {
+                    call.resolve(["scheduled": true])
+                }
+            }
+        }
     }
 
     @objc func saveKeyboardSettings(_ call: CAPPluginCall) {

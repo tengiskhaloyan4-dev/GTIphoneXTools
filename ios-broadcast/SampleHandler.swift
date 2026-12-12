@@ -162,7 +162,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 }
             }
             guard let id = playerID, !body.isEmpty else { continue }
-            let fingerprint = "\\(id)|\\(body.lowercased().folding(options: [.diacriticInsensitive], locale: Locale(identifier: "ru_RU")))"
+            let fingerprint = "\(id)|\\(body.lowercased().folding(options: [.diacriticInsensitive], locale: Locale(identifier: "ru_RU")))"
             var recent = defaults.dictionary(forKey: "gtiTrackerNotifiedReports") as? [String: TimeInterval] ?? [:]
             recent = recent.filter { capturedAt - $0.value < 86_400 }
             guard recent[fingerprint] == nil else { continue }
@@ -170,11 +170,11 @@ final class SampleHandler: RPBroadcastSampleHandler {
             defaults.set(recent, forKey: "gtiTrackerNotifiedReports")
 
             let content = UNMutableNotificationContent()
-            content.title = "Новый репорт · \\(nickname) (\\(id))"
+            content.title = "Новый репорт · \(nickname) (\(id))"
             content.body = String(body.prefix(220))
             content.sound = .default
             let request = UNNotificationRequest(
-                identifier: "gti-broadcast-\\(UUID().uuidString)",
+                identifier: "gti-broadcast-\(UUID().uuidString)",
                 content: content,
                 trigger: nil
             )

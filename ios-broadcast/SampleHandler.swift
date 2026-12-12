@@ -4,6 +4,7 @@ import Vision
 import CoreMedia
 import CoreVideo
 import UserNotifications
+import Security
 
 final class SampleHandler: RPBroadcastSampleHandler {
     private let baseAppGroup = "group.com.gtiphonextools.shared"
@@ -12,19 +13,12 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var frameCount = 0
 
     private var appGroupIdentifier: String {
-        let bundleID = Bundle.main.bundleIdentifier ?? ""
-        let prefix = "com.gtiphonextools.app."
-        let suffix = bundleID.hasPrefix(prefix)
-            ? bundleID.dropFirst(prefix.count).split(separator: ".")
-            : []
-        guard let teamID = suffix.first(where: { component in
-            component.count == 10 &&
-            component == component.uppercased() &&
-            component.allSatisfy({ $0.isLetter || $0.isNumber })
-        }) else {
-            return baseAppGroup
+        if let task = SecTaskCreateFromSelf(nil),
+           let groups = SecTaskCopyValueForEntitlement(task, "com.apple.security.application-groups" as CFString, nil) as? [String],
+           let group = groups.first(where: { $0.hasPrefix("group.com.gtiphonextools.shared") }) {
+            return group
         }
-        return "\(baseAppGroup).\(teamID)"
+        return "group.com.gtiphonextools.shared"
     }
 
     private func sharedDefaults() -> UserDefaults? {

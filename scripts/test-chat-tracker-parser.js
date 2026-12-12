@@ -7,8 +7,10 @@ const start = source.indexOf("function classifyReport(");
 const end = source.indexOf("function addTrackerReport(", start);
 assert.ok(start >= 0 && end > start, "Tracker parser functions must exist");
 
+const mappingFile = JSON.parse(fs.readFileSync("templates/report-answer-mapping.json", "utf8"));
 const sandbox = {
   chatTrackerConfig: { patterns: { report: [] } },
+  trackerAnswerMappings: mappingFile.report_answer_mappings,
 };
 vm.runInNewContext(source.slice(start, end), sandbox);
 
@@ -46,4 +48,34 @@ for (const test of cases) {
   assert.equal(report.createdAt, 1700000000000);
 }
 
-console.log("Tracker parser tests passed:", cases.length);
+const answerCases = [
+  {
+    input: "Пришло новый репорт от игрока (456): Помогите, меня убивают!",
+    expected: "Приветствую, помощь уже в пути.",
+    category: "Помощь игроку",
+  },
+  {
+    input: "Пришло новый репорт от игрока (457): Достаньте машину из воды",
+    expected: "Приветствую, можете помочь себе сами - кнопка эвакуатора на спидометре.",
+    category: "Машина: эвакуатор и ремонт",
+  },
+  {
+    input: "Пришло новый репорт от игрока (458): Когда будет собес?",
+    expected: "Приветствую, следите за новостями в чате.",
+    category: "Новости и расписание мероприятий",
+  },
+  {
+    input: "Пришло новый репорт от игрока (459): Подскажите, где найти секретный остров",
+    expected: "Приветствую, уточните ваш вопрос/жалобу.",
+    category: "Не определено",
+  },
+];
+
+for (const test of answerCases) {
+  const report = sandbox.parseIncomingReport(test.input, 1700000000000);
+  assert.ok(report, "Expected report parser to recognize: " + test.input);
+  assert.equal(report.answer, test.expected);
+  if (test.category !== "Не определено") assert.equal(report.answerCategory, test.category);
+}
+
+console.log("Tracker parser tests passed:", cases.length, "+ answer matching:", answerCases.length);

@@ -148,7 +148,7 @@ function renderChatTrackerSettings(container){
  intro.textContent="Распознаёт репорт вида: «Пришло новый репорт от игрока (456): помогите я застряла!», извлекает ID и текст, подбирает ответ и передаёт репорт в системную клавиатуру.";
  panel.appendChild(intro);
  const mode=document.createElement("div");mode.style.cssText="padding:12px;border:1px solid #35d98155;border-radius:12px;margin-top:12px;line-height:1.5;font-size:12px";
- mode.innerHTML="<b>Подключение игрового чата</b><br>Сейчас можно распознавать вставленный текст. Автоматическое чтение экрана Grand Mobile ещё не подключено: для него требуется ReplayKit Broadcast Extension, запуск трансляции пользователем и OCR.";
+ mode.innerHTML="<b>Подключение игрового чата</b><br>Живой захват использует системную трансляцию iOS через ReplayKit. Администратор запускает её вручную и разрешает передачу изображения; расширение распознаёт текст кадра через Vision OCR.";
  panel.appendChild(mode);
 
  const broadcastCard=document.createElement("div");

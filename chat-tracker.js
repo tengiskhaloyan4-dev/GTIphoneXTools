@@ -63,9 +63,9 @@ function suggestedAnswer(text){
 }
 function parseIncomingReport(line){
  const text=String(line||"").trim();
- const m=text.match(/(?:приш[её]л[оа]?\\s+)?(?:новый\\s+)?репорт\\s+от\\s+игрока\\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\\s*\\(?\\s*(\\d{1,12})\\s*\\)?\\s*[:：-]\\s*(.+)$/i)
-  || text.match(/(?:приш[её]л[оа]?\\s+)?(?:новый\\s+)?репорт\\s+от\\s+игрока\\s*\\(?\\s*(\\d{1,12})\\s*\\)?\\s*[:：-]\\s*(.+)$/i)
-  || text.match(/репорт\\s*\\(?\\s*(\\d{1,12})\\s*\\)?\\s*[:：-]\\s*(.+)$/i);
+ const m=text.match(/(?:приш[её]л[оа]?\s+)?(?:новый\s+)?репорт\s+от\s+игрока\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\s*\(?\s*(\d{1,12})\s*\)?\s*[:：-]\s*(.+)$/i)
+  || text.match(/(?:приш[её]л[оа]?\s+)?(?:новый\s+)?репорт\s+от\s+игрока\s*\(?\s*(\d{1,12})\s*\)?\s*[:：-]\s*(.+)$/i)
+  || text.match(/репорт\s*\(?\s*(\d{1,12})\s*\)?\s*[:：-]\s*(.+)$/i);
  if(!m)return null;
  const hasNickname=m.length===4;
  const nickname=hasNickname?m[1]:"Игрок";

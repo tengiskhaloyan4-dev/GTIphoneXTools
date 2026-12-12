@@ -234,7 +234,21 @@ final class SampleHandler: RPBroadcastSampleHandler {
               let body = report["text"] as? String,
               !playerID.isEmpty, !body.isEmpty else { return }
 
-        if let data = try? JSONSerialization.data(withJSONObject: report),
+        let existingRaw = defaults.string(forKey: "gtiTrackerActiveReport") ?? ""
+        let existingData = existingRaw.data(using: .utf8)
+        let existing = existingData.flatMap {
+            try? JSONSerialization.jsonObject(with: $0) as? [String: Any]
+        }
+        let sameActiveReport =
+            (existing?["id"] as? String) == playerID &&
+            (existing?["nickname"] as? String ?? "Игрок") == (report["nickname"] as? String ?? "Игрок") &&
+            (existing?["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                == body.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+
+        // Avoid rewriting an unchanged report every OCR frame. The keyboard
+        // watches this value and should rebuild only when the report changes.
+        if !sameActiveReport,
+           let data = try? JSONSerialization.data(withJSONObject: report),
            let json = String(data: data, encoding: .utf8) {
             defaults.set(json, forKey: "gtiTrackerActiveReport")
             defaults.set(capturedAt, forKey: "gtiTrackerActiveReportUpdatedAt")

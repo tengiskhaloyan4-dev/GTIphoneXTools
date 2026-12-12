@@ -51,6 +51,7 @@ final class KeyboardViewController: UIInputViewController {
     private var lastSyncDiagnostic = ""
     private var lastSharedCommands = ""
     private var lastTrackerReport = ""
+    private var lastTrackerQuickReplies = ""
     private var trackerReport: [String: Any]?
     private var selectedMapCommand: String?
     private var mapCoordinateLabel: UILabel?
@@ -132,6 +133,17 @@ final class KeyboardViewController: UIInputViewController {
             let report = defaults.string(forKey: "gtiTrackerActiveReport")
                 ?? defaults.string(forKey: "trackerReport")
                 ?? ""
+            let quickRepliesData = try? JSONSerialization.data(
+                withJSONObject: defaults.array(forKey: "gtiTrackerQuickReplies") ?? [],
+                options: [.sortedKeys]
+            )
+            let quickRepliesRaw = quickRepliesData.flatMap {
+                String(data: $0, encoding: .utf8)
+            } ?? "[]"
+            let quickRepliesChanged = quickRepliesRaw != self.lastTrackerQuickReplies
+            if quickRepliesChanged {
+                self.lastTrackerQuickReplies = quickRepliesRaw
+            }
 
             // Confirm to the host app that this keyboard extension read the
             // latest shared payload and settings from the App Group.
@@ -213,7 +225,7 @@ final class KeyboardViewController: UIInputViewController {
                 self.applySavedKeyboardHeight()
             }
 
-            if commandsChanged || heightChanged || reportChanged || adminLevelChanged {
+            if commandsChanged || heightChanged || reportChanged || adminLevelChanged || quickRepliesChanged {
                 self.buildKeyboard()
             }
         }

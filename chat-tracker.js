@@ -74,9 +74,16 @@ function parseIncomingReport(line,createdAt=Date.now()){
  return {nickname,id,text:body,answer:suggestedAnswer(body),kind:classifyReport(body),createdAt,dismissed:false};
 }
 function addTrackerReport(report){
- if(trackerReportQueue.some(x=>x.id===report.id&&x.text===report.text))return false;
- trackerReportQueue.unshift(report);trackerReportQueue=trackerReportQueue.slice(0,10);
- chatTrackerStats.answered++;saveTrackerQueue();saveChatTrackerStats();syncTrackerReportToKeyboard();renderChatTrackerWidget();return true;
+ const fingerprint=v=>String(v||"").toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+ const key=fingerprint(report.text);
+ if(trackerReportQueue.some(x=>String(x.id)===String(report.id)&&fingerprint(x.text)===key))return false;
+ trackerReportQueue.unshift(report);trackerReportQueue=trackerReportQueue.slice(0,30);
+ chatTrackerStats.answered++;saveTrackerQueue();saveChatTrackerStats();syncTrackerReportToKeyboard();renderChatTrackerWidget();
+ const native=window.Capacitor?.Plugins?.SharedCommands;
+ if(chatTrackerConfig.enabled&&native&&typeof native.notifyTrackerReport==="function"){
+  native.notifyTrackerReport({nickname:report.nickname||"Игрок",id:String(report.id),text:report.text}).catch(e=>console.warn("Tracker notification failed",e));
+ }
+ return true;
 }
 function processTrackerTranscript(raw,capturedAt=Date.now()){
  resetTrackerDayIfNeeded();const lines=String(raw||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);let added=0;
@@ -90,6 +97,33 @@ function processTrackerTranscript(raw,capturedAt=Date.now()){
  }
  if(chatTrackerStats.seen.length>2000)chatTrackerStats.seen=chatTrackerStats.seen.slice(-1500);
  saveChatTrackerStats();return {lines:lines.length,added};
+}
+function parseTrackerRulesFile(raw,name){
+ const ext=String(name||"").toLowerCase().split(".").pop();
+ let values=[];
+ if(ext==="json"){
+  const data=JSON.parse(raw);
+  if(Array.isArray(data))values=data;
+  else if(data&&typeof data==="object"){
+   const p=data.patterns||data;
+   values=[...(p.report||p.reports||[]),...(p.punishment||[]),...(p.acceptedForm||p.forms||[])];
+   if(!values.length&&Array.isArray(p.rules))values=p.rules;
+  }
+ }else{
+  values=String(raw||"").split(/\\r?\\n/).map(x=>x.trim()).filter(x=>x&&!x.startsWith("#"));
+  if(ext==="csv")values=values.map(x=>x.split(/[;,]/)[0].replace(/^["']|["']$/g,"").trim()).filter(Boolean);
+ }
+ const clean=values.map(v=>typeof v==="string"?v:(v&&typeof v.pattern==="string"?v.pattern:"")).filter(Boolean);
+ if(!clean.length)throw new Error("В файле не найдены текстовые шаблоны.");
+ chatTrackerConfig.patterns.report=[...new Set([...(chatTrackerConfig.patterns.report||[]),...clean])];
+ saveChatTrackerConfig();
+ return clean.length;
+}
+async function requestTrackerNotifications(){
+ const native=window.Capacitor?.Plugins?.SharedCommands;
+ if(!native||typeof native.requestTrackerNotifications!=="function"){showMessage("Системные уведомления доступны только в нативной сборке приложения.");return;}
+ try{const result=await native.requestTrackerNotifications();showMessage(result.authorized?"Уведомления разрешены.":"Разреши уведомления GTIphoneXTools в настройках iPhone.");}
+ catch(e){showMessage("Не удалось запросить уведомления: "+(e?.message||e));}
 }
 function dismissTrackerReport(id){
  trackerReportQueue=trackerReportQueue.map(x=>x.id===String(id)?{...x,dismissed:true}:x);
@@ -183,6 +217,10 @@ function renderChatTrackerSettings(container){
  panel.appendChild(broadcastCard);
 
 
+ const rulesLabel=document.createElement("label");rulesLabel.textContent="Файл шаблонов репортов (.json, .txt, .csv)";panel.appendChild(rulesLabel);
+ const rulesFile=document.createElement("input");rulesFile.type="file";rulesFile.accept=".json,.txt,.csv,application/json,text/plain,text/csv";rulesFile.style.cssText="display:block;width:100%;margin:8px 0;color:white";panel.appendChild(rulesFile);
+ const importRules=document.createElement("button");importRules.className="tracker-save";importRules.textContent="Загрузить шаблоны";importRules.onclick=async()=>{const file=rulesFile.files?.[0];if(!file){showMessage("Сначала выбери файл с шаблонами.");return;}try{const count=parseTrackerRulesFile(await file.text(),file.name);showMessage("Загружено шаблонов: "+count);}catch(e){showMessage("Ошибка файла: "+(e?.message||e));}};panel.appendChild(importRules);
+ const notify=document.createElement("button");notify.className="tracker-save";notify.style.marginTop="8px";notify.textContent="Включить уведомления о новых репортах";notify.onclick=requestTrackerNotifications;panel.appendChild(notify);
  const sizeLabel=document.createElement("label");sizeLabel.textContent="Размер индикатора";panel.appendChild(sizeLabel);
  const size=document.createElement("select");[["small","Маленький"],["medium","Средний"],["large","Большой"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;size.appendChild(o);});size.value=chatTrackerConfig.widget.size||"medium";panel.appendChild(size);
  const opacityLabel=document.createElement("label");opacityLabel.textContent="Прозрачность индикатора";panel.appendChild(opacityLabel);

@@ -11,6 +11,7 @@ const PORT = Number(process.env.PORT || 3000);
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 14;
 const MAX_BODY = 512 * 1024;
 const SESSION_SECRET = process.env.AUTH_SESSION_SECRET;
+const registerAttempts = new Map();
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
@@ -195,13 +196,24 @@ const server = http.createServer(async (req, res) => {
         { role: "creator", login: normalizeLogin(process.env.CREATOR_LOGIN), password: cleanSecret(process.env.CREATOR_PASSWORD) },
         { role: "developer", login: normalizeLogin(process.env.DEVELOPER_LOGIN), password: cleanSecret(process.env.DEVELOPER_PASSWORD) }
       ];
-      // Роль определяется по логину; пароль сверяется только с парой этой же роли.
-      const candidates = accessPairs.filter(x => x.login && x.login === accessLogin);
-      const access = candidates.find(x => x.password && safeEqual(x.password, accessPassword));
-      if (!access) {
-        if (!candidates.length) return send(res, 401, { error: "Регистрационный логин не найден среди кодов доступа Railway." });
-        if (candidates.every(x => !x.password)) return send(res, 503, { error: "Для этой роли на сервере не задан регистрационный пароль." });
-        return send(res, 401, { error: "Регистрационный пароль не совпадает с Railway для выбранной роли." });
+      // Роль назначает только сервер: без кода доступа создаётся обычный игрок;
+      // создатель и разработчик возможны только по постоянному коду из переменных Railway.
+      const ip = String(req.socket.remoteAddress || "");
+      const nowMs = Date.now();
+      const recent = (registerAttempts.get(ip) || []).filter(t => nowMs - t < 3600000);
+      if (recent.length >= 15) return send(res, 429, { error: "Слишком много попыток регистрации. Попробуй позже." });
+      recent.push(nowMs); registerAttempts.set(ip, recent);
+      let access;
+      if (!accessLogin && !accessPassword) {
+        access = { role: "player" };
+      } else {
+        const candidates = accessPairs.filter(x => x.login && x.login === accessLogin);
+        access = candidates.find(x => x.password && safeEqual(x.password, accessPassword));
+        if (!access) {
+          if (!candidates.length) return send(res, 401, { error: "Регистрационный логин не найден среди кодов доступа Railway." });
+          if (candidates.every(x => !x.password)) return send(res, 503, { error: "Для этой роли на сервере не задан регистрационный пароль." });
+          return send(res, 401, { error: "Регистрационный пароль не совпадает с Railway для выбранной роли." });
+        }
       }
       const nickname = String(body.nickname || "").trim();
       const login = normalizeLogin(body.login);

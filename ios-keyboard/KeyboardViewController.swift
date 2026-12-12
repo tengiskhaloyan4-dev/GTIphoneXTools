@@ -544,82 +544,84 @@ final class KeyboardViewController: UIInputViewController {
 
         stack.addArrangedSubview(fields)
 
+        // Render saved commands in a three-column grid on every category.
+        // The vertical scroll view keeps every button reachable when a category
+        // contains more than the two visible rows.
         let commandsScroll = UIScrollView()
-        commandsScroll.showsVerticalScrollIndicator = false
-        commandsScroll.showsHorizontalScrollIndicator = true
-        commandsScroll.alwaysBounceHorizontal = true
-        // Give command buttons enough vertical space to remain visible and tappable.
-        commandsScroll.heightAnchor.constraint(
-            equalToConstant: 34
-        ).isActive = true
+        commandsScroll.showsVerticalScrollIndicator = true
+        commandsScroll.showsHorizontalScrollIndicator = false
+        commandsScroll.alwaysBounceVertical = true
+        commandsScroll.heightAnchor.constraint(equalToConstant: 76).isActive = true
 
-        let commands = UIStackView()
-        commands.axis = .horizontal
-        commands.spacing = 6
-        commands.translatesAutoresizingMaskIntoConstraints = false
-        commandsScroll.addSubview(commands)
+        let commandsGrid = UIStackView()
+        commandsGrid.axis = .vertical
+        commandsGrid.spacing = 5
+        commandsGrid.translatesAutoresizingMaskIntoConstraints = false
+        commandsScroll.addSubview(commandsGrid)
 
         NSLayoutConstraint.activate([
-            commands.leadingAnchor.constraint(
-                equalTo: commandsScroll.contentLayoutGuide.leadingAnchor
-            ),
-            commands.trailingAnchor.constraint(
-                equalTo: commandsScroll.contentLayoutGuide.trailingAnchor
-            ),
-            commands.topAnchor.constraint(
-                equalTo: commandsScroll.contentLayoutGuide.topAnchor
-            ),
-            commands.bottomAnchor.constraint(
-                equalTo: commandsScroll.contentLayoutGuide.bottomAnchor
-            ),
-            commands.heightAnchor.constraint(
-                equalTo: commandsScroll.frameLayoutGuide.heightAnchor
-            )
+            commandsGrid.leadingAnchor.constraint(equalTo: commandsScroll.contentLayoutGuide.leadingAnchor),
+            commandsGrid.trailingAnchor.constraint(equalTo: commandsScroll.contentLayoutGuide.trailingAnchor),
+            commandsGrid.topAnchor.constraint(equalTo: commandsScroll.contentLayoutGuide.topAnchor),
+            commandsGrid.bottomAnchor.constraint(equalTo: commandsScroll.contentLayoutGuide.bottomAnchor),
+            commandsGrid.widthAnchor.constraint(equalTo: commandsScroll.frameLayoutGuide.widthAnchor)
         ])
+
+        var commandRow: UIStackView?
+        var commandCount = 0
+
+        func addCommandButton(_ button: UIButton) {
+            if commandCount % 3 == 0 {
+                let row = UIStackView()
+                row.axis = .horizontal
+                row.spacing = 5
+                row.distribution = .fillEqually
+                row.heightAnchor.constraint(equalToConstant: 33).isActive = true
+                commandsGrid.addArrangedSubview(row)
+                commandRow = row
+            }
+            commandRow?.addArrangedSubview(button)
+            commandCount += 1
+        }
 
         for item in savedCommands() {
             let name = item["name"] as? String ?? "Кнопка"
-
             let button = makeKey(name, special: true) { [weak self] in
                 self?.runCommand(item)
             }
-
-            button.titleLabel?.font = .systemFont(
-                ofSize: 11, weight: .semibold
-            )
-
-            button.widthAnchor.constraint(
-                greaterThanOrEqualToConstant: 72
-            ).isActive = true
-
-            commands.addArrangedSubview(button)
+            button.titleLabel?.font = .systemFont(ofSize: 11, weight: .semibold)
+            button.titleLabel?.numberOfLines = 2
+            button.titleLabel?.lineBreakMode = .byWordWrapping
+            button.titleLabel?.textAlignment = .center
+            button.titleLabel?.adjustsFontSizeToFitWidth = true
+            button.titleLabel?.minimumScaleFactor = 0.72
+            addCommandButton(button)
         }
 
         if let playerID = pendingSpectateID {
-            let spec = makeKey(
-                "/sp \(playerID)",
-                special: true
-            ) { [weak self] in
+            let spec = makeKey("/sp \(playerID)", special: true) { [weak self] in
                 guard let self else { return }
-
                 self.textDocumentProxy.insertText("/sp \(playerID)")
                 self.pendingSpectateID = nil
                 self.buildKeyboard()
             }
-
-            spec.widthAnchor.constraint(
-                greaterThanOrEqualToConstant: 86
-            ).isActive = true
-
-            commands.addArrangedSubview(spec)
+            addCommandButton(spec)
         }
 
-        if commands.arrangedSubviews.isEmpty {
+        if commandCount == 0 {
             let hint = UILabel()
             hint.text = "Нет кнопок в этой категории"
             hint.textColor = UIColor(white: 0.68, alpha: 1)
             hint.font = .systemFont(ofSize: 11)
-            commands.addArrangedSubview(hint)
+            hint.textAlignment = .center
+            hint.heightAnchor.constraint(equalToConstant: 33).isActive = true
+            commandsGrid.addArrangedSubview(hint)
+        } else if let lastRow = commandRow, commandCount % 3 != 0 {
+            while lastRow.arrangedSubviews.count < 3 {
+                let spacer = UIView()
+                spacer.isUserInteractionEnabled = false
+                lastRow.addArrangedSubview(spacer)
+            }
         }
 
         stack.addArrangedSubview(commandsScroll)

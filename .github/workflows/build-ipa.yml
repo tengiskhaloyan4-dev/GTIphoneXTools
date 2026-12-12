@@ -2,7 +2,7 @@ name: Build GTIphoneXTools IPA (unsigned; permanent release)
 
 concurrency:
   group: ios-ipa-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 on:
   workflow_dispatch:

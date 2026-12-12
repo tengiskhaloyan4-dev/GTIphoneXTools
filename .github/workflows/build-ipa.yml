@@ -90,8 +90,16 @@ jobs:
           # An ad-hoc signature carries the declared entitlements in each
           # Mach-O so BariStore can discover and provision the App Group.
           # BariStore then replaces this temporary signature with its profile.
-          codesign --force --deep --sign - --entitlements ios-native/App.entitlements "$APP"
-          codesign --verify --deep --strict "$APP"
+          ENTITLEMENTS="ios-native/App.entitlements"
+          test -s "$ENTITLEMENTS"
+          echo "Signing nested code first (without app entitlements)..."
+          codesign --force --deep --sign - "$APP"
+          echo "Signing keyboard extension with its App Group entitlement..."
+          codesign --force --sign - --entitlements "$ENTITLEMENTS" "$EXT"
+          echo "Signing containing app with its App Group entitlement..."
+          codesign --force --sign - --entitlements "$ENTITLEMENTS" "$APP"
+          echo "Verifying app and nested extension signatures..."
+          codesign --verify --deep --strict --verbose=2 "$APP"
           codesign -d --entitlements :- "$APP" > /tmp/app-entitlements.plist 2>&1
           codesign -d --entitlements :- "$EXT" > /tmp/keyboard-entitlements.plist 2>&1
           grep -Fq 'group.com.gtiphonextools.shared' /tmp/app-entitlements.plist

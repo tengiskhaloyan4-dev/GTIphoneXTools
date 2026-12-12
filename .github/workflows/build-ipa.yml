@@ -75,7 +75,7 @@ jobs:
           pod --version
           pod install --project-directory=ios/App
 
-      - name: Add system keyboard extension
+      - name: Add system keyboard and ReplayKit extension
         run: ruby scripts/add_keyboard_extension.rb
 
       - name: Build unsigned iOS app
@@ -90,46 +90,37 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
-      - name: Verify embedded keyboard extension
+      - name: Verify embedded extensions
         run: |
           APP="build/DerivedData/Build/Products/Release-iphoneos/App.app"
-          EXT="$APP/PlugIns/GTKeyboard.appex"
+          KEYBOARD="$APP/PlugIns/GTKeyboard.appex"
           BROADCAST="$APP/PlugIns/GTScreenBroadcast.appex"
-          test -d "$EXT"
+          test -d "$KEYBOARD"
           test -d "$BROADCAST"
-          cp ios-keyboard/GrandMap.jpg "$EXT/GrandMap.jpg"
-          test -s "$EXT/GrandMap.jpg"
-          file "$EXT/GrandMap.jpg"
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$EXT/Info.plist"
-          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$EXT/Info.plist"
+          cp ios-keyboard/GrandMap.jpg "$KEYBOARD/GrandMap.jpg"
+          test -s "$KEYBOARD/GrandMap.jpg"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$KEYBOARD/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$KEYBOARD/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$BROADCAST/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$BROADCAST/Info.plist"
           grep -q 'GTBridgeViewController' ios/App/App/Base.lproj/Main.storyboard || grep -R -q 'GTBridgeViewController' ios/App/App
 
-      - name: Embed discoverable App Group entitlements for BariStore
+      - name: Embed discoverable App Group entitlements
         run: |
           APP="build/DerivedData/Build/Products/Release-iphoneos/App.app"
-          EXT="$APP/PlugIns/GTKeyboard.appex"
+          KEYBOARD="$APP/PlugIns/GTKeyboard.appex"
           BROADCAST="$APP/PlugIns/GTScreenBroadcast.appex"
-          # The IPA is distributed unsigned for the user's own Apple ID.
-          # An ad-hoc signature carries the declared entitlements in each
-          # Mach-O so BariStore can discover and provision the App Group.
-          # BariStore then replaces this temporary signature with its profile.
           ENTITLEMENTS="ios-native/App.entitlements"
           test -s "$ENTITLEMENTS"
-          echo "Signing nested code first (without app entitlements)..."
           codesign --force --deep --sign - "$APP"
-          echo "Signing keyboard extension with its App Group entitlement..."
-          codesign --force --sign - --entitlements "$ENTITLEMENTS" "$EXT"
-          echo "Signing ReplayKit broadcast extension with its App Group entitlement..."
+          codesign --force --sign - --entitlements "$ENTITLEMENTS" "$KEYBOARD"
           codesign --force --sign - --entitlements "$ENTITLEMENTS" "$BROADCAST"
-          echo "Signing containing app with its App Group entitlement..."
           codesign --force --sign - --entitlements "$ENTITLEMENTS" "$APP"
-          echo "Verifying app and nested extension signatures..."
           codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign --verify --strict --verbose=2 "$KEYBOARD"
           codesign --verify --strict --verbose=2 "$BROADCAST"
           codesign -d --entitlements :- "$APP" > /tmp/app-entitlements.plist 2>&1
-          codesign -d --entitlements :- "$EXT" > /tmp/keyboard-entitlements.plist 2>&1
+          codesign -d --entitlements :- "$KEYBOARD" > /tmp/keyboard-entitlements.plist 2>&1
           codesign -d --entitlements :- "$BROADCAST" > /tmp/broadcast-entitlements.plist 2>&1
           grep -Fq 'group.com.gtiphonextools.shared' /tmp/app-entitlements.plist
           grep -Fq 'group.com.gtiphonextools.shared' /tmp/keyboard-entitlements.plist
@@ -143,48 +134,8 @@ jobs:
           /usr/bin/zip -qr GTIphoneXTools.ipa Payload
           /usr/bin/unzip -t GTIphoneXTools.ipa
           test -n "$(/usr/bin/unzip -Z1 GTIphoneXTools.ipa | grep '^Payload/App.app/Info.plist$')"
-          test -n "$(/usr/bin/unzip -Z1 GTIphoneXTools.ipa | grep '^Payload/App.app/PlugIns/GTKeyboard.appex/Info.plist
-      - name: Upload IPA for device testing
-        if: github.ref != 'refs/heads/main'
-        uses: actions/upload-artifact@v4
-        with:
-          name: GTIphoneXTools-unsigned-IPA
-          path: build/GTIphoneXTools.ipa
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Publish permanent IPA download
-        if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          TAG="build-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" build/GTIphoneXTools.ipa \
-            --title "GTiPhoneXTools build #${GITHUB_RUN_NUMBER}" \
-            --notes "Unsigned IPA build. Download GTIphoneXTools.ipa and sign it yourself before installing on iPhone." \
-            --latest
-)"
-          test -n "$(/usr/bin/unzip -Z1 GTIphoneXTools.ipa | grep '^Payload/App.app/PlugIns/GTScreenBroadcast.appex/Info.plist
-      - name: Upload IPA for device testing
-        if: github.ref != 'refs/heads/main'
-        uses: actions/upload-artifact@v4
-        with:
-          name: GTIphoneXTools-unsigned-IPA
-          path: build/GTIphoneXTools.ipa
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Publish permanent IPA download
-        if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          TAG="build-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" build/GTIphoneXTools.ipa \
-            --title "GTiPhoneXTools build #${GITHUB_RUN_NUMBER}" \
-            --notes "Unsigned IPA build. Download GTIphoneXTools.ipa and sign it yourself before installing on iPhone." \
-            --latest
-)"
+          test -n "$(/usr/bin/unzip -Z1 GTIphoneXTools.ipa | grep '^Payload/App.app/PlugIns/GTKeyboard.appex/Info.plist$')"
+          test -n "$(/usr/bin/unzip -Z1 GTIphoneXTools.ipa | grep '^Payload/App.app/PlugIns/GTScreenBroadcast.appex/Info.plist$')"
 
       - name: Upload IPA for device testing
         if: github.ref != 'refs/heads/main'

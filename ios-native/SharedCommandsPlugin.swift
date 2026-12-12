@@ -2,7 +2,6 @@ import Foundation
 import UIKit
 import Capacitor
 import UserNotifications
-import Security
 
 @objc(SharedCommandsPlugin)
 public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {

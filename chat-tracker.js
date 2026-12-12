@@ -65,10 +65,10 @@ function suggestedAnswer(text){
 function parseIncomingReport(line,createdAt=Date.now()){
  const text=String(line||"").trim();
  const matches=[
-  text.match(/(?:приш[её]л[оа]?\\s+)?(?:новый\\s+)?репорт\\s+от\\s+игрока\\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\\s*\\(?\\s*(\\d{1,12})\\s*\\)?\\s*[:：-]\\s*(.+)$/i),
-  text.match(/(?:новый\\s+)?репорт\\s+от\\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\\s*\\[(\\d{1,12})\\]\\s*[:：-]\\s*(.+)$/i),
-  text.match(/(?:приш[её]л[оа]?\\s+)?(?:новый\\s+)?репорт\\s+от\\s+игрока\\s*\\(?\\s*(\\d{1,12})\\s*\\)?\\s*[:：-]\\s*(.+)$/i),
-  text.match(/репорт\\s*\\(?\\s*(\\d{1,12})\\s*\\)?\\s*[:：-]\\s*(.+)$/i)
+  text.match(/(?:приш[её]л[оа]?\s+)?(?:новый\s+)?репорт\s+от\s+игрока\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\s*\(?\s*(\d{1,12})\s*\)?\s*[:：-]\s*(.+)$/i),
+  text.match(/(?:новый\s+)?репорт\s+от\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\s*\[(\d{1,12})\]\s*[:：-]\s*(.+)$/i),
+  text.match(/(?:приш[её]л[оа]?\s+)?(?:новый\s+)?репорт\s+от\s+игрока\s*\(?\s*(\d{1,12})\s*\)?\s*[:：-]\s*(.+)$/i),
+  text.match(/репорт\s*\(?\s*(\d{1,12})\s*\)?\s*[:：-]\s*(.+)$/i)
  ];
  let m=matches.find(Boolean), nickname="Игрок", id="", body="";
  if(m){
@@ -78,11 +78,11 @@ function parseIncomingReport(line,createdAt=Date.now()){
   const rules=Array.isArray(chatTrackerConfig.patterns.report)?chatTrackerConfig.patterns.report:[];
   const lower=text.toLocaleLowerCase("ru");
   if(!rules.some(rule=>rule&&lower.includes(String(rule).toLocaleLowerCase("ru"))))return null;
-  const idMatch=text.match(/(?:ID\\s*[:#]?\\s*|#|\\[|\\()?(\\d{1,12})(?:\\]|\\))?/i);
+  const idMatch=text.match(/(?:ID\s*[:#]?\s*|#|\[|\()?(\d{1,12})(?:\]|\))?/i);
   if(!idMatch)return null;
   id=idMatch[1];
   const before=text.slice(0,idMatch.index).replace(/репорт|игрока|от/ig," ").trim();
-  const candidate=before.split(/\\s+/).filter(Boolean).pop();
+  const candidate=before.split(/\s+/).filter(Boolean).pop();
   if(candidate&&/^[A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё0-9_]{1,23}$/.test(candidate))nickname=candidate;
   const delimiter=text.search(/[:：-]/);
   if(delimiter>=0)body=text.slice(delimiter+1).trim();
@@ -92,7 +92,7 @@ function parseIncomingReport(line,createdAt=Date.now()){
  return {nickname,id,text:body,answer:suggestedAnswer(body),kind:classifyReport(body),createdAt,dismissed:false};
 }
 function addTrackerReport(report){
- const fingerprint=v=>String(v||"").toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+ const fingerprint=v=>String(v||"").toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/[^\p{L}\p{N}]+/gu," ").trim();
  const key=fingerprint(report.text);
  if(trackerReportQueue.some(x=>String(x.id)===String(report.id)&&fingerprint(x.text)===key))return false;
  trackerReportQueue.unshift(report);trackerReportQueue=trackerReportQueue.slice(0,30);
@@ -118,24 +118,28 @@ function processTrackerTranscript(raw,capturedAt=Date.now()){
 }
 function parseTrackerRulesFile(raw,name){
  const ext=String(name||"").toLowerCase().split(".").pop();
- let values=[];
- if(ext==="json"){
-  const data=JSON.parse(raw);
-  if(Array.isArray(data))values=data;
-  else if(data&&typeof data==="object"){
-   const p=data.patterns||data;
-   values=[...(p.report||p.reports||[]),...(p.punishment||[]),...(p.acceptedForm||p.forms||[])];
-   if(!values.length&&Array.isArray(p.rules))values=p.rules;
-  }
- }else{
-  values=String(raw||"").split(/\\r?\\n/).map(x=>x.trim()).filter(x=>x&&!x.startsWith("#"));
-  if(ext==="csv")values=values.map(x=>x.split(/[;,]/)[0].replace(/^["']|["']$/g,"").trim()).filter(Boolean);
- }
- const clean=values.map(v=>typeof v==="string"?v:(v&&typeof v.pattern==="string"?v.pattern:"")).filter(Boolean);
- if(!clean.length)throw new Error("В файле не найдены текстовые шаблоны.");
- chatTrackerConfig.patterns.report=[...new Set([...(chatTrackerConfig.patterns.report||[]),...clean])];
+ let data;
+ if(ext==="json")data=JSON.parse(raw);
+ else if(ext==="txt")data=String(raw||"").split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!x.startsWith("#"));
+ else if(ext==="csv")data=String(raw||"").split(/\r?\n/).slice(1).map(x=>x.split(/[;,]/)[0].replace(/^["']|["']$/g,"").trim()).filter(Boolean);
+ else throw new Error("Поддерживаются только JSON, TXT и CSV.");
+ const collect=(value)=>Array.isArray(value)?value.flatMap(collect):typeof value==="string"?[value]:value&&typeof value.pattern==="string"?[value.pattern]:[];
+ let report=[],punishment=[],acceptedForm=[];
+ if(Array.isArray(data))report=collect(data);
+ else if(data&&typeof data==="object"){
+  const p=data.patterns&&typeof data.patterns==="object"?data.patterns:data;
+  report=collect(p.report||p.reports||p.rules||[]);
+  punishment=collect(p.punishment||p.punishments||[]);
+  acceptedForm=collect(p.acceptedForm||p.forms||[]);
+ }else throw new Error("Неверная структура файла.");
+ const clean=a=>[...new Set(a.map(x=>String(x).trim()).filter(Boolean))];
+ report=clean(report);punishment=clean(punishment);acceptedForm=clean(acceptedForm);
+ if(!report.length&&!punishment.length&&!acceptedForm.length)throw new Error("В файле не найдены шаблоны.");
+ chatTrackerConfig.patterns.report=clean([...(chatTrackerConfig.patterns.report||[]),...report]);
+ chatTrackerConfig.patterns.punishment=clean([...(chatTrackerConfig.patterns.punishment||[]),...punishment]);
+ chatTrackerConfig.patterns.acceptedForm=clean([...(chatTrackerConfig.patterns.acceptedForm||[]),...acceptedForm]);
  saveChatTrackerConfig();
- return clean.length;
+ return report.length+punishment.length+acceptedForm.length;
 }
 async function requestTrackerNotifications(){
  const native=window.Capacitor?.Plugins?.SharedCommands;

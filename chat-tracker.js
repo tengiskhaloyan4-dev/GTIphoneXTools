@@ -118,20 +118,43 @@ function processTrackerTranscript(raw,capturedAt=Date.now()){
 }
 function parseTrackerRulesFile(raw,name){
  const ext=String(name||"").toLowerCase().split(".").pop();
- let data;
- if(ext==="json")data=JSON.parse(raw);
- else if(ext==="txt")data=String(raw||"").split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!x.startsWith("#"));
- else if(ext==="csv")data=String(raw||"").split(/\r?\n/).slice(1).map(x=>x.split(/[;,]/)[0].replace(/^["']|["']$/g,"").trim()).filter(Boolean);
- else throw new Error("Поддерживаются только JSON, TXT и CSV.");
- const collect=(value)=>Array.isArray(value)?value.flatMap(collect):typeof value==="string"?[value]:value&&typeof value.pattern==="string"?[value.pattern]:[];
  let report=[],punishment=[],acceptedForm=[];
- if(Array.isArray(data))report=collect(data);
- else if(data&&typeof data==="object"){
-  const p=data.patterns&&typeof data.patterns==="object"?data.patterns:data;
-  report=collect(p.report||p.reports||p.rules||[]);
-  punishment=collect(p.punishment||p.punishments||[]);
-  acceptedForm=collect(p.acceptedForm||p.forms||[]);
- }else throw new Error("Неверная структура файла.");
+ const add=(type,value)=>{
+  const values=Array.isArray(value)?value:[value];
+  for(const item of values){
+   const pattern=typeof item==="string"?item:(item&&typeof item.pattern==="string"?item.pattern:"");
+   if(!pattern)continue;
+   const kind=typeof item==="object"?(item.type||item.category||item.kind||type):type;
+   const key=String(kind||"report").toLowerCase();
+   if(/punish|наказ|санкц/.test(key))punishment.push(pattern);
+   else if(/form|форма|заявк/.test(key))acceptedForm.push(pattern);
+   else report.push(pattern);
+  }
+ };
+ if(ext==="json"){
+  const data=JSON.parse(raw);
+  if(Array.isArray(data))add("report",data);
+  else if(data&&typeof data==="object"){
+   const p=data.patterns&&typeof data.patterns==="object"?data.patterns:data;
+   add("report",p.report||p.reports||[]);
+   add("punishment",p.punishment||p.punishments||[]);
+   add("acceptedForm",p.acceptedForm||p.forms||[]);
+   add("report",p.rules||[]);
+  }else throw new Error("Неверная структура JSON.");
+ }else if(ext==="txt"){
+  add("report",String(raw||"").split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!x.startsWith("#")));
+ }else if(ext==="csv"){
+  const rows=String(raw||"").split(/\r?\n/).filter(x=>x.trim()).map(x=>x.split(";").length>1?x.split(";"):x.split(","));
+  if(!rows.length)throw new Error("CSV-файл пуст.");
+  const header=rows[0].map(x=>x.trim().toLowerCase().replace(/^["']|["']$/g,""));
+  const patternIndex=header.findIndex(x=>["pattern","шаблон","текст","value"].includes(x));
+  const typeIndex=header.findIndex(x=>["type","category","тип","категория"].includes(x));
+  if(patternIndex>=0){
+   rows.slice(1).forEach(row=>add(typeIndex>=0?row[typeIndex]:"report",row[patternIndex]?.trim().replace(/^["']|["']$/g,"")));
+  }else{
+   rows.forEach(row=>add("report",row.map(x=>x.trim().replace(/^["']|["']$/g,"")).filter(Boolean).join(" ")));
+  }
+ }else throw new Error("Поддерживаются только JSON, TXT и CSV.");
  const clean=a=>[...new Set(a.map(x=>String(x).trim()).filter(Boolean))];
  report=clean(report);punishment=clean(punishment);acceptedForm=clean(acceptedForm);
  if(!report.length&&!punishment.length&&!acceptedForm.length)throw new Error("В файле не найдены шаблоны.");

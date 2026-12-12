@@ -76,7 +76,7 @@ final class KeyboardViewController: UIInputViewController {
         view.insetsLayoutMarginsFromSafeArea = false
         view.layoutMargins = .zero
         view.backgroundColor = UIColor(
-            red: 0.035, green: 0.025, blue: 0.07, alpha: 1
+            red: 0.008, green: 0.024, blue: 0.067, alpha: 1
         )
         selectedMapCommand = UserDefaults.standard.string(forKey: "lastSelectedMapCommand")
         let defaults = UserDefaults(suiteName: appGroup)
@@ -347,7 +347,7 @@ final class KeyboardViewController: UIInputViewController {
         brand.titleLabel?.minimumScaleFactor = 0.72
         brand.layer.cornerRadius = 12
         brand.layer.borderWidth = 2
-        brand.layer.borderColor = UIColor(red: 0.0, green: 0.55, blue: 1.0, alpha: 1).cgColor
+        brand.layer.borderColor = UIColor(red: 0.07, green: 0.81, blue: 1.0, alpha: 1).cgColor
         brand.heightAnchor.constraint(equalToConstant: 21).isActive = true
         stack.addArrangedSubview(brand)
 
@@ -429,21 +429,7 @@ final class KeyboardViewController: UIInputViewController {
             button.imageView?.contentMode = .scaleAspectFit
             button.imageEdgeInsets = UIEdgeInsets(top: 0, left: -3, bottom: 0, right: 4)
             button.titleEdgeInsets = UIEdgeInsets(top: 0, left: 4, bottom: 0, right: -3)
-            let tabColor: UIColor
-            switch key {
-            case "commands":
-                tabColor = UIColor(red: 0.02, green: 0.42, blue: 1.0, alpha: 1)
-            case "admin":
-                tabColor = UIColor(red: 1.0, green: 0.04, blue: 0.16, alpha: 1)
-            case "punishment":
-                tabColor = UIColor(red: 1.0, green: 0.24, blue: 0.12, alpha: 1)
-            case "famwar":
-                tabColor = UIColor(red: 1.0, green: 0.67, blue: 0.02, alpha: 1)
-            case "teleport":
-                tabColor = UIColor(red: 0.72, green: 0.12, blue: 1.0, alpha: 1)
-            default:
-                tabColor = UIColor(red: 0.02, green: 0.85, blue: 0.34, alpha: 1)
-            }
+            let tabColor = UIColor(red: 0.04, green: 0.72, blue: 1.0, alpha: 1)
             button.backgroundColor = selectedCategory == key
                 ? tabColor.withAlphaComponent(0.42)
                 : tabColor.withAlphaComponent(0.17)
@@ -1068,18 +1054,18 @@ final class KeyboardViewController: UIInputViewController {
         button.setTitleColor(.white, for: .normal)
 
         button.backgroundColor = special
-            ? UIColor(red: 0.02, green: 0.20, blue: 0.62, alpha: 1)
-            : UIColor(red: 0.025, green: 0.055, blue: 0.15, alpha: 1)
+            ? UIColor(red: 0.02, green: 0.27, blue: 0.56, alpha: 1)
+            : UIColor(red: 0.025, green: 0.07, blue: 0.17, alpha: 1)
 
         button.layer.cornerRadius = 11
         button.layer.borderWidth = 1.8
-        button.layer.shadowColor = UIColor(red: 0.0, green: 0.45, blue: 1.0, alpha: 1).cgColor
+        button.layer.shadowColor = UIColor(red: 0.02, green: 0.65, blue: 1.0, alpha: 1).cgColor
         button.layer.shadowRadius = 5
         button.layer.shadowOpacity = 0.75
         button.layer.shadowOffset = .zero
 
         button.layer.borderColor = UIColor(
-            red: 0.0, green: 0.55, blue: 1.0, alpha: 0.95
+            red: 0.07, green: 0.81, blue: 1.0, alpha: 0.95
         ).cgColor
 
         if title == "🌐" {

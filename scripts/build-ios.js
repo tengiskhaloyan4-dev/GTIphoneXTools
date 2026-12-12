@@ -5,6 +5,7 @@ const { spawnSync } = require("node:child_process");
 const npx = process.platform === "win32" ? "npx.cmd" : "npx";
 const iosDir = path.join(process.cwd(), "ios");
 const webDir = path.join(process.cwd(), "www");
+const webAssetsDir = path.join(webDir, "assets");
 
 function runCap(args) {
   const result = spawnSync(npx, ["cap", ...args], {
@@ -31,4 +32,21 @@ for (const file of ["index.html", "chat-tracker.js", "chat-tracker.json", "manif
     fs.copyFileSync(source, path.join(webDir, file));
   }
 }
+fs.mkdirSync(webAssetsDir, { recursive: true });
+fs.copyFileSync(
+  path.join(process.cwd(), "assets", "GTIphoneXTools-AppIcon.jpg"),
+  path.join(webAssetsDir, "GTIphoneXTools-AppIcon.jpg")
+);
 runCap(["sync", "ios"]);
+
+const iconResult = spawnSync(process.execPath, ["scripts/install-ios-app-icon.js"], {
+  cwd: process.cwd(),
+  stdio: "inherit"
+});
+if (iconResult.error) {
+  console.error(iconResult.error.message);
+  process.exit(1);
+}
+if (typeof iconResult.status === "number" && iconResult.status !== 0) {
+  process.exit(iconResult.status);
+}

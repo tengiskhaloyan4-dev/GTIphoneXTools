@@ -11,7 +11,23 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var lastRecognizedText = ""
     private var frameCount = 0
 
-    private let appGroupIdentifier = "group.com.gtiphonextools.shared"
+    // Resolve the same Team-ID-suffixed App Group used by the containing app.
+    private var appGroupIdentifier: String {
+        let base = "group.com.gtiphonextools.shared"
+        let bundleID = Bundle.main.bundleIdentifier ?? ""
+        let prefix = "com.gtiphonextools.app."
+        let suffix = bundleID.hasPrefix(prefix)
+            ? bundleID.dropFirst(prefix.count).split(separator: ".")
+            : []
+        guard let teamID = suffix.first(where: { component in
+              component.count == 10 &&
+              component == component.uppercased() &&
+              component.allSatisfy({ $0.isLetter || $0.isNumber })
+        }) else {
+            return base
+        }
+        return "\(base).\(teamID)"
+    }
 
     private func sharedDefaults() -> UserDefaults? {
         guard FileManager.default.containerURL(

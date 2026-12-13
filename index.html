@@ -177,6 +177,99 @@ body[data-role-theme] .danger{border-color:var(--role-border)!important}
 .avatar img,.home-avatar img,.avatar>img,.home-avatar>img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%!important}
 .avatar img,.home-avatar img{aspect-ratio:1/1}
 
+
+/* GTIphoneXTools reference redesign — shared blue neon system */
+:root{
+ --red:#16b8ff;--purple:#0876ff;--bg:#030916;--card:rgba(5,16,36,.96);
+ --gti-blue:#168cff;--gti-cyan:#32dcff;--gti-gold:#ffd447;
+ --gti-panel:linear-gradient(145deg,rgba(8,33,70,.96),rgba(2,8,22,.98));
+ --gti-glow:0 0 10px rgba(0,153,255,.55),0 0 28px rgba(0,112,255,.22);
+}
+html{background:#020713}
+body{background:#020713;color:#f5faff}
+body:before{background:radial-gradient(ellipse at 50% 35%,rgba(0,74,175,.24),transparent 58%),linear-gradient(180deg,#020713,#030b1d 60%,#020611)}
+body:after{background:radial-gradient(ellipse at center,transparent 30%,rgba(0,4,14,.62) 100%)}
+header{height:82px;padding:10px 16px;background:rgba(2,8,22,.94);border-bottom:1px solid #168cff99;box-shadow:0 0 18px #007bff33}
+.brand-mark{border:1.5px solid #168cff;border-radius:20px;box-shadow:var(--gti-glow)}
+.brand-name span,.hero-brand span{color:#27cfff;text-shadow:0 0 14px #08aaff}
+.online{color:#20e89a}
+main{max-width:560px;padding:16px 14px calc(118px + env(safe-area-inset-bottom))}
+.hero{position:relative;min-height:235px;border:2px solid #168cff;border-radius:28px;overflow:hidden;box-shadow:var(--gti-glow)}
+.hero:after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 25px #078dff55}
+.hero-content{position:relative;z-index:2;text-shadow:0 2px 8px #000,0 0 18px #087fff}
+.hero-crown{color:#28d8ff;text-shadow:0 0 16px #00aaff}
+.hero-brand{font-size:clamp(25px,7vw,34px);letter-spacing:-1px}
+.hero-sub{font-size:11px;letter-spacing:2px;color:#e5f5ff}
+.grid{gap:12px}
+.card{min-height:168px;padding:18px 12px 14px;border:1.5px solid #168cff;border-radius:25px;background:var(--gti-panel);box-shadow:var(--gti-glow);display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+.card:before{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:repeating-linear-gradient(130deg,transparent 0 22px,rgba(31,157,255,.07) 23px 25px)}
+.card>*{position:relative;z-index:1}
+.card .card-icon{font-size:36px;margin:2px 0 9px;color:#38d9ff;filter:drop-shadow(0 0 10px #079cff)}
+.card strong{font-size:17px;line-height:1.2}
+.card p{font-size:12px;color:#c5d9ef;line-height:1.4;margin-top:6px;min-height:30px}
+.card-footer{margin-top:auto;width:100%;display:flex;align-items:center;justify-content:center;gap:12px;padding:9px 12px;border:1px solid #168cff;border-radius:22px;background:linear-gradient(120deg,#0b3159,#06152b);box-shadow:0 0 12px #008cff44;font-weight:800}
+.card-footer span:last-child{font-size:20px;color:#39dfff}
+.card.vip-card{border-color:#ffd447;background:linear-gradient(145deg,rgba(64,43,3,.94),rgba(13,10,5,.98));box-shadow:0 0 12px #ffd44799,0 0 28px #d69a1f33}
+.vip-card .card-icon,.vip-card strong{color:#ffdc62;text-shadow:0 0 14px #ffbd24}
+.vip-card .card-footer{border-color:#ffd447;background:linear-gradient(120deg,#7a5310,#2b1d06);color:#ffe28a;box-shadow:0 0 14px #e6ad2e66}
+.info-strip{grid-column:1/-1;min-height:76px;flex-direction:row;justify-content:space-between;align-items:center;text-align:left;padding:13px 16px;border-color:#168cff;background:linear-gradient(110deg,#061a35,#031022)}
+.info-strip .strip-icon{font-size:27px;color:#32dfff}
+.info-strip .strip-copy strong{color:#32dfff}
+.info-strip .strip-copy p{min-height:0}
+.bottom-nav{left:10px;right:10px;bottom:calc(7px + env(safe-area-inset-bottom));padding:12px 8px 14px;border:1.5px solid #168cff;border-radius:28px;background:rgba(2,9,24,.97);box-shadow:0 0 18px #007bff44}
+.nav-btn{font-size:11px;color:#b8cce4;gap:5px}
+.nav-btn .nav-icon{font-size:23px}
+.nav-btn.active{color:#36dfff;text-shadow:0 0 12px #008cff}
+.topbar{margin:4px 0 17px;padding:0 2px}
+.screen-title{font-size:19px;color:#f4f9ff}
+.back{color:#39dfff}
+.tool-banner,.tool-row,.profile-box,.info-list,.settings,.feed-card,.command-item,.command-modal,.modal,.level{background:var(--gti-panel);border:1.5px solid #168cff;border-radius:19px;box-shadow:var(--gti-glow)}
+.tool-banner{padding:18px 15px}
+.tool-banner .big,.tool-icon,.info-row .symbol,.setting .symbol{color:#37dfff;filter:drop-shadow(0 0 8px #078fff)}
+.tool-row{min-height:76px;padding:13px 14px;margin-bottom:10px}
+.tool-copy p,.profile-role,.feed-card p,.setting-value,.info-row .value{color:#b9cde3}
+.round-arrow{background:linear-gradient(135deg,#0b9cff,#064ca8);color:white;box-shadow:0 0 12px #078cff99}
+.profile-box{padding:18px}
+.avatar,.home-avatar{border:2px solid #24caff;background:radial-gradient(circle,#0c4e8d,#041023);box-shadow:0 0 18px #078cff66}
+.info-list,.settings{overflow:hidden}
+.info-row,.setting{min-height:55px;padding:14px 15px;border-bottom:1px solid #168cff33}
+.info-row .chevron,.setting-value{color:#35d8ff}
+.switch{background:#18304e;border:1px solid #3b658e}
+.switch.on{background:linear-gradient(100deg,#087dff,#24d9ff);box-shadow:0 0 12px #00aaff77}
+.primary,.command-modal .modal-buttons button.primary-action{border:1px solid #38d7ff;background:linear-gradient(110deg,#0864c9,#0ca9ee);color:#fff;box-shadow:0 0 16px #078cff66}
+input,textarea,select{background:#041127!important;border:1px solid #168cff!important;color:#fff!important}
+.feed-card{margin:10px 0}
+.feed-card h3{color:#f4faff}
+.feed-meta{color:#8da9c9}
+.section-title:before{background:#20caff;box-shadow:0 0 12px #078fff}
+.command-section{border-top-color:#168cff66}
+.add-command,.command-edit{border-color:#168cff;background:#06234a;color:#42dfff}
+.command-delete{border-color:#ff596b;background:#360d1a;color:#ff8793}
+.command-item{padding:12px}
+.keyboard-guide{background:#061a35;border-color:#168cff;color:#c9e6ff}
+.tracker-setting-panel{border-color:#168cff;background:#061b30}
+.danger{border-color:#ff6677;color:#ff8290}
+#updates .tool-banner .big{font-size:48px;color:#20caff}
+#updates .feed-card{border-color:#168cff}
+#profile .account-profile-strip{border-color:#168cff;background:var(--gti-panel);box-shadow:var(--gti-glow)}
+#settings .setting strong,#profile .info-row strong{font-weight:750}
+#tools .tool-row{border-radius:17px}
+#detail .tool-row{background:var(--gti-panel)}
+/* Gold VIP page; the rest of the app stays blue */
+body:has(#promo.active){--red:#ffd447;--purple:#c78d16;--role-border:#ffd447;--role-glow:rgba(255,199,50,.34)}
+body:has(#promo.active) #promo .tool-banner,
+body:has(#promo.active) #promo .settings,
+body:has(#promo.active) #promo .feed-card{border-color:#ffd447;background:linear-gradient(145deg,rgba(61,43,5,.95),rgba(10,9,6,.98));box-shadow:0 0 18px #e9b52f55}
+body:has(#promo.active) #promo .tool-banner .big,
+body:has(#promo.active) #promo .tool-banner strong,
+body:has(#promo.active) #promo label{color:#ffe07a}
+body:has(#promo.active) #promo .primary{border-color:#ffe07a;background:linear-gradient(120deg,#f6d46a,#9b6b10);color:#241700}
+body:has(#promo.active) .bottom-nav .vip-nav{color:#ffd447;text-shadow:0 0 12px #ffd447}
+body[data-role-theme="player"],body[data-role-theme="creator"],body[data-role-theme="developer"]{--red:#16b8ff;--purple:#0876ff;--bg:#030916;--card:rgba(5,16,36,.96);--role-glow:rgba(0,140,255,.3);--role-border:rgba(22,156,255,.9);--role-panel:linear-gradient(145deg,rgba(8,33,70,.96),rgba(2,8,22,.98));--role-soft:#32dcff;--role-text:#fff}
+body[data-role-theme="vip"]{--red:#ffd447;--purple:#c78d16;--bg:#090805;--card:rgba(22,17,6,.95);--role-glow:rgba(245,197,66,.30);--role-border:rgba(245,197,66,.82);--role-panel:linear-gradient(125deg,rgba(55,39,5,.96),rgba(13,11,7,.97));--role-soft:#ffe18a;--role-text:#fff}
+@media(max-width:380px){.card{min-height:150px;padding:14px 8px 12px}.card strong{font-size:15px}.card p{font-size:11px}.hero{min-height:210px}.brand-name{font-size:16px}}
+@media(prefers-reduced-motion:no-preference){.card,.tool-row,.nav-btn{transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}.card:active,.tool-row:active{transform:scale(.985)}}
+
 </style>
 <style id="gti-cyber-redesign">
 :root{

@@ -1147,6 +1147,43 @@ input,textarea,select{background:#020b1c!important;border-color:#168cff!importan
 .danger{border-color:#168cff!important;color:#20caff!important}
 @media(prefers-reduced-motion:no-preference){.card,.tool-row,.nav-btn,.primary,.round-arrow{transition:transform .18s ease,box-shadow .18s ease}.card:active,.tool-row:active,.primary:active{transform:scale(.985)}}
 </style>
+<style id="gti-iphone-layout-and-theme-fix">
+/* Fix home grid structure to match the four-card reference */
+#home .grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:stretch!important;gap:12px!important}
+#home .grid>.card:not(.info-strip){width:auto!important;min-width:0!important;grid-column:auto!important}
+#home .grid>.info-strip{grid-column:1/-1!important;width:100%!important}
+#home .card.keyboard-tools-card strong{max-width:100%;text-align:center}
+#home .card.keyboard-tools-card p{max-width:100%;text-align:center}
+#home .card.settings-card .card-icon{color:#18caff!important}
+#home .card:not(.vip-card){background:linear-gradient(145deg,rgba(8,31,61,.96),rgba(2,8,21,.99))!important;border-color:#168cff!important;box-shadow:0 0 14px #087cff55,inset 0 0 18px #087cff18!important}
+#home .card:not(.vip-card) .card-footer{background:linear-gradient(145deg,#102c4a,#020a18)!important;border-color:#168cff!important;color:#f5fbff!important}
+#home .card.vip-card{background:linear-gradient(145deg,#392a06,#090804 72%)!important;border-color:#ffd12f!important;box-shadow:0 0 16px #ffd12f66,inset 0 0 20px #ffd12f20!important}
+#home .card.vip-card .card-icon,#home .card.vip-card .card-footer span:last-child{color:#ffd12f!important}
+#home .card.info-strip{grid-column:1/-1!important}
+/* Neutralize stale purple role-theme styling on ordinary screens */
+body[data-role-theme],body[data-role-theme="vip"]{--purple:#087cff!important;--red:#12cfff!important}
+#profile .profile-box,#profile .info-list,#profile .account-profile-strip,
+#settings .settings,#settings .setting,
+#updates .feed-card,#updates .feed-empty,
+#promo .tool-banner,#promo .settings,#promo #availablePromoList .feed-empty{
+ background:linear-gradient(145deg,rgba(8,29,57,.98),rgba(2,8,20,.99))!important;
+ border-color:rgba(20,151,255,.82)!important;
+ box-shadow:0 0 14px rgba(0,132,255,.25),inset 0 0 14px rgba(0,132,255,.08)!important;
+}
+#promo .tool-banner,#promo .settings,#promo #availablePromoList .feed-empty{
+ background:linear-gradient(145deg,#302507,#090804 78%)!important;
+ border-color:#ffd12f!important;
+ box-shadow:0 0 16px rgba(255,199,47,.24),inset 0 0 14px rgba(255,199,47,.08)!important;
+}
+#promo .tool-banner strong,#promo .tool-banner .big,#promo label{color:#ffdc67!important}
+#promo input{border:1px solid #d5ad3c!important;background:#020817!important;color:#fff!important}
+#promo .primary{background:linear-gradient(180deg,#f3d77d,#9b7018 55%,#332207)!important;border-color:#ffe69a!important;color:#171000!important}
+#profile .profile-name,#profile .info-row strong,#settings .setting strong{color:#f5fbff!important}
+#profile .info-row .symbol,#settings .setting .symbol{filter:drop-shadow(0 0 8px #087cff)!important}
+#updates .feed-card{background:linear-gradient(145deg,#071d3b,#030916)!important;border:1px solid #168cff!important}
+#updates .feed-card *{color:#eef8ff}
+@media(max-width:390px){#home .grid{gap:9px!important}#home .grid>.card:not(.info-strip){min-height:174px!important}}
+</style>
 </head>
 <body>
 
@@ -1211,9 +1248,7 @@ input,textarea,select{background:#020b1c!important;border-color:#168cff!importan
   <div class="card keyboard-tools-card" onclick="navigate('tools')">
     <div class="card-icon" aria-hidden="true">⌨️</div><strong>Клавиатура Инструменты</strong><p>Настройте клавиатуру и удобные инструменты</p>
     <div class="card-footer"><span>Открыть</span><span>›</span></div>
-   </div><strong>Обновления</strong><p>Новости и новые возможности</p>
-   <div class="card-footer"><span>Открыть</span><span>→</span></div>
-  </div>
+   </div>
   <div class="card" onclick="navigate('profile')">
    <div class="card-icon profile-emblem" aria-hidden="true">♙</div><strong>Профиль</strong><p>Ваша информация и статистика</p>
    <div class="card-footer"><span>Открыть</span><span>→</span></div>

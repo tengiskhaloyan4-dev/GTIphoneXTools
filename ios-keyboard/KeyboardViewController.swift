@@ -26,7 +26,7 @@ final class KeyboardViewController: UIInputViewController {
         ("Admin", "admin"),
         ("Наказания", "punishment"),
         ("Fam-War", "famwar"),
-        ("Teleport", "teleport"),
+        ("Телепорт", "teleport"),
         ("Быстрый ответ", "replies")
     ]
 
@@ -456,19 +456,37 @@ final class KeyboardViewController: UIInputViewController {
                 symbolName = "bubble.left.and.bubble.right.fill"
             }
             button.setImage(UIImage(systemName: symbolName), for: .normal)
-            button.tintColor = .white
             button.imageView?.contentMode = .scaleAspectFit
             button.imageEdgeInsets = UIEdgeInsets(top: 0, left: -3, bottom: 0, right: 4)
             button.titleEdgeInsets = UIEdgeInsets(top: 0, left: 4, bottom: 0, right: -3)
-            let tabColor = UIColor(red: 0.04, green: 0.72, blue: 1.0, alpha: 1)
+
+            // Each section has its own neon identity; keep the same dark
+            // keyboard base and strengthen only the selected section glow.
+            let tabColor: UIColor
+            switch key {
+            case "commands":
+                tabColor = UIColor(red: 0x35 / 255.0, green: 0xCF / 255.0, blue: 0xFF / 255.0, alpha: 1) // #35CFFF
+            case "admin":
+                tabColor = UIColor(red: 0xFF / 255.0, green: 0x40 / 255.0, blue: 0x5C / 255.0, alpha: 1) // #FF405C
+            case "punishment":
+                tabColor = UIColor(red: 0xFF / 255.0, green: 0x9D / 255.0, blue: 0x32 / 255.0, alpha: 1) // #FF9D32
+            case "famwar":
+                tabColor = UIColor(red: 0xD6 / 255.0, green: 0x6B / 255.0, blue: 0xFF / 255.0, alpha: 1) // #D66BFF
+            case "teleport":
+                tabColor = UIColor(red: 0x35 / 255.0, green: 0xE6 / 255.0, blue: 0xA0 / 255.0, alpha: 1) // #35E6A0
+            default:
+                tabColor = UIColor(red: 0xFF / 255.0, green: 0xD4 / 255.0, blue: 0x5A / 255.0, alpha: 1) // #FFD45A
+            }
+            button.tintColor = tabColor
+            button.setTitleColor(.white, for: .normal)
             button.backgroundColor = selectedCategory == key
-                ? tabColor.withAlphaComponent(0.42)
-                : tabColor.withAlphaComponent(0.17)
+                ? tabColor.withAlphaComponent(0.30)
+                : tabColor.withAlphaComponent(0.10)
             button.layer.borderColor = tabColor.cgColor
-            button.layer.borderWidth = selectedCategory == key ? 2.2 : 1.4
+            button.layer.borderWidth = selectedCategory == key ? 2.4 : 1.3
             button.layer.shadowColor = tabColor.cgColor
-            button.layer.shadowRadius = selectedCategory == key ? 7 : 3
-            button.layer.shadowOpacity = selectedCategory == key ? 0.95 : 0.55
+            button.layer.shadowRadius = selectedCategory == key ? 9 : 2
+            button.layer.shadowOpacity = selectedCategory == key ? 1.0 : 0.38
             button.layer.shadowOffset = .zero
 
             tabs.addArrangedSubview(button)

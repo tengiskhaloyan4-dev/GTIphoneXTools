@@ -37,6 +37,24 @@ fs.copyFileSync(
   path.join(process.cwd(), "assets", "GTIphoneXTools-AppIcon.jpg"),
   path.join(webAssetsDir, "GTIphoneXTools-AppIcon.jpg")
 );
+
+const reportMappingSource = path.join(
+  process.cwd(),
+  "templates",
+  "report-answer-mapping.json"
+);
+if (fs.existsSync(reportMappingSource)) {
+  const templatesDir = path.join(webDir, "templates");
+  fs.mkdirSync(templatesDir, { recursive: true });
+  fs.copyFileSync(
+    reportMappingSource,
+    path.join(templatesDir, "report-answer-mapping.json")
+  );
+} else {
+  console.error("Missing templates/report-answer-mapping.json");
+  process.exit(1);
+}
+
 runCap(["sync", "ios"]);
 
 const iconResult = spawnSync(process.execPath, ["scripts/install-ios-app-icon.js"], {

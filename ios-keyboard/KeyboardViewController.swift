@@ -26,7 +26,7 @@ final class KeyboardViewController: UIInputViewController {
         ("Admin", "admin"),
         ("Наказания", "punishment"),
         ("Fam-War", "famwar"),
-        ("Teleport", "teleport"),
+        ("Телепорт", "teleport"),
         ("Быстрый ответ", "replies")
     ]
 
@@ -51,6 +51,7 @@ final class KeyboardViewController: UIInputViewController {
     private var lastSyncDiagnostic = ""
     private var lastSharedCommands = ""
     private var lastTrackerReport = ""
+    private var lastTrackerQuickReplies = ""
     private var trackerReport: [String: Any]?
     private var selectedMapCommand: String?
     private var mapCoordinateLabel: UILabel?
@@ -82,6 +83,16 @@ final class KeyboardViewController: UIInputViewController {
         let defaults = UserDefaults(suiteName: appGroup)
         let savedLevel = defaults?.integer(forKey: "adminLevel") ?? 1
         adminLevel = min(max(savedLevel == 0 ? 1 : savedLevel, 1), 5)
+
+        // Load the report state before the first keyboard render. Without this,
+        // an empty report value never triggers the watcher and the red
+        // "no active report" indicator can remain missing until another update.
+        let initialReport = defaults?.string(forKey: "gtiTrackerActiveReport")
+            ?? defaults?.string(forKey: "trackerReport")
+            ?? ""
+        lastTrackerReport = initialReport
+        trackerReport = decodeTrackerReport(initialReport)
+
         applySavedKeyboardHeight()
         buildKeyboard()
     }
@@ -129,7 +140,20 @@ final class KeyboardViewController: UIInputViewController {
             let height = defaults.integer(forKey: "keyboardHeight")
             let storedLevel = defaults.integer(forKey: "adminLevel")
             let normalizedLevel = min(max(storedLevel == 0 ? 1 : storedLevel, 1), 5)
-            let report = defaults.string(forKey: "trackerReport") ?? ""
+            let report = defaults.string(forKey: "gtiTrackerActiveReport")
+                ?? defaults.string(forKey: "trackerReport")
+                ?? ""
+            let quickRepliesData = try? JSONSerialization.data(
+                withJSONObject: defaults.array(forKey: "gtiTrackerQuickReplies") ?? [],
+                options: [.sortedKeys]
+            )
+            let quickRepliesRaw = quickRepliesData.flatMap {
+                String(data: $0, encoding: .utf8)
+            } ?? "[]"
+            let quickRepliesChanged = quickRepliesRaw != self.lastTrackerQuickReplies
+            if quickRepliesChanged {
+                self.lastTrackerQuickReplies = quickRepliesRaw
+            }
 
             // Confirm to the host app that this keyboard extension read the
             // latest shared payload and settings from the App Group.
@@ -211,7 +235,7 @@ final class KeyboardViewController: UIInputViewController {
                 self.applySavedKeyboardHeight()
             }
 
-            if commandsChanged || heightChanged || reportChanged || adminLevelChanged {
+            if commandsChanged || heightChanged || reportChanged || adminLevelChanged || quickRepliesChanged {
                 self.buildKeyboard()
             }
         }
@@ -220,8 +244,10 @@ final class KeyboardViewController: UIInputViewController {
         // the App Group payload against the last rendered payload and rebuild
         // the keyboard when commands were saved while the extension was hidden.
 
-        let report = UserDefaults(suiteName: appGroup)?
-            .string(forKey: "trackerReport") ?? ""
+        let defaults = UserDefaults(suiteName: appGroup)
+        let report = defaults?.string(forKey: "gtiTrackerActiveReport")
+            ?? defaults?.string(forKey: "trackerReport")
+            ?? ""
 
         lastTrackerReport = report
         trackerReport = decodeTrackerReport(report)
@@ -303,6 +329,11 @@ final class KeyboardViewController: UIInputViewController {
 
     private func savedCommands() -> [[String: Any]] {
         return savedObject()[selectedCategory] ?? []
+    }
+
+    private func savedTrackerQuickReplies() -> [[String: Any]] {
+        return UserDefaults(suiteName: appGroup)?
+            .array(forKey: "gtiTrackerQuickReplies") as? [[String: Any]] ?? []
     }
 
     private func buildKeyboard() {
@@ -425,19 +456,37 @@ final class KeyboardViewController: UIInputViewController {
                 symbolName = "bubble.left.and.bubble.right.fill"
             }
             button.setImage(UIImage(systemName: symbolName), for: .normal)
-            button.tintColor = .white
             button.imageView?.contentMode = .scaleAspectFit
             button.imageEdgeInsets = UIEdgeInsets(top: 0, left: -3, bottom: 0, right: 4)
             button.titleEdgeInsets = UIEdgeInsets(top: 0, left: 4, bottom: 0, right: -3)
-            let tabColor = UIColor(red: 0.04, green: 0.72, blue: 1.0, alpha: 1)
+
+            // Each section has its own neon identity; keep the same dark
+            // keyboard base and strengthen only the selected section glow.
+            let tabColor: UIColor
+            switch key {
+            case "commands":
+                tabColor = UIColor(red: 0x35 / 255.0, green: 0xCF / 255.0, blue: 0xFF / 255.0, alpha: 1) // #35CFFF
+            case "admin":
+                tabColor = UIColor(red: 0xFF / 255.0, green: 0x40 / 255.0, blue: 0x5C / 255.0, alpha: 1) // #FF405C
+            case "punishment":
+                tabColor = UIColor(red: 0xFF / 255.0, green: 0x9D / 255.0, blue: 0x32 / 255.0, alpha: 1) // #FF9D32
+            case "famwar":
+                tabColor = UIColor(red: 0xD6 / 255.0, green: 0x6B / 255.0, blue: 0xFF / 255.0, alpha: 1) // #D66BFF
+            case "teleport":
+                tabColor = UIColor(red: 0x35 / 255.0, green: 0xE6 / 255.0, blue: 0xA0 / 255.0, alpha: 1) // #35E6A0
+            default:
+                tabColor = UIColor(red: 0xFF / 255.0, green: 0xD4 / 255.0, blue: 0x5A / 255.0, alpha: 1) // #FFD45A
+            }
+            button.tintColor = tabColor
+            button.setTitleColor(.white, for: .normal)
             button.backgroundColor = selectedCategory == key
-                ? tabColor.withAlphaComponent(0.42)
-                : tabColor.withAlphaComponent(0.17)
+                ? tabColor.withAlphaComponent(0.30)
+                : tabColor.withAlphaComponent(0.10)
             button.layer.borderColor = tabColor.cgColor
-            button.layer.borderWidth = selectedCategory == key ? 2.2 : 1.4
+            button.layer.borderWidth = selectedCategory == key ? 2.4 : 1.3
             button.layer.shadowColor = tabColor.cgColor
-            button.layer.shadowRadius = selectedCategory == key ? 7 : 3
-            button.layer.shadowOpacity = selectedCategory == key ? 0.95 : 0.55
+            button.layer.shadowRadius = selectedCategory == key ? 9 : 2
+            button.layer.shadowOpacity = selectedCategory == key ? 1.0 : 0.38
             button.layer.shadowOffset = .zero
 
             tabs.addArrangedSubview(button)
@@ -457,7 +506,7 @@ final class KeyboardViewController: UIInputViewController {
                 let nickname = report["nickname"] as? String ?? "Игрок"
                 let banner = UILabel()
                 banner.numberOfLines = 2
-                banner.text = "[🟢 активный репорт]: \(nickname) \(playerID) : \(reportText)"
+                banner.text = "[🟢 вы не ответили на репорт] : [\(nickname)] [\(playerID)] : [\(reportText)]"
                 banner.textColor = .white
                 banner.font = .systemFont(ofSize: 11, weight: .semibold)
                 banner.backgroundColor = UIColor(red: 0.08, green: 0.48, blue: 0.25, alpha: 1)
@@ -466,23 +515,12 @@ final class KeyboardViewController: UIInputViewController {
                 banner.textAlignment = .center
                 stack.addArrangedSubview(banner)
 
-                let suggestions = UIStackView()
-                suggestions.axis = .horizontal
-                suggestions.spacing = 5
-                suggestions.distribution = .fillEqually
-                let answer = report["answer"] as? String ?? "Приветствую! Сейчас рассмотрю Ваш репорт."
-                let ansButton = makeTrackerKey("Ответ: \(answer)") { [weak self] in
-                    self?.insertTrackerCommand("/ans \(playerID) \(answer)")
-                }
-                let specButton = makeTrackerKey("/sp \(playerID)") { [weak self] in
-                    self?.insertTrackerCommand("/sp \(playerID)")
-                }
-                suggestions.addArrangedSubview(ansButton)
-                suggestions.addArrangedSubview(specButton)
-                stack.addArrangedSubview(suggestions)
+                // Do not show the automatic "Ответ: ..." and "/sp ..." row
+                // permanently in the keyboard. Quick replies remain available
+                // in the replies list below.
             } else {
                 let empty = UILabel()
-                empty.text = "[🔴 нет активных репортов]"
+                empty.text = "[🔴 нет активный репорт]"
                 empty.textColor = .white
                 empty.font = .systemFont(ofSize: 11, weight: .bold)
                 empty.textAlignment = .center
@@ -569,22 +607,42 @@ final class KeyboardViewController: UIInputViewController {
             commandCount += 1
         }
 
-        // Quick-reply buttons must remain hidden until a report is detected.
-        // Other keyboard categories continue to show their saved commands.
-        if selectedCategory != "replies" || trackerReport != nil {
-            for item in savedCommands() {
-                let name = item["name"] as? String ?? "Кнопка"
-                let button = makeKey(name, special: true) { [weak self] in
-                    self?.runCommand(item)
-                }
-                button.titleLabel?.font = .systemFont(ofSize: 11, weight: .semibold)
-                button.titleLabel?.numberOfLines = 2
-                button.titleLabel?.lineBreakMode = .byWordWrapping
-                button.titleLabel?.textAlignment = .center
-                button.titleLabel?.adjustsFontSizeToFitWidth = true
-                button.titleLabel?.minimumScaleFactor = 0.72
-                addCommandButton(button)
+        // Keep user-saved commands and tracker templates separate, then show
+        // both in the replies tab even when no report is currently active.
+        var categoryCommands = savedCommands()
+        if selectedCategory == "replies" {
+            let trackerCommands = savedTrackerQuickReplies().map { item -> [String: Any] in
+                return [
+                    "name": item["name"] as? String ?? "Быстрый ответ",
+                    "answer": item["answer"] as? String ?? "",
+                    "trackerQuickReply": true
+                ]
             }
+            categoryCommands.append(contentsOf: trackerCommands)
+        }
+
+        for item in categoryCommands {
+            let name = item["name"] as? String ?? "Кнопка"
+            let button = makeKey(name, special: true) { [weak self] in
+                guard let self else { return }
+                if item["trackerQuickReply"] as? Bool == true {
+                    let answer = item["answer"] as? String ?? ""
+                    guard !answer.isEmpty else { return }
+                    let playerID = self.trackerReport?["id"] as? String
+                    let command = playerID.map { "/ans \($0) \(answer)" }
+                        ?? "/ans {id} \(answer)"
+                    self.insertTrackerCommand(command)
+                } else {
+                    self.runCommand(item)
+                }
+            }
+            button.titleLabel?.font = .systemFont(ofSize: 11, weight: .semibold)
+            button.titleLabel?.numberOfLines = 2
+            button.titleLabel?.lineBreakMode = .byWordWrapping
+            button.titleLabel?.textAlignment = .center
+            button.titleLabel?.adjustsFontSizeToFitWidth = true
+            button.titleLabel?.minimumScaleFactor = 0.72
+            addCommandButton(button)
         }
 
         if (selectedCategory != "replies" || trackerReport != nil),

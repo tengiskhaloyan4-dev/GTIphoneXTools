@@ -497,20 +497,9 @@ final class KeyboardViewController: UIInputViewController {
                 banner.textAlignment = .center
                 stack.addArrangedSubview(banner)
 
-                let suggestions = UIStackView()
-                suggestions.axis = .horizontal
-                suggestions.spacing = 5
-                suggestions.distribution = .fillEqually
-                let answer = report["answer"] as? String ?? "Приветствую! Сейчас рассмотрю Ваш репорт."
-                let ansButton = makeTrackerKey("Ответ: \(answer)") { [weak self] in
-                    self?.insertTrackerCommand("/ans \(playerID) \(answer)")
-                }
-                let specButton = makeTrackerKey("/sp \(playerID)") { [weak self] in
-                    self?.insertTrackerCommand("/sp \(playerID)")
-                }
-                suggestions.addArrangedSubview(ansButton)
-                suggestions.addArrangedSubview(specButton)
-                stack.addArrangedSubview(suggestions)
+                // Do not show the automatic "Ответ: ..." and "/sp ..." row
+                // permanently in the keyboard. Quick replies remain available
+                // in the replies list below.
             } else {
                 let empty = UILabel()
                 empty.text = "[🔴 нет активный репорт]"

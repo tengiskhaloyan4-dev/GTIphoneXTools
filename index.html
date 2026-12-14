@@ -1095,6 +1095,54 @@ header{background:rgba(2,8,23,.96)!important;border-bottom:1px solid #087cff!imp
 #home .tools-home-card{border-color:#078cff!important}
 .vip-card,.vip-nav{--red:#ffd12e}
 </style>
+<style id="gti-reference-screen-refinement">
+/* Screen-specific refinements mapped to the seven committed JPG references. */
+#promo .topbar{border-color:rgba(255,208,65,.35)}
+#promo .topbar .screen-title,#promo .vip-corner-crown{color:#ffe16a;text-shadow:0 0 12px #ffc928}
+#promo .vip-corner-crown{font-size:26px;min-width:34px;text-align:center}
+#promo .vip-reference-hero{
+ min-height:205px;margin:2px 0 14px;padding:20px 14px;display:flex;flex-direction:column;
+ align-items:center;justify-content:center;gap:7px;text-align:center;border-radius:22px;
+ border:1.5px solid #ffd34c;color:#ffe16a;
+ background:radial-gradient(ellipse at 50% 35%,rgba(255,197,46,.24),transparent 42%),linear-gradient(145deg,#241a05,#070707 62%,#211704);
+ box-shadow:0 0 12px rgba(255,198,47,.65),0 0 28px rgba(255,180,25,.2),inset 0 0 24px rgba(255,198,47,.10);
+}
+#promo .vip-wreath{font-size:64px;line-height:1;text-shadow:0 0 15px #ffce42,0 5px 0 #63430a}
+#promo .vip-reference-hero strong{font-size:32px;letter-spacing:2px;text-shadow:0 0 14px #ffd34c}
+#promo .vip-reference-hero span{font-size:14px;font-weight:800}
+#promo .vip-benefits{padding:10px 12px;margin-bottom:13px;border:1px solid rgba(255,207,66,.42);border-radius:16px;background:linear-gradient(145deg,#1d1606,#080806)}
+#promo .vip-benefits>div{display:flex;align-items:flex-start;gap:10px;padding:7px 2px;color:#ffd84e;font-weight:900}
+#promo .vip-benefits span{color:#fff;font-size:13px;font-weight:600;line-height:1.35}
+#promo .vip-status-card{display:flex;align-items:center;gap:13px;padding:13px;margin:12px 0;border:1.5px solid #ffd34c;border-radius:18px;background:linear-gradient(145deg,#302306,#0a0905);box-shadow:0 0 15px rgba(255,198,47,.26),inset 0 0 16px rgba(255,198,47,.08)}
+#promo .vip-status-crown{width:48px;flex:0 0 48px;text-align:center;font-size:37px;color:#ffda5b;text-shadow:0 0 12px #ffc928}
+#promo .vip-status-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
+#promo .vip-status-copy strong{font-size:12px;color:#fff}
+#promo .vip-status-copy b{font-size:15px;color:#ffdc55;overflow-wrap:anywhere}
+#promo .vip-status-copy small{font-size:11px;color:#e9d8a5;line-height:1.4}
+#promo .vip-promo-form{border-color:#d6a92e!important;background:linear-gradient(145deg,#211905,#080806)!important}
+#promo .vip-promo-form .primary{background:linear-gradient(145deg,#e4b83a,#79520b)!important;border-color:#ffe17a!important;color:#211500!important}
+#profile .topbar .screen-title{color:#f7fbff}
+#profile .profile-box{flex-direction:column;align-items:center;text-align:center;padding:20px 16px}
+#profile .avatar{width:112px;height:112px;font-size:52px;margin-bottom:5px}
+#profile .profile-name{font-size:18px}
+#profile .profile-role{text-align:center}
+#profile .info-list{margin-top:12px}
+#profile .profile-actions{margin-top:13px}
+#profile .profile-actions .primary{width:100%}
+#updates .tool-banner{border-color:rgba(0,177,255,.82)!important}
+#updates .tool-banner .big{font-size:44px;color:#18dfff!important;text-shadow:0 0 15px #00bfff}
+#updates .primary{border-radius:24px!important}
+#settings .settings{border-radius:20px}
+#settings .setting{min-height:57px}
+#tools .tool-row{min-height:72px;border-radius:19px}
+#detail #detailContent .keyboard-guide{border-radius:20px}
+#detail #detailContent .command-section{border-color:rgba(0,174,255,.45)}
+@media(max-width:380px){
+ #promo .vip-reference-hero{min-height:180px}
+ #promo .vip-wreath{font-size:56px}
+ #profile .avatar{width:98px;height:98px}
+}
+</style>
 </head>
 <body>
 
@@ -1111,7 +1159,7 @@ header{background:rgba(2,8,23,.96)!important;border-bottom:1px solid #087cff!imp
 </header>
 
 <main>
-<section id="home" class="screen active">
+<section id="home" class="screen active" data-design-reference="assets/design/01-home.jpg">
  <div class="hero">
   <svg class="hero-art" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Ночной неоновый город, пальмы, вертолёт и спортивный автомобиль">
    <defs>
@@ -1176,7 +1224,7 @@ header{background:rgba(2,8,23,.96)!important;border-bottom:1px solid #087cff!imp
  </div>
 </section>
 
-<section id="tools" class="screen">
+<section id="tools" class="screen" data-design-reference="assets/design/06-tools.jpg">
  <div class="topbar"><div class="screen-title">Инструменты</div></div>
  <div class="tool-banner"><div class="big">🔧</div><div><strong>Создавайте свои кнопки и управляйте инструментами</strong><p>Настройте удобные инструменты для своей работы</p></div></div>
  <div class="tool-row" onclick="openTool('commands')"><div class="tool-icon">⌨️</div><div class="tool-copy"><strong>Обычный</strong><p>Команды</p></div><div class="round-arrow">›</div></div>
@@ -1187,7 +1235,7 @@ header{background:rgba(2,8,23,.96)!important;border-bottom:1px solid #087cff!imp
  <div class="tool-row" onclick="openTool('keyboard')"><div class="tool-icon">🔤</div><div class="tool-copy"><strong>T9-клавиатура</strong><p>Отдельная клавиатура для iPhone</p></div><div class="round-arrow">›</div></div>
 </section>
 
-<section id="profile" class="screen">
+<section id="profile" class="screen" data-design-reference="assets/design/04-profile.jpg">
  <div class="topbar"><div class="screen-title">Профиль</div></div>
  <div class="account-profile-strip" onclick="openAccount()" role="button" tabindex="0">
   <span class="account-symbol">♙</span>
@@ -1211,12 +1259,22 @@ header{background:rgba(2,8,23,.96)!important;border-bottom:1px solid #087cff!imp
   <div class="info-row" onclick="navigate('settings')"><span class="symbol">⚙️</span><strong>Настройки приложения</strong><span class="chevron">›</span></div>
   <div class="info-row" onclick="showMessage('Смена игрового ника выполняется через создателя.')"><span class="symbol">✏️</span><strong>Изменение игрового ника</strong><span class="value">Через создателя</span><span class="chevron">›</span></div>
  </div>
+ <div id="profileActions" class="profile-actions"></div>
 </section>
 
-<section id="promo" class="screen">
- <div class="topbar"><div class="screen-title">VIP-раздел</div></div>
- <div class="tool-banner"><div class="big">♛</div><div><strong>VIP-привилегии</strong><p>Активируй промокод, чтобы получить предусмотренную награду.</p></div></div>
- <div class="settings" style="padding:15px">
+<section id="promo" class="screen" data-design-reference="assets/design/02-vip.jpg">
+ <div class="topbar"><button class="back" onclick="goBack()" aria-label="Назад">‹</button><div class="screen-title">VIP</div><div class="vip-corner-crown" aria-hidden="true">♛</div></div>
+ <div class="vip-reference-hero"><div class="vip-wreath">♛</div><strong>VIP</strong><span>Премиум возможности</span></div>
+ <div class="vip-benefits">
+  <div>✓ <span>Расширенные настройки клавиатуры</span></div>
+  <div>✓ <span>Создание собственных команд и быстрых ответов</span></div>
+  <div>✓ <span>Управление VIP через промокоды</span></div>
+  <div>✓ <span>Доступ к инструментам GTIphoneXTools</span></div>
+ </div>
+ <div class="vip-status-card" id="vipStatusCard" aria-live="polite">
+  <div class="vip-status-crown">♛</div><div class="vip-status-copy"><strong>Ваш статус:</strong><b id="vipStatusTitle">Проверяем аккаунт…</b><small id="vipStatusExpiry">Войдите, чтобы увидеть статус VIP.</small></div>
+ </div>
+ <div class="settings vip-promo-form" style="padding:15px">
   <label for="promoCodeInput" style="display:block;font-size:13px;margin-bottom:8px">Промокод</label>
   <input id="promoCodeInput" type="text" autocomplete="off" placeholder="Введи промокод" style="text-transform:uppercase">
   <button class="primary" onclick="redeemPromo()">Активировать промокод</button>
@@ -1225,14 +1283,14 @@ header{background:rgba(2,8,23,.96)!important;border-bottom:1px solid #087cff!imp
  <p style="font-size:11px;color:#a99bb8;line-height:1.5;margin:12px 4px">Срок действия промокода и срок VIP-награды учитываются отдельно.</p>
 </section>
 
-<section id="updates" class="screen">
+<section id="updates" class="screen" data-design-reference="assets/design/03-updates.jpg">
  <div class="topbar"><div class="screen-title">Обновления</div></div>
  <div class="tool-banner"><div class="big">🔔</div><div><strong>Новости GTiPhoneXTools</strong><p>Обновления приложения, новые функции и важные объявления.</p></div></div>
  <button class="primary" style="margin:0 0 12px" onclick="refreshUpdates(true)">⟳ Проверить новые публикации</button>
  <div id="updatesFeed"><div class="feed-empty">Нажми «Проверить новые публикации», чтобы загрузить новости, новые функции и промокоды.</div></div>
 </section>
 
-<section id="settings" class="screen">
+<section id="settings" class="screen" data-design-reference="assets/design/05-settings.jpg">
  <div class="topbar"><div class="screen-title">Настройки</div></div>
  <div class="settings">
   <div class="setting"><span class="symbol">🔔</span><strong>Уведомления</strong><button class="switch on" onclick="toggleSwitch(this)"></button></div>
@@ -1247,7 +1305,7 @@ header{background:rgba(2,8,23,.96)!important;border-bottom:1px solid #087cff!imp
  <button class="danger" onclick="showMessage('Очистка данных пока не подключена.')">▤　Очистить данные</button>
 </section>
 
-<section id="detail" class="screen">
+<section id="detail" class="screen" data-design-reference="assets/design/07-keyboard-settings.jpg">
  <div class="topbar"><button class="back" onclick="goBack()">‹</button><div class="screen-title" id="detailTitle">Раздел</div><div style="width:25px"></div></div>
  <div id="detailContent"></div>
 </section>
@@ -1390,9 +1448,9 @@ function showAccountSetup(){
  }}]);
 }
 async function loadCurrentAccount(){
- if(!gtiToken()){gtiCurrentUser=null;applyRoleTheme(null);updateAccountHome();return}
+ if(!gtiToken()){gtiCurrentUser=null;applyRoleTheme(null);updateAccountHome();updateAccountProfile();return}
  try{const d=await gtiRequest('/api/me');gtiCurrentUser=d.user;updateAccountHome();updateAccountProfile();applyRoleTheme(d.user);if(d.user.mustChangePassword)showAccountSetup();return d.user}
- catch(e){if(e.message.includes('401')||e.message.includes('Требуется вход')){localStorage.removeItem('gtiAuthToken');gtiCurrentUser=null;applyRoleTheme(null);updateAccountHome()}else console.warn('Account:',e.message)}
+ catch(e){if(e.message.includes('401')||e.message.includes('Требуется вход')){localStorage.removeItem('gtiAuthToken');gtiCurrentUser=null;applyRoleTheme(null);updateAccountHome();updateAccountProfile()}else console.warn('Account:',e.message)}
 }
 
 function applyRoleTheme(user){
@@ -1407,7 +1465,8 @@ function updateAccountHome(){
  title.textContent=gtiCurrentUser.nickname||gtiCurrentUser.login;sub.textContent=(gtiCurrentUser.role==='creator'?'Создатель':gtiCurrentUser.role==='developer'?'Разработчик':'Игрок')+' · ID: '+gtiCurrentUser.id;action.textContent=gtiCurrentUser.vipActive?'VIP':'АККАУНТ';
 }
 function updateAccountProfile(){
- const u=gtiCurrentUser;if(!u)return;const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v};
+ const u=gtiCurrentUser;const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v};
+ if(!u){set('vipStatusTitle','VIP не активирован');set('vipStatusExpiry','Войдите, чтобы увидеть статус VIP.');return;}
  const role=u.role==='creator'?'Создатель':u.role==='developer'?'Разработчик':'Игрок';
  set('accountProfileTitle',u.nickname||u.login||'Аккаунт GTIphoneXTools');
  set('accountProfileSubtitle',role+' · '+(u.vipActive?'VIP активен':'Обычный доступ'));
@@ -1415,6 +1474,13 @@ function updateAccountProfile(){
  set('profilePlayerId',u.id);set('profileRegDate',u.createdAt?new Date(u.createdAt).toLocaleDateString('ru-RU'):'—');
  set('profileVipStatus',u.vipActive?'Активен до '+new Date(u.vipUntil).toLocaleDateString('ru-RU'):'Не активирован');
  set('profileVipBadge',role+' · '+(u.vipActive?'VIP активен':'Без VIP'));set('homeVipStatus',u.vipActive?'VIP':'ОБЫЧНЫЙ');
+ set('vipStatusTitle',u.vipActive?'VIP Активен ✓':'VIP не активирован');
+ set('vipStatusExpiry',u.vipActive?(u.vipUntil?'Действителен до: '+new Date(u.vipUntil).toLocaleDateString('ru-RU'):'VIP активен'):'Активируйте VIP промокодом или обратитесь к создателю.');
+ const profileActions=document.getElementById('profileActions');
+ if(profileActions&&!profileActions.dataset.avatarPickerReady){
+  addAvatarPicker(profileActions);
+  profileActions.dataset.avatarPickerReady='1';
+ }
  const renderAvatar=(id)=>{const el=document.getElementById(id);if(!el)return;el.replaceChildren();if(u.avatarUrl){const img=document.createElement('img');img.src=u.avatarUrl;img.alt='Аватар';img.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:inherit';el.appendChild(img)}else{el.textContent='👤'}};
  renderAvatar('profileAvatar');renderAvatar('homePlayerAvatar');renderAvatar('accountHomeAvatar');
 }
@@ -1704,6 +1770,8 @@ function navigate(id,btn){
 function openTool(id){
  const item=data[id];
  if(!item)return;
+ const detailScreen=document.getElementById('detail');
+ if(detailScreen){if(id==='keyboard')detailScreen.dataset.designReference='assets/design/07-keyboard-settings.jpg';else delete detailScreen.dataset.designReference;}
  previousScreen=document.querySelector('.screen.active')?.id||'home';
  document.getElementById('detailTitle').textContent=item.title;
  const content=document.getElementById('detailContent');

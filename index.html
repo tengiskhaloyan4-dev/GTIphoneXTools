@@ -1448,7 +1448,7 @@ function showAccountSetup(){
  }}]);
 }
 async function loadCurrentAccount(){
- if(!gtiToken()){gtiCurrentUser=null;applyRoleTheme(null);updateAccountHome();return}
+ if(!gtiToken()){gtiCurrentUser=null;applyRoleTheme(null);updateAccountHome();updateAccountProfile();return}
  try{const d=await gtiRequest('/api/me');gtiCurrentUser=d.user;updateAccountHome();updateAccountProfile();applyRoleTheme(d.user);if(d.user.mustChangePassword)showAccountSetup();return d.user}
  catch(e){if(e.message.includes('401')||e.message.includes('Требуется вход')){localStorage.removeItem('gtiAuthToken');gtiCurrentUser=null;applyRoleTheme(null);updateAccountHome()}else console.warn('Account:',e.message)}
 }
@@ -1465,7 +1465,8 @@ function updateAccountHome(){
  title.textContent=gtiCurrentUser.nickname||gtiCurrentUser.login;sub.textContent=(gtiCurrentUser.role==='creator'?'Создатель':gtiCurrentUser.role==='developer'?'Разработчик':'Игрок')+' · ID: '+gtiCurrentUser.id;action.textContent=gtiCurrentUser.vipActive?'VIP':'АККАУНТ';
 }
 function updateAccountProfile(){
- const u=gtiCurrentUser;if(!u)return;const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v};
+ const u=gtiCurrentUser;const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v};
+ if(!u){set('vipStatusTitle','VIP не активирован');set('vipStatusExpiry','Войдите, чтобы увидеть статус VIP.');return;}
  const role=u.role==='creator'?'Создатель':u.role==='developer'?'Разработчик':'Игрок';
  set('accountProfileTitle',u.nickname||u.login||'Аккаунт GTIphoneXTools');
  set('accountProfileSubtitle',role+' · '+(u.vipActive?'VIP активен':'Обычный доступ'));
@@ -1769,6 +1770,8 @@ function navigate(id,btn){
 function openTool(id){
  const item=data[id];
  if(!item)return;
+ const detailScreen=document.getElementById('detail');
+ if(detailScreen){if(id==='keyboard')detailScreen.dataset.designReference='assets/design/07-keyboard-settings.jpg';else delete detailScreen.dataset.designReference;}
  previousScreen=document.querySelector('.screen.active')?.id||'home';
  document.getElementById('detailTitle').textContent=item.title;
  const content=document.getElementById('detailContent');

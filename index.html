@@ -1066,10 +1066,39 @@ body[data-role-theme="developer"] .modal,body[data-role-theme="developer"] .feed
  *{scroll-behavior:auto!important}
 }
 </style>
+
+<style id="gti-reference-layout-pass">
+:root{--red:#00baff;--purple:#087cff;--blue:#087cff;--cyan:#00d9ff;--gold:#ffd12e;--bg:#020817;--panel:#06152d}
+body{background:#020817!important;color:#f5fbff!important}
+body:before{background:radial-gradient(ellipse at 50% 12%,#06336a 0%,#020817 58%,#01040c 100%)!important}
+header{background:rgba(2,8,23,.96)!important;border-bottom:1px solid #087cff!important;box-shadow:0 4px 24px #007bff33}
+.brand-mark,.settings-button{border:1px solid #078cff!important;box-shadow:0 0 16px #078cff66!important}
+.vip-button,.vip-card{border-color:#ffd12e!important;box-shadow:0 0 18px #ffca2866!important}
+.hero{border:2px solid #078cff!important;box-shadow:0 0 25px #078cff77!important;border-radius:26px!important;overflow:hidden}
+.hero-content{filter:drop-shadow(0 0 10px #078cff)}
+.card,.tool-row,.tool-banner,.profile-box,.info-list,.settings,.setting,.feed-card,.promo-card{background:linear-gradient(145deg,rgba(8,35,75,.96),rgba(2,9,25,.98))!important;border:1px solid #078cff!important;box-shadow:0 0 14px #007bff33,inset 0 0 18px #078cff12!important}
+.card{min-height:180px!important;border-radius:24px!important;padding:18px 12px!important}
+.card strong{font-size:17px!important}
+.card p{font-size:13px!important}
+.card-icon{color:#00d9ff!important;text-shadow:0 0 14px #00bfff!important}
+.tools-home-card{border-color:#078cff!important}
+.tools-home-card .card-footer,.card-footer{border:1px solid #078cff!important;background:linear-gradient(180deg,#0b315d,#020b1b)!important;border-radius:22px!important}
+.vip-card{background:linear-gradient(145deg,#2c2100,#08090d)!important;border:2px solid #ffd12e!important}
+.vip-card .card-icon,.vip-card strong{color:#ffdc55!important;text-shadow:0 0 14px #ffcb32!important}
+.section-title:before{background:#00cfff!important}
+.tool-row{border-radius:18px!important}
+.round-arrow,.primary{background:linear-gradient(135deg,#087cff,#00cfff)!important;border-color:#00cfff!important;box-shadow:0 0 16px #078cff66!important}
+.bottom-nav{background:rgba(2,10,26,.97)!important;border:1px solid #078cff!important;box-shadow:0 0 20px #078cff44!important}
+.nav-btn.active,.nav-btn.active .nav-icon{color:#00d9ff!important;text-shadow:0 0 12px #00bfff!important}
+#home .grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+#home .info-strip{grid-column:1/-1!important;min-height:76px!important}
+#home .tools-home-card{border-color:#078cff!important}
+.vip-card,.vip-nav{--red:#ffd12e}
+</style>
 </head>
 <body>
 
-<div class="status-bar"><span class="status-time" id="statusTime">09:41</span><span class="status-icons"><span>•••</span><i></i></span></div>
+
 <header>
  <div class="brand" onclick="openAccount()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')openAccount()">
   <div class="brand-mark"><span class="mini-crown">♛</span>GTI</div>
@@ -1127,8 +1156,8 @@ body[data-role-theme="developer"] .modal,body[data-role-theme="developer"] .feed
    <div class="card-icon vip-emblem" aria-hidden="true">♛</div><strong>VIP</strong><p>Преимущества для VIP пользователей</p>
    <div class="card-footer"><span>Открыть</span><span>→</span></div>
   </div>
-  <div class="card updates-card" onclick="navigate('updates')">
-   <div class="card-icon" aria-hidden="true">⇩</div><strong>Обновления</strong><p>Новости и новые возможности</p>
+  <div class="card tools-home-card" onclick="navigate('tools')">
+   <div class="card-icon" aria-hidden="true">🔧</div><strong>Клавиатура Инструменты</strong><p>Команды, быстрые ответы и полезные функции</p>
    <div class="card-footer"><span>Открыть</span><span>→</span></div>
   </div>
   <div class="card" onclick="navigate('profile')">

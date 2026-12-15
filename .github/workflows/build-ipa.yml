@@ -37,8 +37,8 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26-intel
-    timeout-minutes: 60
+    runs-on: macos-15
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -78,15 +78,27 @@ jobs:
 
       - name: Build unsigned iOS app
         run: |
-          xcodebuild \
-            -workspace ios/App/App.xcworkspace \
-            -scheme App \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath build/DerivedData \
-            CODE_SIGNING_ALLOWED=NO \
-            build
+          mkdir -p build
+          set -o pipefail
+          xcodebuild \\
+            -workspace ios/App/App.xcworkspace \\
+            -scheme App \\
+            -configuration Release \\
+            -sdk iphoneos \\
+            -destination 'generic/platform=iOS' \\
+            -derivedDataPath build/DerivedData \\
+            -showBuildTimingSummary \\
+            CODE_SIGNING_ALLOWED=NO \\
+            build 2>&1 | tee build/xcodebuild.log
+
+      - name: Upload Xcode diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GTIphoneXTools-xcode-diagnostics
+          path: build/xcodebuild.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Verify embedded keyboard extension
         run: |

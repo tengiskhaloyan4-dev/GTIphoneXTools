@@ -429,15 +429,29 @@ final class KeyboardViewController: UIInputViewController {
             button.imageView?.contentMode = .scaleAspectFit
             button.imageEdgeInsets = UIEdgeInsets(top: 0, left: -3, bottom: 0, right: 4)
             button.titleEdgeInsets = UIEdgeInsets(top: 0, left: 4, bottom: 0, right: -3)
-            let tabColor = UIColor(red: 0.04, green: 0.72, blue: 1.0, alpha: 1)
+            let tabColor: UIColor
+            switch key {
+            case "commands":
+                tabColor = UIColor(red: 0.02, green: 0.72, blue: 1.0, alpha: 1) // cyan
+            case "admin":
+                tabColor = UIColor(red: 0.25, green: 0.48, blue: 1.0, alpha: 1) // blue
+            case "punishment":
+                tabColor = UIColor(red: 1.0, green: 0.20, blue: 0.28, alpha: 1) // red
+            case "famwar":
+                tabColor = UIColor(red: 1.0, green: 0.48, blue: 0.08, alpha: 1) // orange
+            case "teleport":
+                tabColor = UIColor(red: 0.68, green: 0.38, blue: 1.0, alpha: 1) // violet
+            default:
+                tabColor = UIColor(red: 0.08, green: 0.86, blue: 0.52, alpha: 1) // green
+            }
             button.backgroundColor = selectedCategory == key
-                ? tabColor.withAlphaComponent(0.42)
-                : tabColor.withAlphaComponent(0.17)
+                ? tabColor.withAlphaComponent(0.48)
+                : tabColor.withAlphaComponent(0.20)
             button.layer.borderColor = tabColor.cgColor
-            button.layer.borderWidth = selectedCategory == key ? 2.2 : 1.4
+            button.layer.borderWidth = selectedCategory == key ? 2.4 : 1.5
             button.layer.shadowColor = tabColor.cgColor
-            button.layer.shadowRadius = selectedCategory == key ? 7 : 3
-            button.layer.shadowOpacity = selectedCategory == key ? 0.95 : 0.55
+            button.layer.shadowRadius = selectedCategory == key ? 8 : 4
+            button.layer.shadowOpacity = selectedCategory == key ? 1.0 : 0.65
             button.layer.shadowOffset = .zero
 
             tabs.addArrangedSubview(button)
@@ -466,20 +480,8 @@ final class KeyboardViewController: UIInputViewController {
                 banner.textAlignment = .center
                 stack.addArrangedSubview(banner)
 
-                let suggestions = UIStackView()
-                suggestions.axis = .horizontal
-                suggestions.spacing = 5
-                suggestions.distribution = .fillEqually
-                let answer = report["answer"] as? String ?? "Приветствую! Сейчас рассмотрю Ваш репорт."
-                let ansButton = makeTrackerKey("Ответ: \(answer)") { [weak self] in
-                    self?.insertTrackerCommand("/ans \(playerID) \(answer)")
-                }
-                let specButton = makeTrackerKey("/sp \(playerID)") { [weak self] in
-                    self?.insertTrackerCommand("/sp \(playerID)")
-                }
-                suggestions.addArrangedSubview(ansButton)
-                suggestions.addArrangedSubview(specButton)
-                stack.addArrangedSubview(suggestions)
+                // Do not render preset answer text or a static /sp command here.
+                // The report itself remains visible; replies are chosen from saved buttons below.
             } else {
                 let empty = UILabel()
                 empty.text = "[🔴 нет активных репортов]"

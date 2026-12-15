@@ -80,15 +80,15 @@ jobs:
         run: |
           mkdir -p build
           set -o pipefail
-          xcodebuild \\
-            -workspace ios/App/App.xcworkspace \\
-            -scheme App \\
-            -configuration Release \\
-            -sdk iphoneos \\
-            -destination 'generic/platform=iOS' \\
-            -derivedDataPath build/DerivedData \\
-            -showBuildTimingSummary \\
-            CODE_SIGNING_ALLOWED=NO \\
+          xcodebuild \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            -showBuildTimingSummary \
+            CODE_SIGNING_ALLOWED=NO \
             build 2>&1 | tee build/xcodebuild.log
 
       - name: Upload Xcode diagnostics

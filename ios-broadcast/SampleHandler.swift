@@ -113,17 +113,15 @@ final class SampleHandler: RPBroadcastSampleHandler {
             detectReports(in: text, defaults: defaults, capturedAt: now, confidence: averageConfidence)
 
             if !text.isEmpty && text != lastRecognizedText {
-                var history = defaults.array(forKey: "gtiBroadcastOCRHistory") as? [[String: Any]] ?? []
-                history.append([
+                // Keep only the latest OCR frame. Pending reports live in the
+                // unanswered queue; completed report text is not retained as history.
+                let latest = [[
                     "id": UUID().uuidString,
                     "capturedAt": now,
                     "confidence": averageConfidence,
                     "text": text
-                ])
-                if history.count > 120 {
-                    history = Array(history.suffix(120))
-                }
-                defaults.set(history, forKey: "gtiBroadcastOCRHistory")
+                ]] as [[String: Any]]
+                defaults.set(latest, forKey: "gtiBroadcastOCRHistory")
                 lastRecognizedText = text
             }
             defaults.synchronize()

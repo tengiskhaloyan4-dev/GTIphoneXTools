@@ -221,6 +221,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
         if !alreadyQueued {
             var queuedReport = report
+            queuedReport["confidence"] = confidence
             queuedReport["status"] = "unanswered"
             queue.append(queuedReport)
             defaults.set(queue, forKey: "gtiTrackerNativeQueue")

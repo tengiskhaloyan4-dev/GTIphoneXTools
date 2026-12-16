@@ -7,6 +7,7 @@ const iosDir = path.join(process.cwd(), "ios");
 const webDir = path.join(process.cwd(), "www");
 const webAssetsDir = path.join(webDir, "assets");
 const webKeyboardDir = path.join(webDir, "ios-keyboard");
+const webTrackerDir = path.join(webDir, "ios-tracker");
 
 function runCap(args) {
   const result = spawnSync(npx, ["cap", ...args], {
@@ -43,6 +44,13 @@ fs.copyFileSync(
   path.join(process.cwd(), "ios-keyboard", "GrandMap.jpg"),
   path.join(webKeyboardDir, "GrandMap.jpg")
 );
+fs.mkdirSync(webTrackerDir, { recursive: true });
+for (const file of ["ChatTrackerCore.js", "ChatTrackerRuntime.js"]) {
+  fs.copyFileSync(
+    path.join(process.cwd(), "ios-tracker", file),
+    path.join(webTrackerDir, file)
+  );
+}
 runCap(["sync", "ios"]);
 
 const iconResult = spawnSync(process.execPath, ["scripts/install-ios-app-icon.js"], {

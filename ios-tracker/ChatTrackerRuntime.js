@@ -207,6 +207,7 @@
   }
   function renderAll() {
     ensureDay();
+    if(typeof window.renderChatTrackerWidget==="function") window.renderChatTrackerWidget();
     const root=document.getElementById("gtiTrackerRuntimePanel");
     if(!root) return;
     const r=current(), total=state.daily?.detected||0, answered=state.daily?.answered||0;
@@ -224,7 +225,6 @@
       '<label>Игровой ник администратора<input id="gtiTrackerAdminNick" value="'+esc(state.adminNick)+'" placeholder="Например, Admin_Name"></label>'+
       '<label class="gti-tracker-sound"><input type="checkbox" id="gtiTrackerSound" '+(state.sound?"checked":"")+'> Звуковой сигнал при новом репорте</label>';
     renderProfileStats();
-    if(typeof window.renderChatTrackerWidget==="function") window.renderChatTrackerWidget();
     root.querySelector("#gtiTrackerSensitivity").value=state.sensitivity;
     root.querySelectorAll("[data-action]").forEach(btn=>btn.addEventListener("click",async()=>{
       const a=btn.dataset.action;

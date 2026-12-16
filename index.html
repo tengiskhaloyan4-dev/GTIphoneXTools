@@ -2170,6 +2170,7 @@ function renderFeedCard(item,kind){
  const card=document.createElement('article');card.className='feed-card';
  const title=document.createElement('h3');title.textContent=(kind==='promo'?'🎟️ ':'🔔 ')+(item.title||item.code||'Публикация');card.appendChild(title);
  const body=document.createElement('p');
+ body.style.whiteSpace='pre-line';
  body.textContent=kind==='promo'?('Промокод: '+item.code+'\nНаграда: '+item.vipDays+' дн. VIP\nДействует до: '+formatFeedDate(item.expiresAt)+'\nОсталось активаций: '+item.remainingActivations):String(item.message||'');
  card.appendChild(body);
  const meta=document.createElement('div');meta.className='feed-meta';meta.textContent=formatFeedDate(item.createdAt||item.expiresAt);card.appendChild(meta);

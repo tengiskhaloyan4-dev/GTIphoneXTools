@@ -7,7 +7,7 @@
   const DEFAULTS = {
     enabled:false, paused:false, sensitivity:"high", adminNick:"",
     sound:true, startedAt:0, queue:[], daily:null, history:[],
-    lastEventId:"", lastAllDoneAt:0, lastCheckAt:0
+    lastEventId:"", lastAllDoneAt:0, lastCheckAt:0, nativeStatus:"waiting"
   };
   let state = load();
   let pollBusy = false;
@@ -126,6 +126,7 @@
     pollBusy=true;
     try {
       const data=await p.getBroadcastStatus();
+      state.nativeStatus=String(data?.status||"waiting");
       if(data?.status==="error") {toast("Ошибка Chat Tracker: "+(data.lastError||"неизвестная ошибка"),true);return;}
       const events=Array.isArray(data?.events)?data.events:[];
       for(const event of events) {
@@ -148,6 +149,7 @@
     if(!p?.getBroadcastStatus) { if(show)toast("Нет доступа к Broadcast Extension.",true); return false; }
     try {
       const d=await p.getBroadcastStatus();
+      state.nativeStatus=String(d?.status||"waiting");
       const fresh=Number(d.lastFrameAt)>0 && (Date.now()/1000-Number(d.lastFrameAt))<12;
       const ok=d.status==="broadcasting" && fresh && Number(d.frameCount)>0 && !d.lastError;
       state.lastCheckAt=Date.now(); save();
@@ -199,13 +201,14 @@
     }).join("");
   }
   function renderAll() {
+    ensureDay();
     const root=document.getElementById("gtiTrackerRuntimePanel");
     if(!root) return;
     const r=current(), total=state.daily?.detected||0, answered=state.daily?.answered||0;
     const elapsed=state.startedAt&&state.enabled?Math.max(0,Math.floor((Date.now()-state.startedAt)/1000)):0;
     const timer=[Math.floor(elapsed/3600),Math.floor(elapsed%3600/60),elapsed%60].map(x=>String(x).padStart(2,"0")).join(":");
-    root.innerHTML='<div class="gti-tracker-head"><b>🔵 CHAT TRACKER</b><span>'+(state.enabled?(state.paused?"⏸ ПАУЗА":"● АКТИВЕН"):"○ ОСТАНОВЛЕН")+'</span></div>'+
-      '<div class="gti-tracker-status">'+(state.enabled&&!state.paused?"Распознавание активно":state.paused?"Отслеживание приостановлено":"Ожидание запуска")+' <strong>'+timer+'</strong></div>'+
+    root.innerHTML='<div class="gti-tracker-head"><b>🔵 CHAT TRACKER</b><span>'+(state.enabled?(state.paused?"⏸ ПАУЗА":(state.nativeStatus==="broadcasting"?"● АКТИВЕН":"◌ ОЖИДАНИЕ ТРАНСЛЯЦИИ")):"○ ОСТАНОВЛЕН")+'</span></div>'+
+      '<div class="gti-tracker-status">'+(state.enabled&&!state.paused&&state.nativeStatus==="broadcasting"?"Распознавание активно":state.paused?"Отслеживание приостановлено":state.enabled?"Ожидание трансляции экрана":"Ожидание запуска")+' <strong>'+timer+'</strong></div>'+
       (r?'<div class="gti-tracker-report"><small>ТЕКУЩИЙ НЕОТВЕЧЕННЫЙ РЕПОРТ</small><b>'+esc(r.nickname)+'</b><span>ID: '+esc(r.id)+'</span><p>'+esc(r.text)+'</p><div class="gti-tracker-actions"><button data-action="answer">Вставить /ans '+esc(r.id)+'</button><button data-action="skip">Пропустить</button></div><small>Команда только вставляется; отправка выполняется вручную.</small></div>':'<div class="gti-tracker-empty">✓ Все репорты обработаны! Ожидание новых обращений.</div>')+
       '<div class="gti-tracker-stats"><div><b>'+total+'</b><small>Обнаружено сегодня</small></div><div><b>'+answered+'</b><small>Успешно обработано</small></div><div><b>'+pendingCount()+'</b><small>Не обработано</small></div></div>'+
       '<div class="gti-tracker-chart-title">Личная статистика · 7 дней</div><div class="gti-tracker-chart">'+chartHTML()+'</div>'+

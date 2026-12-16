@@ -11,12 +11,14 @@ on:
       - 'index.html'
       - 'chat-tracker.js'
       - 'chat-tracker.json'
+      - 'ios-tracker/**'
       - 'package.json'
       - 'capacitor.config.json'
       - 'assets/**'
       - '.github/workflows/build-ipa.yml'
       - 'ios-keyboard/**'
       - 'ios-native/**'
+      - 'ios-broadcast/**'
       - 'scripts/**'
   push:
     branches: [main]
@@ -24,12 +26,14 @@ on:
       - 'index.html'
       - 'chat-tracker.js'
       - 'chat-tracker.json'
+      - 'ios-tracker/**'
       - 'package.json'
       - 'capacitor.config.json'
       - 'assets/**'
       - '.github/workflows/build-ipa.yml'
       - 'ios-keyboard/**'
       - 'ios-native/**'
+      - 'ios-broadcast/**'
       - 'scripts/**'
 
 permissions:
@@ -38,7 +42,7 @@ permissions:
 jobs:
   build:
     runs-on: macos-26-intel
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -51,14 +55,37 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Validate inline app JavaScript
+        run: node scripts/check-inline-js.js
+
+      - name: Validate local iOS build script
+        run: node --check scripts/build-ios.js
+
+      - name: Validate tracker JavaScript
+        run: node --check chat-tracker.js
+
+      - name: Test Chat Tracker core
+        run: npm run test:tracker-core
+
+      - name: Check Chat Tracker runtime syntax
+        run: node --check ios-tracker/ChatTrackerRuntime.js
+
+      - name: Validate iOS project script
+        run: ruby -c scripts/add_keyboard_extension.rb
+
       - name: Prepare web app
         run: |
           mkdir -p www
           cp index.html www/index.html
           cp chat-tracker.js www/chat-tracker.js
           cp chat-tracker.json www/chat-tracker.json
+          mkdir -p www/ios-tracker
+          cp ios-tracker/ChatTrackerCore.js ios-tracker/ChatTrackerRuntime.js www/ios-tracker/
           mkdir -p www/assets
           cp assets/GTIphoneXTools-AppIcon.jpg www/assets/GTIphoneXTools-AppIcon.jpg
+          mkdir -p www/ios-keyboard
+          cp ios-keyboard/GrandMap.jpg www/ios-keyboard/GrandMap.jpg
+          test -s www/ios-keyboard/GrandMap.jpg
 
       - name: Create iOS project
         run: |
@@ -73,13 +100,11 @@ jobs:
           pod --version
           pod install --project-directory=ios/App
 
-      - name: Add system keyboard extension
+      - name: Add system keyboard and ReplayKit extension
         run: ruby scripts/add_keyboard_extension.rb
 
       - name: Build unsigned iOS app
         run: |
-          mkdir -p build
-          set -o pipefail
           xcodebuild \
             -workspace ios/App/App.xcworkspace \
             -scheme App \
@@ -87,45 +112,44 @@ jobs:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build/DerivedData \
-            -showBuildTimingSummary \
             CODE_SIGNING_ALLOWED=NO \
-            build 2>&1 | tee build/xcodebuild.log
+            build
 
-      - name: Upload Xcode diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: GTIphoneXTools-xcode-diagnostics
-          path: build/xcodebuild.log
-          if-no-files-found: ignore
-          retention-days: 7
-
-      - name: Verify embedded keyboard extension
+      - name: Verify embedded extensions
         run: |
           APP="build/DerivedData/Build/Products/Release-iphoneos/App.app"
-          EXT="$APP/PlugIns/GTKeyboard.appex"
-          test -d "$EXT"
-          cp ios-keyboard/GrandMap.jpg "$EXT/GrandMap.jpg"
-          test -s "$EXT/GrandMap.jpg"
-          file "$EXT/GrandMap.jpg"
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$EXT/Info.plist"
-          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$EXT/Info.plist"
+          KEYBOARD="$APP/PlugIns/GTKeyboard.appex"
+          BROADCAST="$APP/PlugIns/GTScreenBroadcast.appex"
+          test -d "$KEYBOARD"
+          test -d "$BROADCAST"
+          cp ios-keyboard/GrandMap.jpg "$KEYBOARD/GrandMap.jpg"
+          test -s "$KEYBOARD/GrandMap.jpg"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$KEYBOARD/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$KEYBOARD/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$BROADCAST/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$BROADCAST/Info.plist"
           grep -q 'GTBridgeViewController' ios/App/App/Base.lproj/Main.storyboard || grep -R -q 'GTBridgeViewController' ios/App/App
 
-      - name: Embed discoverable App Group entitlements for BariStore
+      - name: Embed discoverable App Group entitlements
         run: |
           APP="build/DerivedData/Build/Products/Release-iphoneos/App.app"
-          EXT="$APP/PlugIns/GTKeyboard.appex"
+          KEYBOARD="$APP/PlugIns/GTKeyboard.appex"
+          BROADCAST="$APP/PlugIns/GTScreenBroadcast.appex"
           ENTITLEMENTS="ios-native/App.entitlements"
           test -s "$ENTITLEMENTS"
           codesign --force --deep --sign - "$APP"
-          codesign --force --sign - --entitlements "$ENTITLEMENTS" "$EXT"
+          codesign --force --sign - --entitlements "$ENTITLEMENTS" "$KEYBOARD"
+          codesign --force --sign - --entitlements "$ENTITLEMENTS" "$BROADCAST"
           codesign --force --sign - --entitlements "$ENTITLEMENTS" "$APP"
           codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign --verify --strict --verbose=2 "$KEYBOARD"
+          codesign --verify --strict --verbose=2 "$BROADCAST"
           codesign -d --entitlements :- "$APP" > /tmp/app-entitlements.plist 2>&1
-          codesign -d --entitlements :- "$EXT" > /tmp/keyboard-entitlements.plist 2>&1
+          codesign -d --entitlements :- "$KEYBOARD" > /tmp/keyboard-entitlements.plist 2>&1
+          codesign -d --entitlements :- "$BROADCAST" > /tmp/broadcast-entitlements.plist 2>&1
           grep -Fq 'group.com.gtiphonextools.shared' /tmp/app-entitlements.plist
           grep -Fq 'group.com.gtiphonextools.shared' /tmp/keyboard-entitlements.plist
+          grep -Fq 'group.com.gtiphonextools.shared' /tmp/broadcast-entitlements.plist
 
       - name: Package IPA
         run: |
@@ -136,6 +160,7 @@ jobs:
           /usr/bin/unzip -t GTIphoneXTools.ipa
           test -n "$(/usr/bin/unzip -Z1 GTIphoneXTools.ipa | grep '^Payload/App.app/Info.plist$')"
           test -n "$(/usr/bin/unzip -Z1 GTIphoneXTools.ipa | grep '^Payload/App.app/PlugIns/GTKeyboard.appex/Info.plist$')"
+          test -n "$(/usr/bin/unzip -Z1 GTIphoneXTools.ipa | grep '^Payload/App.app/PlugIns/GTScreenBroadcast.appex/Info.plist$')"
 
       - name: Upload IPA for device testing
         if: github.ref != 'refs/heads/main'

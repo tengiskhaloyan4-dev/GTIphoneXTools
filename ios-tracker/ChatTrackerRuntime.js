@@ -72,22 +72,6 @@
     state.history=Core.upsertSevenDayHistory(state.history,state.daily,Date.now());
     save();
   }
-  async function notifyNew(report) {
-    beep();
-  }
-  function enqueue(report, timestamp, confidence) {
-    if(!confidenceOK(confidence)) return false;
-    const item={...report,createdAt:Number(timestamp)||Date.now()/1000,confidence:Number(confidence)};
-    const result=Core.enqueueReport(state.queue,item);
-    if(!result.added) return false;
-    state.queue=result.queue;
-    ensureDay();
-    state.daily=Core.updateDailyStats(state.daily,"detected",Date.now());
-    refreshHistory(); persistQueue();
-    previousPending=pendingCount();
-    notifyNew(item);
-    return true;
-  }
   function confirmCurrentReport() {
     const report=current();
     if(!report) return false;
@@ -137,13 +121,9 @@
       for(const event of events) {
         if(!event || !event.id || event.id===state.lastEventId) continue;
         state.lastEventId=event.id;
-        const timestamp=Number(event.capturedAt)||Date.now()/1000;
-        const confidence=Number(event.confidence);
-        const text=String(event.text||"");
-        const report=parseReport(text);
-        if(report) enqueue(report,timestamp,confidence);
-        // A visible command is not proof it was sent. The admin confirms manually in the Tracker UI.
       }
+      // The native extension is the single source of report detections. This prevents
+      // the app from bypassing per-line OCR confidence checks with frame-average OCR.
       save();
       if(Date.now()-state.lastCheckAt>=60000) await checkConnection(false);
     } catch(e) { console.warn("Tracker poll failed",e); }

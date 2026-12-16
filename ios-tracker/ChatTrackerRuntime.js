@@ -101,6 +101,7 @@
       const previousStatus=state.nativeStatus;
       state.nativeStatus=String(data?.status||"waiting");
       if(state.nativeStatus==="broadcasting") state.hadBroadcast=true;
+      if(state.nativeStatus==="paused") {state.connectionIssue=false;state.issueAcknowledged=false;}
       if(previousStatus!==state.nativeStatus) renderAll();
       if(state.enabled&&!state.paused&&state.hadBroadcast&&["finished","stopped","error","unavailable"].includes(state.nativeStatus)&&!state.connectionIssue){state.connectionIssue=true;state.issueAcknowledged=false;}
       if(Array.isArray(data?.queue)) {

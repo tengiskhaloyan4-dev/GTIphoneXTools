@@ -128,6 +128,18 @@
     try {
       const data=await p.getBroadcastStatus();
       state.nativeStatus=String(data?.status||"waiting");
+      if(Array.isArray(data?.queue) && data.queue.length) {
+        const before=new Set(state.queue.map(item=>Core.reportFingerprint(item)));
+        for(const item of data.queue) {
+          if(item && !before.has(Core.reportFingerprint(item))) {
+            state.queue=Core.createReportQueue([...state.queue,item]);
+            if(item.status!=="answered") {
+              ensureDay(); state.daily=Core.updateDailyStats(state.daily,"detected",Date.now());
+            }
+          }
+        }
+        refreshHistory(); persistQueue();
+      }
       if(data?.status==="error") {toast("Ошибка Chat Tracker: "+(data.lastError||"неизвестная ошибка"),true);return;}
       const events=Array.isArray(data?.events)?data.events:[];
       for(const event of events) {

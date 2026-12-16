@@ -138,6 +138,13 @@ function classifyOCRConfidence(fields, sensitivity = "high") {
   return { accepted: valid && hasFields, threshold, reason: !hasFields ? "missing-fields" : valid ? "accepted" : "low-confidence" };
 }
 
+if (typeof window !== "undefined") window.ChatTrackerCore = {
+  normalizeText, reportFingerprint, createReportQueue, enqueueReport,
+  currentUnanswered, skipVisibleReport, confirmReportAnswer,
+  localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
+  classifyOCRConfidence
+};
+
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     normalizeText, reportFingerprint, createReportQueue, enqueueReport,

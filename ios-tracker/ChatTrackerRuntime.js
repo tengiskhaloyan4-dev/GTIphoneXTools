@@ -69,6 +69,7 @@
     const p=plugin();
     const r=current();
     if(p?.saveTrackerReport) p.saveTrackerReport({json:JSON.stringify(r||{})}).catch(()=>{});
+    if(p?.saveTrackerQueue) p.saveTrackerQueue({json:JSON.stringify(state.queue)}).catch(()=>{});
   }
   function refreshHistory() {
     ensureDay();

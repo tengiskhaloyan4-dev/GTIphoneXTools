@@ -51,6 +51,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "notifyTrackerReport", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveTrackerPatterns", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveTrackerSensitivity", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveTrackerSoundEnabled", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setTrackerEnabled", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getSyncStatus", returnType: CAPPluginReturnPromise)
     ]
@@ -207,6 +208,17 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         defaults.set(requested, forKey: "gtiTrackerSensitivity")
         defaults.synchronize()
         call.resolve(["saved": true, "sensitivity": requested])
+    }
+
+    @objc func saveTrackerSoundEnabled(_ call: CAPPluginCall) {
+        guard let defaults = sharedDefaults() else {
+            call.reject("App Group is unavailable")
+            return
+        }
+        let enabled = call.getBool("enabled") ?? true
+        defaults.set(enabled, forKey: "gtiTrackerSoundEnabled")
+        defaults.synchronize()
+        call.resolve(["saved": true, "enabled": enabled])
     }
 
     @objc func notifyTrackerReport(_ call: CAPPluginCall) {

@@ -82,6 +82,7 @@
     ensureDay();
     state.daily=Core.updateDailyStats(state.daily,"detected",Date.now());
     refreshHistory(); persistQueue();
+    previousPending=pendingCount();
     notifyNew(item);
     return true;
   }
@@ -130,6 +131,7 @@
           }
         }
         refreshHistory(); persistQueue();
+        previousPending=pendingCount();
       }
       if(data?.status==="error") {toast("Ошибка Chat Tracker: "+(data.lastError||"неизвестная ошибка"),true);return;}
       const events=Array.isArray(data?.events)?data.events:[];

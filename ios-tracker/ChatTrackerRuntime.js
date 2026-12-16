@@ -79,10 +79,6 @@
   }
   async function notifyNew(report) {
     beep();
-    const p=plugin();
-    if(p?.notifyTrackerReport) {
-      try { await p.notifyTrackerReport({nickname:report.nickname,id:report.id,text:report.text}); } catch (_) {}
-    }
   }
   function enqueue(report, timestamp, confidence) {
     if(!confidenceOK(confidence)) return false;
@@ -253,7 +249,7 @@
     }));
     root.querySelector("#gtiTrackerSensitivity").addEventListener("change",e=>{state.sensitivity=e.target.value;save();plugin()?.saveTrackerSensitivity?.({sensitivity:state.sensitivity}).catch(()=>{});});
     root.querySelector("#gtiTrackerAdminNick").addEventListener("change",e=>{state.adminNick=e.target.value.trim();save();});
-    root.querySelector("#gtiTrackerSound").addEventListener("change",e=>{state.sound=e.target.checked;save();});
+    root.querySelector("#gtiTrackerSound").addEventListener("change",e=>{state.sound=e.target.checked;save();plugin()?.saveTrackerSoundEnabled?.({enabled:state.sound}).catch(()=>{});});
   }
   function mount(container) {
     if(!container || container.querySelector("#gtiTrackerRuntimePanel")) return;
@@ -269,6 +265,7 @@
   }
   ensureDay(); save();
   plugin()?.saveTrackerSensitivity?.({sensitivity:state.sensitivity}).catch(()=>{});
+  plugin()?.saveTrackerSoundEnabled?.({enabled:state.sound}).catch(()=>{});
   install();
   document.addEventListener("DOMContentLoaded",install);
   window.addEventListener("gtiSharedCommandsReady",install);

@@ -2170,7 +2170,7 @@ function renderFeedCard(item,kind){
  const card=document.createElement('article');card.className='feed-card';
  const title=document.createElement('h3');title.textContent=(kind==='promo'?'🎟️ ':'🔔 ')+(item.title||item.code||'Публикация');card.appendChild(title);
  const body=document.createElement('p');
- body.textContent=kind==='promo'?('Промокод: '+item.code+'\\nНаграда: '+item.vipDays+' дн. VIP\\nДействует до: '+formatFeedDate(item.expiresAt)+'\\nОсталось активаций: '+item.remainingActivations):String(item.message||'');
+ body.textContent=kind==='promo'?('Промокод: '+item.code+'\nНаграда: '+item.vipDays+' дн. VIP\nДействует до: '+formatFeedDate(item.expiresAt)+'\nОсталось активаций: '+item.remainingActivations):String(item.message||'');
  card.appendChild(body);
  const meta=document.createElement('div');meta.className='feed-meta';meta.textContent=formatFeedDate(item.createdAt||item.expiresAt);card.appendChild(meta);
  if(kind==='promo'){
@@ -2220,7 +2220,7 @@ function redeemPromo(){
  const input=document.getElementById('promoCodeInput'),code=String(input?.value||'').trim().toUpperCase();
  if(!code)return showMessage('Сначала введи промокод.');
  const token=localStorage.getItem('gtiAuthToken');
- if(!token)return showMessage('Для активации промокода сначала нужно войти в аккаунт игрока. Система входа ещё не подключена в этой сборке.');
+ if(!token)return showMessage('Для активации промокода сначала войди в аккаунт GTIphoneXTools.');
  const base=apiUrl('/api/promos/redeem');
  if(!base)return showMessage('Сервер аккаунтов ещё не подключён.');
  fetch(base,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({code})})

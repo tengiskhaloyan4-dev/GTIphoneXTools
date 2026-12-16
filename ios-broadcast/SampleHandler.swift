@@ -72,6 +72,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     override func processSampleBuffer(_ sampleBuffer: CMSampleBuffer, with sampleBufferType: RPSampleBufferType) {
         guard sampleBufferType == .video else { return }
+        // Do not run OCR while the user has paused or stopped tracking.
+        guard sharedDefaults()?.bool(forKey: "gtiTrackerEnabled") == true else { return }
 
         let now = Date().timeIntervalSince1970
         // OCR at most once every 0.8 seconds to limit CPU and battery use.

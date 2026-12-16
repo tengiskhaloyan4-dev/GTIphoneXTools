@@ -63,4 +63,16 @@ assert.equal(nextDay.detected, 1, "daily counters reset at local midnight");
 assert.equal(nextDay.answered, 0, "previous-day answers must not carry over");
 assert.equal(nextDay.averageResponseMs, null, "average response time resets at local midnight");
 
+const previousTZ = process.env.TZ;
+process.env.TZ = "Europe/Berlin";
+const dstNow = new Date(2026, 2, 31, 12).getTime();
+const dstHistory = core.upsertSevenDayHistory([], core.createDailyStats(dstNow), dstNow);
+assert.deepEqual(
+  dstHistory.slice(-3).map(day => day.date),
+  ["2026-03-29", "2026-03-30", "2026-03-31"],
+  "seven-day history must not skip a local day across the spring DST change"
+);
+if (previousTZ === undefined) delete process.env.TZ;
+else process.env.TZ = previousTZ;
+
 console.log("Chat Tracker core tests passed.");

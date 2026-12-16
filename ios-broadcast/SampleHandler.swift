@@ -216,7 +216,10 @@ final class SampleHandler: RPBroadcastSampleHandler {
         let reportNickname = report["nickname"] as? String ?? ""
         let queueFingerprint = "\(playerID)|\(reportNickname.lowercased())|\(body.lowercased())"
         let alreadyQueued = queue.contains { item in
-            let itemFingerprint = "\(item["id"] as? String ?? "")|\((item["nickname"] as? String ?? "").lowercased())|\((item["text"] as? String ?? "").lowercased())"
+            let itemID = item["id"] as? String ?? ""
+            let itemNickname = (item["nickname"] as? String ?? "").lowercased()
+            let itemText = (item["text"] as? String ?? "").lowercased()
+            let itemFingerprint = "\(itemID)|\(itemNickname)|\(itemText)"
             return itemFingerprint == queueFingerprint
         }
         if !alreadyQueued {

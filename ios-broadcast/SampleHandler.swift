@@ -252,7 +252,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         let nickname = report["nickname"] as? String ?? "Игрок"
         content.title = "Новый репорт · \(nickname) (\(playerID))"
         content.body = String(body.prefix(220))
-        content.sound = .default
+        content.sound = defaults.bool(forKey: "gtiTrackerSoundEnabled") ? .default : nil
         let request = UNNotificationRequest(
             identifier: "gti-broadcast-\(UUID().uuidString)",
             content: content,

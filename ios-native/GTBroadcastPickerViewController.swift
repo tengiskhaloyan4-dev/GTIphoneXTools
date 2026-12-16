@@ -26,7 +26,7 @@ final class GTBroadcastPickerViewController: UIViewController {
         let appPrefix = "com.gtiphonextools.app."
         if appBundleID.hasPrefix(appPrefix) {
             let suffix = appBundleID.dropFirst(appPrefix.count)
-            picker.preferredExtension = "com.gtiphonextools.app.\\(suffix).broadcast"
+            picker.preferredExtension = "com.gtiphonextools.app.\(suffix).broadcast"
         } else {
             picker.preferredExtension = "com.gtiphonextools.app.broadcast"
         }

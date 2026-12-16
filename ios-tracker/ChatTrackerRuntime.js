@@ -13,7 +13,7 @@
   state.queue=(Array.isArray(state.queue)?state.queue:[]).filter(item=>item && item.status==="unanswered");
   state.history=Array.isArray(state.history)?state.history:[];
   let pollBusy = false;
-  let previousPending = pendingCount();
+  let lastNativeErrorToast = "";
 
   function load() {
     try { return {...DEFAULTS, ...JSON.parse(localStorage.getItem(STORE) || "{}")}; }
@@ -88,7 +88,6 @@
     ensureDay();
     state.daily=Core.updateDailyStats(state.daily,"answered",Date.now(),{responseMs});
     refreshHistory(); persistQueue();
-    previousPending=pendingCount();
     toast("Ответ отмечен. Статистика обновлена.");
     return true;
   }
@@ -99,24 +98,33 @@
     pollBusy=true;
     try {
       const data=await p.getBroadcastStatus();
+      const previousStatus=state.nativeStatus;
       state.nativeStatus=String(data?.status||"waiting");
       if(state.nativeStatus==="broadcasting") state.hadBroadcast=true;
+      if(previousStatus!==state.nativeStatus) renderAll();
       if(state.enabled&&!state.paused&&state.hadBroadcast&&["finished","stopped","error","unavailable"].includes(state.nativeStatus)&&!state.connectionIssue){state.connectionIssue=true;state.issueAcknowledged=false;}
-      if(Array.isArray(data?.queue) && data.queue.length) {
+      if(Array.isArray(data?.queue)) {
         const nativeQueue=data.queue.filter(item=>item && item.status!=="answered");
         const before=new Set(state.queue.map(item=>Core.reportFingerprint(item)));
+        let queueChanged=false;
         for(const item of nativeQueue) {
           if(item && !before.has(Core.reportFingerprint(item))) {
             state.queue=Core.createReportQueue([...state.queue,item]);
-            if(item.status!=="answered") {
-              ensureDay(); state.daily=Core.updateDailyStats(state.daily,"detected",Date.now());
-            }
+            queueChanged=true;
+            ensureDay(); state.daily=Core.updateDailyStats(state.daily,"detected",Date.now());
           }
         }
-        refreshHistory(); persistQueue();
-        previousPending=pendingCount();
+        if(queueChanged) {
+          refreshHistory(); persistQueue(); renderAll();
+        }
       }
-      if(data?.status==="error") {toast("Ошибка Chat Tracker: "+(data.lastError||"неизвестная ошибка"),true);return;}
+      if(data?.status==="error") {
+        const message="Ошибка Chat Tracker: "+(data.lastError||"неизвестная ошибка");
+        if(message!==lastNativeErrorToast) toast(message,true);
+        lastNativeErrorToast=message;
+        return;
+      }
+      lastNativeErrorToast="";
       const events=Array.isArray(data?.events)?data.events:[];
       for(const event of events) {
         if(!event || !event.id || event.id===state.lastEventId) continue;
@@ -235,7 +243,7 @@
         const command="/ans "+current().id;
         const p=plugin();
         try { await p?.saveTrackerReport?.({json:JSON.stringify({...current(),suggestedCommand:command})}); } catch(_){}
-        toast("Репорт передан в клавиатуру. Открой вкладку «Быстрый ответ» и отправь команду вручную.");
+        toast("Репорт передан в клавиатуру. Открой вкладку «Трекер» и вставь команду вручную.");
       }
     }));
     root.querySelector("#gtiTrackerSensitivity").addEventListener("change",e=>{state.sensitivity=e.target.value;save();plugin()?.saveTrackerSensitivity?.({sensitivity:state.sensitivity}).catch(()=>{});});

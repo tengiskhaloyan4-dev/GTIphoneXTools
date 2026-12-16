@@ -163,10 +163,6 @@ final class SampleHandler: RPBroadcastSampleHandler {
             pattern: "\\[\\s*🟢?\\s*вы не ответили на репорт\\s*\\]\\s*[:：-]\\s*\\[\\s*([A-Za-zА-Яа-яЁё0-9_]{2,24})\\s*\\]\\s*\\[\\s*(\\d{1,12})\\s*\\]\\s*[:：-]\\s*\\[\\s*(.+?)\\s*\\]",
             options: [.caseInsensitive]
         )
-        let namedPatterns = [
-            try? NSRegularExpression(pattern: "(?:приш(?:[её])?л[ао]?\\s+)?(?:новый\\s+)?репорт\\s+от\\s+игрока\\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\\s*\\(?\\s*(\\d{1,12})\\s*\\)?\\s*[:：-]\\s*(.+)", options: [.caseInsensitive]),
-            try? NSRegularExpression(pattern: "(?:новый\\s+)?репорт\\s+от\\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\\s*\\[(\\d{1,12})\\]\\s*[:：-]\\s*(.+)", options: [.caseInsensitive])
-        ].compactMap { $0 }
         var parsedReport: [String: Any]?
         for line in lines + (combined.isEmpty ? [] : [combined]) {
             let range = NSRange(line.startIndex..<line.endIndex, in: line)
@@ -184,26 +180,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 }
             }
 
-            for regex in namedPatterns {
-                guard let match = regex.firstMatch(in: line, range: range),
-                      let nickRange = Range(match.range(at: 1), in: line),
-                      let idRange = Range(match.range(at: 2), in: line),
-                      let bodyRange = Range(match.range(at: 3), in: line) else { continue }
-                let body = String(line[bodyRange]).trimmingCharacters(in: .whitespacesAndNewlines)
-                if !body.isEmpty {
-                    parsedReport = [
-                        "nickname": String(line[nickRange]),
-                        "id": String(line[idRange]),
-                        "text": body.trimmingCharacters(in: CharacterSet(charactersIn: "[] ")),
-                        "createdAt": capturedAt
-                    ]
-                    break
-                }
-            }
             if parsedReport != nil { break }
 
-
-            if parsedReport != nil { break }
         }
 
 

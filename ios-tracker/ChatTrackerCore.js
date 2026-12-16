@@ -114,7 +114,7 @@ function confirmReportAnswer(queue, evidence) {
     ...normalized[index],
     status: "answered",
     answeredAt: Number(evidence.timestamp),
-    answerEvidence: evidence.kind === "ans-command" ? "ans-command" : "admin-message"
+    answerEvidence: evidence.kind === "manual-confirmation" ? "manual-confirmation" : evidence.kind === "ans-command" ? "ans-command" : "admin-message"
   };
   return { queue: normalized, confirmed: true, report: normalized[index] };
 }

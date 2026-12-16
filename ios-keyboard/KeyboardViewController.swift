@@ -498,7 +498,7 @@ final class KeyboardViewController: UIInputViewController {
                 details.textAlignment = .center
                 details.textColor = .white
                 details.font = .systemFont(ofSize: 11, weight: .semibold)
-                details.text = "[🟢 НЕОТВЕЧЕННЫЙ РЕПОРТ]\\n\\(nickname) · ID: \\(playerID)\\n\\(reportText)"
+                details.text = "[🟢 НЕОТВЕЧЕННЫЙ РЕПОРТ]\n\(nickname) · ID: \(playerID)\n\(reportText)"
                 details.translatesAutoresizingMaskIntoConstraints = false
                 card.addSubview(details)
                 NSLayoutConstraint.activate([
@@ -510,9 +510,9 @@ final class KeyboardViewController: UIInputViewController {
                 card.heightAnchor.constraint(equalToConstant: 58).isActive = true
                 stack.addArrangedSubview(card)
 
-                let answer = makeKey("Вставить /ans \\(playerID)", special: true) { [weak self] in
+                let answer = makeKey("Вставить /ans \(playerID)", special: true) { [weak self] in
                     guard let self else { return }
-                    self.insertTrackerCommand("/ans \\(playerID)")
+                    self.insertTrackerCommand("/ans \(playerID)")
                 }
                 answer.titleLabel?.font = .systemFont(ofSize: 13, weight: .heavy)
                 answer.backgroundColor = UIColor(red: 0.02, green: 0.32, blue: 0.62, alpha: 1)

@@ -31,7 +31,7 @@ function createReportQueue(reports = []) {
     const key = reportFingerprint(report);
     if (!unique.has(key)) unique.set(key, { ...report, status: report.status || "unanswered" });
   }
-  return [...unique.values()].sort((a, b) => Number(a.createdAt) - Number(b.createdAt));
+  return [...unique.values()].sort((a, b) => Number(Boolean(a.skippedAt)) - Number(Boolean(b.skippedAt)) || Number(a.createdAt) - Number(b.createdAt));
 }
 
 function enqueueReport(queue, report) {
@@ -50,7 +50,7 @@ function enqueueReport(queue, report) {
     return { queue: normalized, added: false, reason: "duplicate" };
   }
   normalized.push({ ...report, status: "unanswered", createdAt: Number(report.createdAt) || Date.now() });
-  normalized.sort((a, b) => Number(a.createdAt) - Number(b.createdAt));
+  normalized.sort((a, b) => Number(Boolean(a.skippedAt)) - Number(Boolean(b.skippedAt)) || Number(a.createdAt) - Number(b.createdAt));
   return { queue: normalized, added: true, reason: "added" };
 }
 

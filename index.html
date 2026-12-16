@@ -2878,5 +2878,78 @@ html,body{background:#040d10!important;color:#efffff!important}
 .vip-nav,.vip-nav .nav-icon{color:#caff45!important}
 input,textarea,select{background:#08191c!important;border-color:rgba(0,240,223,.42)!important;color:#efffff!important}
 </style>
+
+<style id="gti-premium-neon-controls-final">
+/* Final cohesive component and button system */
+:root{--gti-cyan:#00f0df;--gti-cyan-soft:#8dfff5;--gti-lime:#caff45;--gti-red:#ff596b;--gti-gold:#e5c477;--gti-ink:#061316;--gti-surface:#102125;--gti-line:rgba(0,240,223,.42)}
+button:not(.nav-btn):not(.level):not(.switch),.button,.btn,[role="button"].action{
+ -webkit-appearance:none;appearance:none;position:relative;isolation:isolate;overflow:hidden;
+ min-height:44px;padding:11px 16px;border-radius:14px!important;
+ border:1px solid rgba(0,240,223,.72)!important;
+ background:linear-gradient(145deg,#16494a 0%,#0d292d 52%,#09191d 100%)!important;
+ color:#edfffd!important;font-weight:800!important;letter-spacing:.15px;
+ box-shadow:0 4px 0 #031012,0 8px 18px rgba(0,0,0,.32),0 0 13px rgba(0,240,223,.14),inset 0 1px 0 rgba(255,255,255,.16)!important;
+ transition:transform .16s ease,filter .16s ease,box-shadow .16s ease,border-color .16s ease!important;
+}
+button:not(.nav-btn):not(.level):not(.switch):before,.button:before,.btn:before{
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+ background:linear-gradient(115deg,rgba(255,255,255,.13),transparent 35%,transparent 70%,rgba(0,240,223,.08));
+}
+button:not(.nav-btn):not(.level):not(.switch):active,.button:active,.btn:active{
+ transform:translateY(2px) scale(.985)!important;filter:brightness(1.16);
+ box-shadow:0 2px 0 #031012,0 3px 8px rgba(0,0,0,.3),0 0 18px rgba(0,240,223,.24)!important;
+}
+button:disabled{opacity:.48!important;filter:saturate(.55)!important;box-shadow:none!important}
+button.secondary,.secondary,button.back,.back,.cancel-button{
+ background:linear-gradient(145deg,#1b2b30,#101a1e)!important;border-color:rgba(164,195,194,.28)!important;color:#c5d8d6!important;
+ box-shadow:0 3px 0 #060d10,0 6px 13px #0005,inset 0 1px #ffffff12!important;
+}
+button.primary,.primary,.add-command,.feed-actions button:not(.danger){
+ border-color:#8ffff4!important;background:linear-gradient(145deg,#087e80,#105254 58%,#0a3538)!important;
+ box-shadow:0 4px 0 #052021,0 8px 18px #0005,0 0 16px rgba(0,240,223,.2),inset 0 1px #ffffff30!important;
+}
+.vip-button,#home .vip-card .card-footer,#promo .vip-promo-form .primary,#promo button{
+ border-color:rgba(229,196,119,.85)!important;
+ background:linear-gradient(145deg,#6b5426,#352b18 60%,#211d14)!important;color:#fff0c4!important;
+ box-shadow:0 4px 0 #171208,0 8px 18px #0006,0 0 15px rgba(229,196,119,.18),inset 0 1px #ffffff24!important;
+}
+button.danger,.danger,#settings .danger,.delete-button{
+ border-color:rgba(255,89,107,.8)!important;background:linear-gradient(145deg,#642b36,#321820 62%,#211116)!important;
+ color:#ffdce0!important;box-shadow:0 4px 0 #17090d,0 8px 16px #0005,0 0 12px rgba(255,89,107,.12)!important;
+}
+#settings .logout-button,.logout-button{
+ border:1px solid rgba(202,255,69,.85)!important;background:linear-gradient(145deg,#3b4d1c,#1c2a12 62%,#101a0d)!important;
+ color:#efffb9!important;box-shadow:0 4px 0 #101608,0 8px 16px #0005,0 0 14px rgba(202,255,69,.16)!important;
+}
+.round-arrow,.command-edit,.command-delete,.icon-button{
+ width:44px;min-width:44px;min-height:44px;padding:0!important;display:inline-grid;place-items:center;
+ border-radius:13px!important;font-size:19px!important;
+}
+.tool-row,.setting,.info-row,.feed-card,.profile-box,.info-list,.settings,.command-item,.tool-banner,.modal,.command-modal{
+ border-radius:18px!important;border-color:rgba(0,240,223,.23)!important;
+ background:linear-gradient(145deg,rgba(18,42,45,.96),rgba(7,20,23,.98))!important;
+ box-shadow:0 8px 22px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.035)!important;
+}
+#home .card:not(.vip-card){border-color:rgba(0,240,223,.72)!important;box-shadow:0 0 17px rgba(0,240,223,.18),inset 0 0 18px rgba(0,240,223,.045)!important}
+#home .card.vip-card{border-color:rgba(202,255,69,.75)!important}
+#home .gti-new-hero{border:1px solid rgba(0,240,223,.78)!important;box-shadow:0 0 25px rgba(0,240,223,.2),inset 0 0 30px rgba(0,240,223,.08)!important}
+#home .gti-new-hero:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(3,14,17,.15),transparent 38%,rgba(3,14,17,.2)),linear-gradient(0deg,rgba(3,12,15,.72),transparent 75%)!important}
+#home .gti-new-hero .hero-content{z-index:2}
+#home .card .card-footer{border-radius:13px!important;min-height:42px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:850!important}
+.bottom-nav{border:1px solid rgba(0,240,223,.32)!important;border-bottom:0!important;backdrop-filter:blur(22px)!important}
+.nav-btn{background:transparent!important;border:0!important;box-shadow:none!important;min-height:48px!important}
+.nav-btn.active{color:var(--gti-cyan)!important}
+.nav-btn.vip-nav{color:var(--gti-lime)!important}
+input,textarea,select{border-radius:13px!important;min-height:44px;background:#071619!important;border:1px solid rgba(0,240,223,.34)!important;box-shadow:inset 0 2px 8px #0005!important}
+input:focus,textarea:focus,select:focus{outline:none!important;border-color:#00f0df!important;box-shadow:0 0 0 3px rgba(0,240,223,.13),0 0 16px rgba(0,240,223,.12)!important}
+.switch{border:1px solid rgba(164,195,194,.35)!important;background:#253337!important}
+.switch.on{background:linear-gradient(90deg,#087e80,#00d9df)!important;border-color:#8ffff4!important;box-shadow:0 0 12px rgba(0,240,223,.3)!important}
+.level{border:1px solid rgba(0,240,223,.3)!important;background:linear-gradient(145deg,#142c30,#09181b)!important;border-radius:15px!important}
+.level.selected{border-color:#00f0df!important;box-shadow:0 0 16px rgba(0,240,223,.22)!important}
+@media(hover:hover){
+ button:not(.nav-btn):not(.level):not(.switch):hover{filter:brightness(1.14);transform:translateY(-1px)}
+}
+@media(prefers-reduced-motion:reduce){button,.button,.btn{transition:none!important}}
+</style>
 </body>
 </html>

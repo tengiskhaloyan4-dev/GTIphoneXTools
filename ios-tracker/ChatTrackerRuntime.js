@@ -101,7 +101,7 @@
     const lines=String(text||"").split(/\r?\n/);
     const matching=lines.some(line=>{
       const n=Core.normalizeText(line);
-      return n.includes(nick) && new RegExp("\\\\b/ans\\\\s+"+current()?.id+"\\\\b","i").test(line);
+      return n.includes(nick) && new RegExp("\\b/ans\\s+"+current()?.id+"\\b","i").test(line);
     });
     if(!matching || !current()) return false;
     const result=Core.confirmReportAnswer(state.queue,{
@@ -233,7 +233,7 @@
         toast("Команда подготовлена. Отправь её вручную в игровом чате.");
       }
     }));
-    root.querySelector("#gtiTrackerSensitivity").addEventListener("change",e=>{state.sensitivity=e.target.value;save();});
+    root.querySelector("#gtiTrackerSensitivity").addEventListener("change",e=>{state.sensitivity=e.target.value;save();plugin()?.saveTrackerSensitivity?.({sensitivity:state.sensitivity}).catch(()=>{});});
     root.querySelector("#gtiTrackerAdminNick").addEventListener("change",e=>{state.adminNick=e.target.value.trim();save();});
     root.querySelector("#gtiTrackerSound").addEventListener("change",e=>{state.sound=e.target.checked;save();});
   }
@@ -250,6 +250,7 @@
     }
   }
   ensureDay(); save();
+  plugin()?.saveTrackerSensitivity?.({sensitivity:state.sensitivity}).catch(()=>{});
   install();
   document.addEventListener("DOMContentLoaded",install);
   window.addEventListener("gtiSharedCommandsReady",install);

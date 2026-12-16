@@ -538,7 +538,7 @@ final class KeyboardViewController: UIInputViewController {
                 stack.addArrangedSubview(note)
             } else {
                 let empty = UILabel()
-                empty.text = "[🔴 нет активных репортов]\\nОжидание нового обращения из Chat Tracker."
+                empty.text = "[🔴 нет активных репортов]\nОжидание нового обращения из Chat Tracker."
                 empty.textColor = .white
                 empty.font = .systemFont(ofSize: 11, weight: .semibold)
                 empty.textAlignment = .center

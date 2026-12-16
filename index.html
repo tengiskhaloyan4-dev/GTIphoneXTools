@@ -2324,7 +2324,7 @@ function openTool(id){
   const hint=document.createElement('p');hint.style.cssText='font-size:12px;color:#c4b8ce;margin:10px 2px 2px';hint.textContent='Карта игры. Для точных координат каждой точки требуется калибровка карты.';map.appendChild(hint);
   content.appendChild(map);
  }
- if(['commands','admin','famwar','punishment','replies'].includes(id)){renderCustomCommands(id,content);}
+ if(['commands','admin','famwar','punishment','teleport','replies'].includes(id)){renderCustomCommands(id,content);}
 
  if(id==='replies'){
   renderJsonImportPanel(content,'replies');
@@ -2577,7 +2577,7 @@ async function saveCustomCommands(category,items){
 function renderCustomCommands(category,container){
  const section=document.createElement('div');section.className='command-section';
  const head=document.createElement('div');head.className='command-section-head';
- const title=document.createElement('strong');title.textContent=category==='replies'?'Готовые быстрые ответы':category==='punishment'?'Готовые наказания':'Мои кнопки';
+ const title=document.createElement('strong');title.textContent=category==='replies'?'Готовые быстрые ответы':category==='punishment'?'Готовые наказания':category==='teleport'?'Точки телепорта':category==='famwar'?'Команды Fam-War':category==='admin'?'Админ-команды':category==='commands'?'Обычные команды':'Мои кнопки';
  const add=document.createElement('button');add.className='add-command';add.textContent='＋ Создать кнопку';add.onclick=()=>openCreateCommand(category);
  head.append(title,add);section.appendChild(head);
  const list=document.createElement('div');list.id='customCommandsList';section.appendChild(list);container.appendChild(section);

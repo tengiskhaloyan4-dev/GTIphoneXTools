@@ -1743,7 +1743,7 @@ input,textarea,select{background:#071417!important;border:1px solid rgba(0,240,2
 <section id="account" class="screen">
   <div class="topbar"><div class="screen-title">Аккаунт</div></div>
   <div class="tool-banner"><div class="big">🪪</div><div><strong>Ваш аккаунт GTIphoneXTools</strong><p>Личные данные, роль, VIP и управление доступом.</p></div></div>
-  <button class="primary" style="width:100%" onclick="openAccount()">Открыть аккаунт</button>
+  <div class="feed-empty">Нажми вкладку «Аккаунт» в нижнем меню, чтобы открыть личный кабинет.</div>
  </section>
 
  <section id="promo" class="screen" data-design-reference="assets/design/02-vip.jpg">
@@ -2223,6 +2223,11 @@ function redeemPromo(){
  fetch(base,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({code})})
   .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'Не удалось активировать промокод.');showMessage('Промокод активирован! VIP действует до '+formatFeedDate(data.vipUntil)+'.');refreshUpdates(false);})
   .catch(error=>showMessage(error.message||'Ошибка активации промокода.'));
+}
+
+function openAccountTab(btn){
+ navigate('account',btn);
+ openAccount();
 }
 
 function navigate(id,btn){

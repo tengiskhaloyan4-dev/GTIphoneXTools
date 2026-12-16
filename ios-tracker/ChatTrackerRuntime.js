@@ -7,7 +7,7 @@
   const DEFAULTS = {
     enabled:false, paused:false, sensitivity:"high", adminNick:"",
     sound:true, startedAt:0, elapsedMs:0, queue:[], daily:null, history:[],
-    lastEventId:"", lastAllDoneAt:0, lastCheckAt:0, nativeStatus:"waiting"
+    lastEventId:"", lastAllDoneAt:0, lastCheckAt:0, nativeStatus:"waiting", connectionIssue:false, issueAcknowledged:false, hadBroadcast:false, lastWarningAt:0
   };
   let state = load();
   state.queue=(Array.isArray(state.queue)?state.queue:[]).filter(item=>item && item.status==="unanswered");
@@ -122,6 +122,8 @@
     try {
       const data=await p.getBroadcastStatus();
       state.nativeStatus=String(data?.status||"waiting");
+      if(state.nativeStatus==="broadcasting") state.hadBroadcast=true;
+      if(state.enabled&&!state.paused&&state.hadBroadcast&&["finished","error","unavailable"].includes(state.nativeStatus)){state.connectionIssue=true;state.issueAcknowledged=false;}
       if(Array.isArray(data?.queue) && data.queue.length) {
         const nativeQueue=data.queue.filter(item=>item && item.status!=="answered");
         const before=new Set(state.queue.map(item=>Core.reportFingerprint(item)));
@@ -161,6 +163,8 @@
       state.nativeStatus=String(d?.status||"waiting");
       const fresh=Number(d.lastFrameAt)>0 && (Date.now()/1000-Number(d.lastFrameAt))<12;
       const ok=d.status==="broadcasting" && fresh && Number(d.frameCount)>0 && !d.lastError;
+      if(state.enabled&&!state.paused&&state.hadBroadcast&&!ok&&d.status!=="waiting"){state.connectionIssue=true;state.issueAcknowledged=false;}
+      if(ok)state.connectionIssue=false;
       state.lastCheckAt=Date.now(); save();
       if(show) toast(ok?"Подключение работает: кадры и OCR поступают.":"Проблема подключения: "+(d.lastError||"нет свежих кадров трансляции"),!ok);
       return ok;
@@ -169,7 +173,7 @@
   async function start() {
     const p=plugin();
     if(!p?.showBroadcastPicker || !p?.setTrackerEnabled) {toast("ReplayKit ещё не доступен в этой сборке.",true);return;}
-    state.enabled=true; state.paused=false; state.startedAt=Date.now(); save();
+    state.enabled=true; state.paused=false; state.connectionIssue=false; state.issueAcknowledged=false; state.hadBroadcast=false; state.startedAt=Date.now(); save();
     try {
       await p.setTrackerEnabled({enabled:true});
       if(p.requestTrackerNotifications) await p.requestTrackerNotifications();
@@ -187,7 +191,7 @@
     renderAll();
   }
   async function stop() {
-    state.enabled=false; state.paused=false; state.startedAt=0; state.elapsedMs=0; save();
+    state.enabled=false; state.paused=false; state.connectionIssue=false; state.issueAcknowledged=false; state.hadBroadcast=false; state.startedAt=0; state.elapsedMs=0; save();
     try { await plugin()?.setTrackerEnabled?.({enabled:false}); } catch(_){}
     toast("Chat Tracker остановлен."); renderAll();
   }
@@ -222,7 +226,7 @@
     const timer=[Math.floor(elapsed/3600),Math.floor(elapsed%3600/60),elapsed%60].map(x=>String(x).padStart(2,"0")).join(":");
     root.innerHTML='<div class="gti-tracker-head"><b>🔵 CHAT TRACKER</b><span>'+(state.enabled?(state.paused?"⏸ ПАУЗА":(state.nativeStatus==="broadcasting"?"● АКТИВЕН":"◌ ОЖИДАНИЕ ТРАНСЛЯЦИИ")):"○ ОСТАНОВЛЕН")+'</span></div>'+
       '<div class="gti-tracker-status">'+(state.enabled&&!state.paused&&state.nativeStatus==="broadcasting"?"Распознавание активно":state.paused?"Отслеживание приостановлено":state.enabled?"Ожидание трансляции экрана":"Ожидание запуска")+' <strong>'+timer+'</strong></div>'+
-      (r?'<div class="gti-tracker-report"><small>ТЕКУЩИЙ НЕОТВЕЧЕННЫЙ РЕПОРТ</small><b>'+esc(r.nickname)+'</b><span>ID: '+esc(r.id)+'</span><p>'+esc(r.text)+'</p><div class="gti-tracker-actions"><button data-action="answer">Передать в клавиатуру</button><button data-action="skip">Пропустить</button></div><small>Команда только вставляется; отправка выполняется вручную.</small></div>':'<div class="gti-tracker-empty">✓ Все репорты обработаны! Ожидание новых обращений.</div>')+
+      (state.connectionIssue?'<div class="gti-tracker-error"><b>⚠️ Chat Tracker потерял трансляцию</b><span>Проверь системную трансляцию экрана. Распознавание временно не работает.</span><div class="gti-tracker-controls"><button data-action="ack">Понятно</button><button data-action="restart">Перезапустить Tracker</button></div></div>':'')+\n      (r?'<div class="gti-tracker-report"><small>ТЕКУЩИЙ НЕОТВЕЧЕННЫЙ РЕПОРТ</small><b>'+esc(r.nickname)+'</b><span>ID: '+esc(r.id)+'</span><p>'+esc(r.text)+'</p><div class="gti-tracker-actions"><button data-action="answer">Передать в клавиатуру</button><button data-action="skip">Пропустить</button></div><small>Команда только вставляется; отправка выполняется вручную.</small></div>':'<div class="gti-tracker-empty">✓ Все репорты обработаны! Ожидание новых обращений.</div>')+
       '<div class="gti-tracker-stats"><div><b>'+total+'</b><small>Обнаружено сегодня</small></div><div><b>'+answered+'</b><small>Успешно обработано</small></div><div><b>'+pendingCount()+'</b><small>Не обработано</small></div></div>'+
       '<div class="gti-tracker-chart-title">Личная статистика · 7 дней</div><div class="gti-tracker-chart">'+chartHTML()+'</div><div class="gti-tracker-chart-legend"><span>Обнаружено</span><span>Обработано</span><span>Не обработано</span></div>'+
       '<div class="gti-tracker-controls"><button data-action="start">▶ Запустить</button><button data-action="pause">'+(state.paused?"Продолжить":"Пауза")+'</button><button data-action="stop">■ Остановить обработку</button></div>'+
@@ -234,7 +238,7 @@
     root.querySelector("#gtiTrackerSensitivity").value=state.sensitivity;
     root.querySelectorAll("[data-action]").forEach(btn=>btn.addEventListener("click",async()=>{
       const a=btn.dataset.action;
-      if(a==="start")await start();
+      if(a==="start")await start();\n      if(a==="ack"){state.issueAcknowledged=true;save();renderAll();}\n      if(a==="restart"){state.connectionIssue=false;state.issueAcknowledged=false;state.enabled=false;save();await start();}
       if(a==="pause")await pause();
       if(a==="stop")await stop();
       if(a==="test")await testRecognition();
@@ -293,7 +297,7 @@
   document.addEventListener("DOMContentLoaded",()=>{install();renderProfileStats();});
   window.addEventListener("gtiSharedCommandsReady",install);
   setInterval(poll,1200);
-  setInterval(()=>{if(state.enabled&&!state.paused)checkConnection(false);},60000);
+  setInterval(async()=>{if(!state.enabled||state.paused)return;const ok=await checkConnection(false);if(!ok&&state.connectionIssue&&!state.issueAcknowledged&&Date.now()-state.lastWarningAt>20000){state.lastWarningAt=Date.now();save();toast("Chat Tracker остановил распознавание. Проверь трансляцию экрана.",true);}renderAll();},60000);
   setInterval(()=>{if(state.enabled&&state.startedAt)renderAll();},1000);
   setInterval(renderProfileStats,30000);
   window.GTIChatTracker={start,pause,stop,checkConnection,testRecognition,parseReport};

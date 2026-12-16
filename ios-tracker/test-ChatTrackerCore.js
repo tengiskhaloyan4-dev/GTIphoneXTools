@@ -18,6 +18,7 @@ assert.equal(duplicate.reason, "duplicate");
 const skipped = core.skipVisibleReport(result.queue, core.reportFingerprint(first));
 assert.equal(skipped.length, 2, "skip must not delete an unanswered report");
 assert.equal(skipped.find(item => item.id === "523").status, "unanswered");
+assert.equal(core.currentUnanswered(skipped).id, "524", "skip must reveal the next unanswered report");
 
 const uncertain = core.confirmReportAnswer(result.queue, {
   confident: false, reportId: "523", timestamp: 3000, kind: "ans-command"
@@ -46,5 +47,8 @@ assert.equal(stats.answered, 1);
 const history = core.upsertSevenDayHistory([], stats, new Date(2026, 11, 16, 10).getTime());
 assert.equal(history.length, 7);
 assert.equal(history[6].answered, 1);
+const nextDay = core.updateDailyStats(stats, "detected", new Date(2026, 11, 17, 0, 1).getTime());
+assert.equal(nextDay.detected, 1, "daily counters reset at local midnight");
+assert.equal(nextDay.answered, 0, "previous-day answers must not carry over");
 
 console.log("Chat Tracker core tests passed.");

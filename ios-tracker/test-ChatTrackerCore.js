@@ -48,7 +48,9 @@ let stats = core.createDailyStats(new Date(2026, 11, 16, 10).getTime());
 stats = core.updateDailyStats(stats, "detected", new Date(2026, 11, 16, 10).getTime());
 stats = core.updateDailyStats(stats, "answered", new Date(2026, 11, 16, 10).getTime());
 assert.equal(stats.detected, 1);
-assert.equal(stats.answered, 1);
+stats = core.updateDailyStats(stats, "answered", new Date(2026, 11, 16, 10).getTime(), { responseMs: 90000 });
+assert.equal(stats.answered, 2);
+assert.equal(stats.averageResponseMs, 90000, "average response time must be calculated from confirmed answers");
 
 const history = core.upsertSevenDayHistory([], stats, new Date(2026, 11, 16, 10).getTime());
 assert.equal(history.length, 7);
@@ -56,5 +58,6 @@ assert.equal(history[6].answered, 1);
 const nextDay = core.updateDailyStats(stats, "detected", new Date(2026, 11, 17, 0, 1).getTime());
 assert.equal(nextDay.detected, 1, "daily counters reset at local midnight");
 assert.equal(nextDay.answered, 0, "previous-day answers must not carry over");
+assert.equal(nextDay.averageResponseMs, null, "average response time resets at local midnight");
 
 console.log("Chat Tracker core tests passed.");

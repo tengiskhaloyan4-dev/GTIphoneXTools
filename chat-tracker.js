@@ -21,7 +21,7 @@ function loadChatTrackerConfig(){
   chatTrackerStats={...chatTrackerStats,...JSON.parse(localStorage.getItem("gtiChatTrackerStats")||"{}")};
   trackerReportQueue=JSON.parse(localStorage.getItem("gtiTrackerReportQueue")||"[]");
  }catch(e){console.warn("Tracker load failed",e);}
- resetTrackerDayIfNeeded();saveChatTrackerConfig();updateChatTrackerSwitch();renderChatTrackerWidget();syncTrackerReportToKeyboard();
+ resetTrackerDayIfNeeded();saveChatTrackerConfig();updateChatTrackerSwitch();renderChatTrackerWidget();
 }
 function resetTrackerDayIfNeeded(){const today=trackerToday();if(chatTrackerStats.date!==today)chatTrackerStats={date:today,answered:0,punishments:0,forms:0,seen:[]};saveChatTrackerStats();}
 function saveChatTrackerConfig(){try{localStorage.setItem("gtiChatTrackerConfig",JSON.stringify(chatTrackerConfig));}catch(e){}}
@@ -44,7 +44,7 @@ function renderChatTrackerWidget(){
  widget.style.opacity=String(chatTrackerConfig.widget.opacity||0.94);
  const active=trackerReportQueue.find(x=>!x.dismissed);
  widget.innerHTML='<div class="tracker-head"><b>ЧАТ-ТРЕКЕР</b><span>'+(chatTrackerConfig.enabled?"● ВКЛ":"○ ВЫКЛ")+'</span></div>'+
-  '<div class="tracker-widget-note">Репортов: '+chatTrackerStats.answered+'<br>Наказания: '+chatTrackerStats.punishments+'<br>Формы: '+chatTrackerStats.forms+'</div>'+
+  '<div class="tracker-widget-note">Репортов: '+trackerReportQueue.filter(x=>!x.dismissed).length+'<br>Наказания: '+chatTrackerStats.punishments+'<br>Формы: '+chatTrackerStats.forms+'</div>'+
   (active?'<div class="tracker-widget-note" style="color:#8cffb5">Новый репорт #'+escapeTrackerValue(active.id)+'</div>':'<div class="tracker-widget-note">Ожидание репортов</div>');
 }
 function classifyReport(text){
@@ -75,7 +75,7 @@ function parseIncomingReport(line){
 function addTrackerReport(report){
  if(trackerReportQueue.some(x=>x.id===report.id&&x.text===report.text))return false;
  trackerReportQueue.unshift(report);trackerReportQueue=trackerReportQueue.slice(0,10);
- chatTrackerStats.answered++;saveTrackerQueue();saveChatTrackerStats();syncTrackerReportToKeyboard();renderChatTrackerWidget();return true;
+ saveTrackerQueue();saveChatTrackerStats();syncTrackerReportToKeyboard();renderChatTrackerWidget();return true;
 }
 function processTrackerTranscript(raw){
  resetTrackerDayIfNeeded();const lines=String(raw||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);let added=0;
@@ -107,7 +107,7 @@ function renderChatTrackerSettings(container){
  const opacityLabel=document.createElement("label");opacityLabel.textContent="Прозрачность индикатора";panel.appendChild(opacityLabel);
  const opacity=document.createElement("input");opacity.type="range";opacity.min="0.45";opacity.max="1";opacity.step="0.05";opacity.value=String(chatTrackerConfig.widget.opacity||0.94);panel.appendChild(opacity);
  const stats=document.createElement("div");stats.style.cssText="padding:12px;margin-top:14px;border:1px solid #35d98155;border-radius:12px;line-height:1.9;font-size:13px";
- const updateStats=()=>{stats.innerHTML="<b>Статистика за сегодня</b><br>Найдено репортов: <b>"+chatTrackerStats.answered+"</b><br>Выданных наказаний: <b>"+chatTrackerStats.punishments+"</b><br>Принятых форм: <b>"+chatTrackerStats.forms+"</b>";};updateStats();panel.appendChild(stats);
+ const updateStats=()=>{stats.innerHTML="<b>Статистика за сегодня</b><br>Найдено репортов: <b>"+trackerReportQueue.filter(x=>!x.dismissed).length+"</b><br>Выданных наказаний: <b>"+chatTrackerStats.punishments+"</b><br>Принятых форм: <b>"+chatTrackerStats.forms+"</b>";};updateStats();panel.appendChild(stats);
  const inputLabel=document.createElement("label");inputLabel.textContent="Текст игрового чата для распознавания";panel.appendChild(inputLabel);
  const transcript=document.createElement("textarea");transcript.rows=5;transcript.placeholder="Пришло новый репорт от игрока (456): помогите я застряла!";transcript.style.cssText="width:100%;padding:12px;border-radius:10px;background:#080f0c;border:1px solid #35b97888;color:white;font:inherit";panel.appendChild(transcript);
  const parse=document.createElement("button");parse.className="tracker-save";parse.textContent="Распознать сообщения";parse.onclick=()=>{const result=processTrackerTranscript(transcript.value);updateStats();showMessage("Проверено строк: "+result.lines+". Новых репортов: "+result.added+". Открой клавиатуру GTIphonexTools.");};panel.appendChild(parse);

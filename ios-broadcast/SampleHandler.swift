@@ -148,8 +148,12 @@ final class SampleHandler: RPBroadcastSampleHandler {
         )
         if let noActiveReport,
            noActiveReport.firstMatch(in: combined, range: NSRange(combined.startIndex..<combined.endIndex, in: combined)) != nil {
-            defaults.set("", forKey: "gtiTrackerActiveReport")
-            defaults.set("", forKey: "trackerReport")
+            defaults.set(capturedAt, forKey: "gtiTrackerNoActiveBannerAt")
+            let queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
+            if !queue.contains(where: { ($0["status"] as? String ?? "unanswered") == "unanswered" }) {
+                defaults.set("", forKey: "gtiTrackerActiveReport")
+                defaults.set("", forKey: "trackerReport")
+            }
             defaults.set(capturedAt, forKey: "gtiTrackerActiveReportUpdatedAt")
             defaults.synchronize()
             return
@@ -208,23 +212,25 @@ final class SampleHandler: RPBroadcastSampleHandler {
               let body = report["text"] as? String,
               !playerID.isEmpty, !body.isEmpty else { return }
 
-        let existingRaw = defaults.string(forKey: "gtiTrackerActiveReport") ?? ""
-        let existingData = existingRaw.data(using: .utf8)
-        let existing = existingData.flatMap {
-            try? JSONSerialization.jsonObject(with: $0) as? [String: Any]
+        var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
+        let nickname = report["nickname"] as? String ?? ""
+        let fingerprint = "\\(playerID)|\\(nickname.lowercased())|\\(body.lowercased())"
+        let alreadyQueued = queue.contains { item in
+            let itemFingerprint = "\\(item["id"] as? String ?? "")|\\((item["nickname"] as? String ?? "").lowercased())|\\((item["text"] as? String ?? "").lowercased())"
+            return itemFingerprint == fingerprint
         }
-        let sameActiveReport =
-            (existing?["id"] as? String) == playerID &&
-            (existing?["nickname"] as? String ?? "Игрок") == (report["nickname"] as? String ?? "Игрок") &&
-            (existing?["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-                == body.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if !alreadyQueued {
+            var queuedReport = report
+            queuedReport["status"] = "unanswered"
+            queue.append(queuedReport)
+            defaults.set(queue, forKey: "gtiTrackerNativeQueue")
+        }
 
-        // Avoid rewriting an unchanged report every OCR frame. The keyboard
-        // watches this value and should rebuild only when the report changes.
-        if !sameActiveReport,
-           let data = try? JSONSerialization.data(withJSONObject: report),
+        // Publish the oldest unanswered report to the keyboard. Queue order is
+        // maintained by the app so skipped reports can remain pending behind others.
+        if let active = queue.first(where: { ($0["status"] as? String ?? "unanswered") == "unanswered" }),
+           let data = try? JSONSerialization.data(withJSONObject: active),
            let json = String(data: data, encoding: .utf8) {
-            // Publish the exact same report payload consumed by the iOS keyboard.
             defaults.set(json, forKey: "gtiTrackerActiveReport")
             defaults.set(json, forKey: "trackerReport")
             defaults.set(capturedAt, forKey: "gtiTrackerActiveReportUpdatedAt")

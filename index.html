@@ -1519,6 +1519,78 @@ main{max-width:620px!important;padding-left:14px!important;padding-right:14px!im
 }
 </style>
 
+
+<style id="gti-neutral-premium-redesign">
+/* Unified premium graphite UI: one restrained accent, VIP gold only. */
+:root{
+ --gti-bg:#0b1014;--gti-panel:#151d22;--gti-panel-2:#1b252b;
+ --gti-line:rgba(164,190,190,.18);--gti-accent:#72c8bc;
+ --gti-muted:#a8b7b9;--gti-text:#f2f6f5;--gti-shadow:0 12px 30px rgba(0,0,0,.24);
+}
+html,body{background:var(--gti-bg)!important;color:var(--gti-text)!important}
+body:before{background:radial-gradient(ellipse at 50% 0%,rgba(72,119,119,.12),transparent 46%),linear-gradient(180deg,#0c1216,#090e12 70%,#090e12)!important}
+body[data-role-theme]{--red:var(--gti-accent)!important;--purple:var(--gti-accent)!important;--bg:var(--gti-bg)!important;--card:#11191e!important;--role-glow:rgba(100,190,180,.08)!important;--role-border:var(--gti-line)!important;--role-panel:linear-gradient(145deg,#192329,#121a1f)!important;--role-soft:#a8d9d2!important;--role-text:#f2f6f5!important}
+body[data-role-theme="vip"],body.vip-theme{--red:#e5c477!important;--purple:#c7a65d!important;--role-glow:rgba(218,184,105,.10)!important;--role-border:rgba(218,184,105,.28)!important;--role-soft:#e9d39b!important;--role-panel:linear-gradient(145deg,#28251d,#171a1b)!important}
+header{height:76px!important;background:rgba(13,19,23,.94)!important;border-bottom:1px solid var(--gti-line)!important;box-shadow:none!important;backdrop-filter:blur(20px)}
+.brand-mark{background:linear-gradient(145deg,#26383b,#111b1f)!important;border:1px solid rgba(114,200,188,.42)!important;box-shadow:none!important}
+.brand-name,.logo{color:#f2f6f5!important;text-shadow:none!important}
+.brand-name span,.logo span{color:var(--gti-accent)!important}
+.online{background:transparent!important;border:0!important;color:var(--gti-muted)!important}
+.vip-button{background:linear-gradient(145deg,#2c291f,#191a18)!important;border:1px solid rgba(218,184,105,.55)!important;color:#ead39a!important;box-shadow:none!important;border-radius:15px!important}
+main{padding-top:18px!important}
+.hero{min-height:210px!important;border:1px solid var(--gti-line)!important;border-radius:24px!important;background:#111a20!important;box-shadow:var(--gti-shadow)!important;overflow:hidden}
+.hero-art{filter:grayscale(.82) brightness(.52)!important;opacity:.72!important}
+.hero:after{background:linear-gradient(180deg,rgba(8,14,18,.05),rgba(8,14,18,.78))!important}
+.hero-content{color:#f2f6f5!important;text-shadow:none!important}
+.hero-crown{color:#d7bd7d!important;text-shadow:none!important}
+.hero-brand span{color:var(--gti-accent)!important}
+.hero-sub{color:#b6c3c4!important;letter-spacing:2px!important}
+#home .grid{gap:12px!important;margin-top:16px!important}
+#home .card:not(.info-strip){
+ min-height:178px!important;padding:18px 14px 14px!important;
+ border:1px solid var(--gti-line)!important;border-radius:21px!important;
+ background:linear-gradient(145deg,#1b252b,#11191e 72%)!important;
+ box-shadow:var(--gti-shadow)!important;
+}
+#home .card:not(.info-strip):before{display:none!important}
+#home .card .card-icon{height:66px!important;color:var(--gti-accent)!important;filter:none!important;text-shadow:none!important;font-size:48px!important}
+#home .card strong{color:#f2f6f5!important;font-size:16px!important;text-shadow:none!important}
+#home .card p{color:#aab8ba!important;font-size:12px!important}
+#home .card-footer,.card-footer{
+ width:100%!important;margin-top:auto!important;padding:10px 12px!important;
+ border:1px solid rgba(114,200,188,.32)!important;border-radius:12px!important;
+ background:#202d32!important;color:#d9eeeb!important;box-shadow:none!important;
+}
+#home .vip-card{background:linear-gradient(145deg,#29261e,#171a1b)!important;border-color:rgba(218,184,105,.42)!important}
+#home .vip-card .card-icon,#home .vip-card strong{color:#e6cf91!important;filter:none!important;text-shadow:none!important}
+#home .vip-card .card-footer{border-color:rgba(218,184,105,.38)!important;background:#302b20!important;color:#f0dfb5!important}
+#home .info-strip{background:#192329!important;border:1px solid var(--gti-line)!important;border-radius:18px!important;box-shadow:none!important}
+#home .info-strip strong{color:var(--gti-accent)!important}
+.section-title{color:#eef3f2!important}
+.section-title:before{background:var(--gti-accent)!important;box-shadow:none!important}
+.topbar .back,.info-row .chevron{color:var(--gti-accent)!important}
+.tool-banner,.tool-row,.profile-box,.home-profile,.info-list,.settings,.setting,.feed-card,.promo-card,.command-item,.level,.welcome{
+ background:linear-gradient(145deg,#1a2429,#11191e)!important;
+ border:1px solid var(--gti-line)!important;box-shadow:none!important;border-radius:17px!important
+}
+.tool-banner .big,.tool-icon,.home-avatar,.avatar{filter:none!important}
+.tool-row,.info-row,.setting{color:#e8efee!important}
+.tool-copy p,.info-row .value,.setting-value,.profile-role,.home-profile-copy small{color:var(--gti-muted)!important}
+.round-arrow,.primary,.add-command,.feed-actions button,.command-edit,.command-delete{
+ background:#223238!important;border:1px solid rgba(114,200,188,.35)!important;color:#d9eeeb!important;box-shadow:none!important
+}
+.bottom-nav{background:rgba(14,21,25,.97)!important;border-top:1px solid var(--gti-line)!important;box-shadow:none!important}
+.nav-btn{color:#829294!important}.nav-btn.active,.nav-btn.active .nav-icon{color:var(--gti-accent)!important;text-shadow:none!important}
+.avatar,.home-avatar{border:1px solid rgba(114,200,188,.4)!important;box-shadow:none!important;background:#202d32!important}
+.home-profile-copy .eyebrow,.home-vip{color:var(--gti-accent)!important}
+.modal,.command-modal{background:#172126!important;border:1px solid var(--gti-line)!important;box-shadow:var(--gti-shadow)!important}
+input,textarea,select{background:#0e161a!important;border:1px solid var(--gti-line)!important;color:#f2f6f5!important}
+.switch.on{background:var(--gti-accent)!important}
+.danger{border-color:#b96f72!important;color:#e3a1a2!important}
+body[data-role-theme] .hero,body[data-role-theme] .card,body[data-role-theme] .tool-row,body[data-role-theme] .profile-box,body[data-role-theme] .settings,body[data-role-theme] .feed-card,body[data-role-theme] .command-item{box-shadow:var(--gti-shadow)!important}
+@media(max-width:390px){#home .card:not(.info-strip){min-height:170px!important;padding:15px 10px 12px!important}#home .card .card-icon{height:60px!important;font-size:43px!important}}
+</style>
+
 </head>
 <body>
 

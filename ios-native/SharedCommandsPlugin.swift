@@ -49,6 +49,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "requestTrackerNotifications", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "notifyTrackerReport", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveTrackerPatterns", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveTrackerSensitivity", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setTrackerEnabled", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getSyncStatus", returnType: CAPPluginReturnPromise)
     ]
@@ -167,6 +168,22 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         defaults.set(patterns, forKey: "gtiTrackerReportPatterns")
         defaults.synchronize()
         call.resolve(["saved": true, "count": patterns.count])
+    }
+
+    @objc func saveTrackerSensitivity(_ call: CAPPluginCall) {
+        guard let defaults = sharedDefaults() else {
+            call.reject("App Group is unavailable")
+            return
+        }
+        let requested = call.getString("sensitivity") ?? "high"
+        let allowed = ["normal", "high", "maximum"]
+        guard allowed.contains(requested) else {
+            call.reject("Invalid tracker sensitivity")
+            return
+        }
+        defaults.set(requested, forKey: "gtiTrackerSensitivity")
+        defaults.synchronize()
+        call.resolve(["saved": true, "sensitivity": requested])
     }
 
     @objc func notifyTrackerReport(_ call: CAPPluginCall) {

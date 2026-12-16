@@ -2281,9 +2281,9 @@ function openTool(id){
  if(id==='keyboardSize'){
   const panel=document.createElement('div');panel.className='keyboard-guide';panel.style.marginTop='0';
   const heading=document.createElement('strong');heading.textContent='↕️ Размер системной клавиатуры';panel.appendChild(heading);
-  const current=Math.min(300,Math.max(210,Number(localStorage.getItem('gtiKeyboardHeight')||225)));
+  const current=Math.min(225,Math.max(210,Number(localStorage.getItem('gtiKeyboardHeight')||225)));
   const value=document.createElement('div');value.style.cssText='font-size:24px;font-weight:900;text-align:center;margin:16px 0 8px;color:#ff426a';value.textContent=current+' px';panel.appendChild(value);
-  const slider=document.createElement('input');slider.type='range';slider.min='210';slider.max='300';slider.step='5';slider.value=String(current);slider.style.cssText='width:100%;accent-color:#ff315b;margin:10px 0 16px';
+  const slider=document.createElement('input');slider.type='range';slider.min='210';slider.max='225';slider.step='5';slider.value=String(current);slider.style.cssText='width:100%;accent-color:#ff315b;margin:10px 0 16px';
   slider.oninput=()=>{value.textContent=slider.value+' px';};
   panel.appendChild(slider);
   const labels=document.createElement('div');labels.style.cssText='display:flex;justify-content:space-between;color:#bdb1c9;font-size:11px';labels.innerHTML='<span>Компактная</span><span>Высокая</span>';panel.appendChild(labels);
@@ -2293,7 +2293,7 @@ function openTool(id){
    localStorage.setItem('gtiKeyboardHeight',String(height));
    const native=window.Capacitor?.Plugins?.SharedCommands;
    if(!native||typeof native.saveKeyboardSettings!=='function'){showMessage('Размер сохранён в приложении, но передать его системной клавиатуре пока не удалось. Переустанови обновлённую IPA.');return;}
-   try{await native.saveKeyboardSettings({height});const label=height<=225?'Компактный':height>=270?'Большой':'Средний';const el=document.getElementById('keyboardSizeValue');if(el)el.textContent=label+' ›';showMessage('Размер клавиатуры сохранён. Закрой и снова открой клавиатуру, чтобы применить изменение.');}
+   try{await native.saveKeyboardSettings({height});const label=height<=215?'Компактный':'Стандартный';const el=document.getElementById('keyboardSizeValue');if(el)el.textContent=label+' ›';showMessage('Размер клавиатуры сохранён. Закрой и снова открой клавиатуру, чтобы применить изменение.');}
    catch(e){showMessage('Не удалось передать размер клавиатуре: '+(e.message||'ошибка'));}
   };
   panel.appendChild(save);

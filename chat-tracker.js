@@ -47,8 +47,9 @@ function renderChatTrackerWidget(){
  const summary=runtime?.getDailyStats?.()||null;
  const reportCount=Number(summary?.detected??trackerReportQueue.filter(x=>!x.dismissed).length);
  const answeredCount=Number(summary?.answered??0);
+ const pendingCount=Number(runtime?.getPendingCount?.()??trackerReportQueue.filter(x=>!x.dismissed).length);
  widget.innerHTML='<div class="tracker-head"><b>ЧАТ-ТРЕКЕР</b><span>'+(chatTrackerConfig.enabled?"● ВКЛ":"○ ВЫКЛ")+'</span></div>'+
-  '<div class="tracker-widget-note">Репортов: '+reportCount+'<br>Ответов: '+answeredCount+'<br>Наказания: '+chatTrackerStats.punishments+' · Формы: '+chatTrackerStats.forms+'</div>'+
+  '<div class="tracker-widget-note">Репортов: '+reportCount+'<br>Ответов: '+answeredCount+'<br>Ожидают: '+pendingCount+'</div>'+
   (active?'<div class="tracker-widget-note" style="color:#8cffb5">Ожидает ответа: #'+escapeTrackerValue(active.id)+'</div>':'<div class="tracker-widget-note">Нет активных репортов</div>');
 }
 function classifyReport(text){

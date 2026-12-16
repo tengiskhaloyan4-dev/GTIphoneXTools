@@ -4,8 +4,6 @@
  */
 "use strict";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 function parseReportText(text) {
   const match = String(text || "").match(/\[\s*🟢?\s*вы не ответили на репорт\s*\]\s*[:：-]\s*\[\s*([A-Za-zА-Яа-яЁё0-9_]{2,24})\s*\]\s*\[\s*(\d{1,12})\s*\]\s*[:：-]\s*\[\s*([^\]]{2,500})\s*\]/i);
   if (!match) return null;
@@ -157,7 +155,8 @@ function upsertSevenDayHistory(history = [], dailyStats, now = Date.now()) {
   start.setHours(0, 0, 0, 0);
   const result = [];
   for (let offset = 6; offset >= 0; offset -= 1) {
-    const date = new Date(start.getTime() - offset * DAY_MS);
+    const date = new Date(start);
+    date.setDate(start.getDate() - offset);
     const key = localDayKey(date.getTime());
     result.push(byDate.get(key) || { date: key, detected: 0, answered: 0, unanswered: 0 });
   }

@@ -1971,6 +1971,7 @@ function updateAccountProfile(){
  }
  const renderAvatar=(id)=>{const el=document.getElementById(id);if(!el)return;el.replaceChildren();if(u.avatarUrl){const img=document.createElement('img');img.src=u.avatarUrl;img.alt='Аватар';img.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:inherit';el.appendChild(img)}else{el.textContent='👤'}};
  renderAvatar('profileAvatar');renderAvatar('homePlayerAvatar');renderAvatar('accountHomeAvatar');
+ window.GTIChatTracker?.refreshProfile?.();
 }
 function accountActionButton(box,label,action){
  const b=document.createElement('button');b.type='button';b.className='primary';b.style.margin='7px 0';b.textContent=label;b.onclick=action;box.appendChild(b);return b;

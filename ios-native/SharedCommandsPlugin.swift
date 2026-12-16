@@ -107,11 +107,36 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             handled.append(["hash": fingerprint, "timestamp": now])
         }
         defaults.set(Array(handled.suffix(300)), forKey: "gtiTrackerHandledFingerprints")
+        var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
+        for index in queue.indices {
+            let item = queue[index]
+            let hash = trackerReportHash(
+                id: item["id"] as? String ?? "",
+                nickname: item["nickname"] as? String ?? "",
+                text: item["text"] as? String ?? ""
+            )
+            if hash == fingerprint {
+                queue[index]["status"] = "answered"
+                queue[index]["answeredAt"] = now
+            }
+        }
+        defaults.set(queue, forKey: "gtiTrackerNativeQueue")
         defaults.synchronize()
-        call.resolve(["saved": true])
+        call.resolve(["saved": true, "updatedQueue": true])
     }
 
 
+    private func trackerReportHash(id: String, nickname: String, text: String) -> String {
+        func normalize(_ value: String) -> String {
+            let compatible = value.precomposedStringWithCompatibilityMapping.lowercased().replacingOccurrences(of: "ё", with: "е")
+            let cleaned = compatible.replacingOccurrences(of: "[^\\p{L}\\p{N}_]+", with: " ", options: .regularExpression)
+            return cleaned.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        }
+        let source = "\(id.trimmingCharacters(in: .whitespacesAndNewlines))|\(normalize(nickname))|\(normalize(text))"
+        var hash: UInt32 = 2166136261
+        for byte in source.utf8 { hash ^= UInt32(byte); hash = hash &* 16777619 }
+        return String(format: "%08x", hash)
+    }
     @objc func saveTrackerQuickReplies(_ call: CAPPluginCall) {
         let json = call.getString("json") ?? "[]"
         guard let data = json.data(using: .utf8),

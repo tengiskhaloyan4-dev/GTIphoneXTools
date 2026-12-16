@@ -2702,7 +2702,7 @@ async function saveAdminLevelSetting(value,options={}){
   if(!options.silent)showMessage('Уровень сохранён в приложении, но системная клавиатура пока не подключена. Открой приложение ещё раз после включения GTIphonexTools Keyboard.');
   return false;
  }
- const height=Math.min(300,Math.max(210,Number(localStorage.getItem('gtiKeyboardHeight')||225)));
+ const height=Math.min(225,Math.max(210,Number(localStorage.getItem('gtiKeyboardHeight')||225)));
  try{
   const result=await native.saveKeyboardSettings({height,adminLevel:level});
   if(!result||result.saved!==true||Number(result.adminLevel)!==level)throw new Error('iOS не подтвердил новый уровень');

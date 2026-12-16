@@ -43,6 +43,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveKeyboardSettings", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveTrackerReport", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveTrackerQueue", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveTrackerQuickReplies", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "showBroadcastPicker", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getBroadcastStatus", returnType: CAPPluginReturnPromise),
@@ -68,6 +69,27 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         defaults.set(object["id"] == nil ? "" : json, forKey: "trackerReport")
         defaults.synchronize()
         call.resolve(["saved": true, "hasReport": object["id"] != nil])
+    }
+
+    @objc func saveTrackerQueue(_ call: CAPPluginCall) {
+        let json = call.getString("json") ?? "[]"
+        guard let data = json.data(using: .utf8),
+              let queue = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
+            call.reject("Invalid tracker queue JSON")
+            return
+        }
+        guard let defaults = sharedDefaults() else {
+            call.reject("App Group is unavailable")
+            return
+        }
+        defaults.set(queue, forKey: "gtiTrackerNativeQueue")
+        defaults.synchronize()
+        let saved = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
+        guard saved.count == queue.count else {
+            call.reject("Tracker queue was not confirmed in the shared App Group")
+            return
+        }
+        call.resolve(["saved": true, "count": saved.count])
     }
 
 
@@ -128,7 +150,8 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             "lastFrameAt": defaults.double(forKey: "gtiBroadcastLastFrameAt"),
             "latestOCRText": defaults.string(forKey: "gtiBroadcastLatestOCRText") ?? "",
             "lastError": defaults.string(forKey: "gtiBroadcastLastError") ?? "",
-            "events": events
+            "events": events,
+            "queue": defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
         ])
     }
 

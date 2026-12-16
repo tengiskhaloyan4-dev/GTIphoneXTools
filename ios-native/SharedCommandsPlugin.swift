@@ -44,6 +44,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "saveKeyboardSettings", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveTrackerReport", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveTrackerQueue", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "markTrackerReportHandled", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveTrackerQuickReplies", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "showBroadcastPicker", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getBroadcastStatus", returnType: CAPPluginReturnPromise),
@@ -91,6 +92,23 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         call.resolve(["saved": true, "count": saved.count])
+    }
+
+    @objc func markTrackerReportHandled(_ call: CAPPluginCall) {
+        guard let fingerprint = call.getString("fingerprint"), !fingerprint.isEmpty,
+              let defaults = sharedDefaults() else {
+            call.reject("A report fingerprint and shared App Group are required")
+            return
+        }
+        let now = Date().timeIntervalSince1970
+        var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
+        handled = handled.filter { now - ($0["timestamp"] as? Double ?? 0) < 7 * 24 * 60 * 60 }
+        if !handled.contains(where: { ($0["hash"] as? String) == fingerprint }) {
+            handled.append(["hash": fingerprint, "timestamp": now])
+        }
+        defaults.set(Array(handled.suffix(300)), forKey: "gtiTrackerHandledFingerprints")
+        defaults.synchronize()
+        call.resolve(["saved": true])
     }
 
 

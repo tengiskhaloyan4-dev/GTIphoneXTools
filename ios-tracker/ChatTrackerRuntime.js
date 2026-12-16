@@ -103,7 +103,7 @@
       if(state.nativeStatus==="broadcasting") state.hadBroadcast=true;
       if(state.nativeStatus==="paused") {state.connectionIssue=false;state.issueAcknowledged=false;}
       if(previousStatus!==state.nativeStatus) renderAll();
-      if(state.enabled&&!state.paused&&state.hadBroadcast&&["finished","stopped","error","unavailable"].includes(state.nativeStatus)&&!state.connectionIssue){state.connectionIssue=true;state.issueAcknowledged=false;}
+      if(state.enabled&&!state.paused&&state.hadBroadcast&&["finished","stopped","error","unavailable"].includes(state.nativeStatus)&&!state.connectionIssue){state.connectionIssue=true;state.issueAcknowledged=false;renderAll();}
       if(Array.isArray(data?.queue)) {
         const nativeQueue=data.queue.filter(item=>item && item.status!=="answered");
         const before=new Set(state.queue.map(item=>Core.reportFingerprint(item)));

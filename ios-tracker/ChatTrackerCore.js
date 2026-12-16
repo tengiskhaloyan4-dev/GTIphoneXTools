@@ -125,15 +125,26 @@ function localDayKey(timestamp) {
 }
 
 function createDailyStats(now = Date.now()) {
-  return { date: localDayKey(now), detected: 0, answered: 0, unanswered: 0, updatedAt: now };
+  return {
+    date: localDayKey(now), detected: 0, answered: 0, unanswered: 0,
+    responseTimeTotalMs: 0, responseCount: 0, averageResponseMs: null, updatedAt: now
+  };
 }
 
-function updateDailyStats(stats, event, now = Date.now()) {
-  const next = { ...(stats || createDailyStats(now)) };
+function updateDailyStats(stats, event, now = Date.now(), details = {}) {
+  const next = { ...createDailyStats(now), ...(stats || {}) };
   const today = localDayKey(now);
   if (next.date !== today) Object.assign(next, createDailyStats(now));
   if (event === "detected") next.detected += 1;
-  if (event === "answered") next.answered += 1;
+  if (event === "answered") {
+    next.answered += 1;
+    const responseMs = Number(details.responseMs);
+    if (Number.isFinite(responseMs) && responseMs >= 0) {
+      next.responseTimeTotalMs = (Number(next.responseTimeTotalMs) || 0) + responseMs;
+      next.responseCount = (Number(next.responseCount) || 0) + 1;
+      next.averageResponseMs = Math.round(next.responseTimeTotalMs / next.responseCount);
+    }
+  }
   if (event === "unanswered") next.unanswered += 1;
   next.updatedAt = now;
   return next;

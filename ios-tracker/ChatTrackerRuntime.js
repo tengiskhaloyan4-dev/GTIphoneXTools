@@ -145,10 +145,10 @@
       state.nativeStatus=String(d?.status||"waiting");
       const fresh=Number(d.lastFrameAt)>0 && (Date.now()/1000-Number(d.lastFrameAt))<12;
       const ok=d.status==="broadcasting" && fresh && Number(d.frameCount)>0 && !d.lastError;
-      if(state.enabled&&!state.paused&&state.hadBroadcast&&!ok&&d.status!=="waiting"&&!state.connectionIssue){state.connectionIssue=true;state.issueAcknowledged=false;}
+      if(state.enabled&&!state.paused&&state.hadBroadcast&&!ok&&!["waiting","paused"].includes(d.status)&&!state.connectionIssue){state.connectionIssue=true;state.issueAcknowledged=false;}
       if(ok)state.connectionIssue=false;
       state.lastCheckAt=Date.now(); save();
-      if(show) toast(ok?"Подключение работает: кадры и OCR поступают.":"Проблема подключения: "+(d.lastError||"нет свежих кадров трансляции"),!ok);
+      if(show) toast(ok?"Подключение работает: кадры и OCR поступают.":d.status==="paused"?"Трансляция приостановлена в системном интерфейсе iOS.":"Проблема подключения: "+(d.lastError||"нет свежих кадров трансляции"),!ok&&d.status!=="paused");
       return ok;
     } catch(e) { if(show)toast("Проверка подключения не удалась.",true); return false; }
   }
@@ -213,8 +213,8 @@
     const r=current(), total=state.daily?.detected||0, answered=state.daily?.answered||0;
     const elapsed=Math.max(0,Math.floor((state.elapsedMs+(state.startedAt&&state.enabled?Date.now()-state.startedAt:0))/1000));
     const timer=[Math.floor(elapsed/3600),Math.floor(elapsed%3600/60),elapsed%60].map(x=>String(x).padStart(2,"0")).join(":");
-    root.innerHTML='<div class="gti-tracker-head"><b>🔵 CHAT TRACKER</b><span>'+(state.enabled?(state.paused?"⏸ ПАУЗА":(state.nativeStatus==="broadcasting"?"● АКТИВЕН":"◌ ОЖИДАНИЕ ТРАНСЛЯЦИИ")):"○ ОСТАНОВЛЕН")+'</span></div>'+
-      '<div class="gti-tracker-status">'+(state.enabled&&!state.paused&&state.nativeStatus==="broadcasting"?"Распознавание активно":state.paused?"Отслеживание приостановлено":state.enabled?"Ожидание трансляции экрана":"Ожидание запуска")+' <strong>'+timer+'</strong></div>'+
+    root.innerHTML='<div class="gti-tracker-head"><b>🔵 CHAT TRACKER</b><span>'+(state.enabled?(state.paused||state.nativeStatus==="paused"?"⏸ ПАУЗА":(state.nativeStatus==="broadcasting"?"● АКТИВЕН":"◌ ОЖИДАНИЕ ТРАНСЛЯЦИИ")):"○ ОСТАНОВЛЕН")+'</span></div>'+
+      '<div class="gti-tracker-status">'+(state.enabled&&!state.paused&&state.nativeStatus==="broadcasting"?"Распознавание активно":state.paused?"Отслеживание приостановлено":state.nativeStatus==="paused"?"Трансляция приостановлена в iOS":state.enabled?"Ожидание трансляции экрана":"Ожидание запуска")+' <strong>'+timer+'</strong></div>'+
       (state.connectionIssue?'<div class="gti-tracker-error"><b>⚠️ Chat Tracker потерял трансляцию</b><span>Проверь системную трансляцию экрана. Распознавание временно не работает.</span><div class="gti-tracker-controls"><button data-action="ack">Понятно</button><button data-action="restart">Перезапустить Tracker</button></div></div>':'')+
       (r?'<div class="gti-tracker-report"><small>ТЕКУЩИЙ НЕОТВЕЧЕННЫЙ РЕПОРТ</small><b>'+esc(r.nickname)+'</b><span>ID: '+esc(r.id)+'</span><p>'+esc(r.text)+'</p><div class="gti-tracker-actions"><button data-action="answer">Передать в клавиатуру</button><button data-action="skip">Пропустить</button><button data-action="confirm">Я отправил ответ</button></div><small>Ответ засчитывается только после твоего подтверждения.</small></div>':'<div class="gti-tracker-empty">✓ Все репорты обработаны! Ожидание новых обращений.</div>')+
       '<div class="gti-tracker-stats"><div><b>'+total+'</b><small>Обнаружено сегодня</small></div><div><b>'+answered+'</b><small>Успешно обработано</small></div><div><b>'+pendingCount()+'</b><small>Не обработано</small></div></div>'+

@@ -2745,7 +2745,7 @@ function renderReplies(){
  const list=document.getElementById('replyList');
  if(!list)return;
  list.innerHTML='';
- const replies=JSON.parse(localStorage.getItem('gtiReplies')||'[]');
+ const replies=getLegacyReplies();
  replies.forEach((value,index)=>{
   const row=document.createElement('div');
   row.className='tool-row';

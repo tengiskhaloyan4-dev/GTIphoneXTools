@@ -42,10 +42,14 @@ function renderChatTrackerWidget(){
  widget.classList.toggle("show",!!chatTrackerConfig.enabled);
  widget.style.width=({small:"145px",medium:"190px",large:"230px"})[chatTrackerConfig.widget.size]||"190px";
  widget.style.opacity=String(chatTrackerConfig.widget.opacity||0.94);
- const active=trackerReportQueue.find(x=>!x.dismissed);
+ const runtime=window.GTIChatTracker;
+ const active=runtime?.getCurrentReport?.()||trackerReportQueue.find(x=>!x.dismissed);
+ const summary=runtime?.getDailyStats?.()||null;
+ const reportCount=Number(summary?.detected??trackerReportQueue.filter(x=>!x.dismissed).length);
+ const answeredCount=Number(summary?.answered??0);
  widget.innerHTML='<div class="tracker-head"><b>ЧАТ-ТРЕКЕР</b><span>'+(chatTrackerConfig.enabled?"● ВКЛ":"○ ВЫКЛ")+'</span></div>'+
-  '<div class="tracker-widget-note">Репортов: '+trackerReportQueue.filter(x=>!x.dismissed).length+'<br>Наказания: '+chatTrackerStats.punishments+'<br>Формы: '+chatTrackerStats.forms+'</div>'+
-  (active?'<div class="tracker-widget-note" style="color:#8cffb5">Новый репорт #'+escapeTrackerValue(active.id)+'</div>':'<div class="tracker-widget-note">Ожидание репортов</div>');
+  '<div class="tracker-widget-note">Репортов: '+reportCount+'<br>Ответов: '+answeredCount+'<br>Наказания: '+chatTrackerStats.punishments+' · Формы: '+chatTrackerStats.forms+'</div>'+
+  (active?'<div class="tracker-widget-note" style="color:#8cffb5">Ожидает ответа: #'+escapeTrackerValue(active.id)+'</div>':'<div class="tracker-widget-note">Нет активных репортов</div>');
 }
 function classifyReport(text){
  const t=text.toLocaleLowerCase("ru");

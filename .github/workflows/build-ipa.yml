@@ -11,12 +11,16 @@ on:
       - 'index.html'
       - 'chat-tracker.js'
       - 'chat-tracker.json'
+      - 'ios-tracker/**'
+      - 'ios-broadcast/**'
       - 'package.json'
       - 'capacitor.config.json'
       - 'assets/**'
       - '.github/workflows/build-ipa.yml'
       - 'ios-keyboard/**'
       - 'ios-native/**'
+      - 'ios-broadcast/**'
+      - 'ios-tracker/**'
       - 'scripts/**'
   push:
     branches: [main]
@@ -51,12 +55,17 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Test Chat Tracker core
+        run: npm run test:tracker-core
+
       - name: Prepare web app
         run: |
           mkdir -p www
           cp index.html www/index.html
           cp chat-tracker.js www/chat-tracker.js
           cp chat-tracker.json www/chat-tracker.json
+          mkdir -p www/ios-tracker
+          cp ios-tracker/ChatTrackerCore.js ios-tracker/ChatTrackerRuntime.js www/ios-tracker/
           mkdir -p www/assets
           cp assets/GTIphoneXTools-AppIcon.jpg www/assets/GTIphoneXTools-AppIcon.jpg
 

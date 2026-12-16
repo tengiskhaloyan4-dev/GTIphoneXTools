@@ -10,7 +10,8 @@
     lastEventId:"", lastAllDoneAt:0, lastCheckAt:0, nativeStatus:"waiting"
   };
   let state = load();
-  state.queue=state.queue.filter(item=>item.status==="unanswered");
+  state.queue=(Array.isArray(state.queue)?state.queue:[]).filter(item=>item && item.status==="unanswered");
+  state.history=Array.isArray(state.history)?state.history:[];
   let pollBusy = false;
   let previousPending = pendingCount();
 
@@ -224,8 +225,8 @@
       (r?'<div class="gti-tracker-report"><small>ТЕКУЩИЙ НЕОТВЕЧЕННЫЙ РЕПОРТ</small><b>'+esc(r.nickname)+'</b><span>ID: '+esc(r.id)+'</span><p>'+esc(r.text)+'</p><div class="gti-tracker-actions"><button data-action="answer">Передать в клавиатуру</button><button data-action="skip">Пропустить</button></div><small>Команда только вставляется; отправка выполняется вручную.</small></div>':'<div class="gti-tracker-empty">✓ Все репорты обработаны! Ожидание новых обращений.</div>')+
       '<div class="gti-tracker-stats"><div><b>'+total+'</b><small>Обнаружено сегодня</small></div><div><b>'+answered+'</b><small>Успешно обработано</small></div><div><b>'+pendingCount()+'</b><small>Не обработано</small></div></div>'+
       '<div class="gti-tracker-chart-title">Личная статистика · 7 дней</div><div class="gti-tracker-chart">'+chartHTML()+'</div><div class="gti-tracker-chart-legend"><span>Обнаружено</span><span>Обработано</span><span>Не обработано</span></div>'+
-      '<div class="gti-tracker-controls"><button data-action="start">▶ Запустить</button><button data-action="pause">'+(state.paused?"Продолжить":"Пауза")+'</button><button data-action="stop">■ Остановить</button></div>'+
-      '<div class="gti-tracker-controls secondary"><button data-action="test">Тест распознавания</button><button data-action="check">Проверить подключение</button></div>'+
+      '<div class="gti-tracker-controls"><button data-action="start">▶ Запустить</button><button data-action="pause">'+(state.paused?"Продолжить":"Пауза")+'</button><button data-action="stop">■ Остановить обработку</button></div>'+
+      '<div class="gti-tracker-controls secondary"><button data-action="test">Тест распознавания</button><button data-action="check">Проверить подключение</button></div><small>Для полного завершения трансляции останови её через системный красный индикатор iOS.</small>'+
       '<label>Чувствительность распознавания<select id="gtiTrackerSensitivity"><option value="normal">Обычная</option><option value="high">Высокая</option><option value="maximum">Максимальная</option></select></label>'+
       '<label>Игровой ник администратора<input id="gtiTrackerAdminNick" value="'+esc(state.adminNick)+'" placeholder="Например, Admin_Name"></label>'+
       '<label class="gti-tracker-sound"><input type="checkbox" id="gtiTrackerSound" '+(state.sound?"checked":"")+'> Звуковой сигнал при новом репорте</label>';

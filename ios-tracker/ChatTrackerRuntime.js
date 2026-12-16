@@ -28,6 +28,7 @@
     }
   }
   function pendingCount() { return state.queue.filter(x => x.status === "unanswered").length; }
+  function todayPendingCount() { return state.queue.filter(x => x.status === "unanswered" && Core.localDayKey((Number(x.createdAt)||0)*1000)===dayNow()).length; }
   function current() { return Core.currentUnanswered(state.queue); }
   function esc(v) { return String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
   function parseReport(text) {
@@ -73,7 +74,7 @@
   }
   function refreshHistory() {
     ensureDay();
-    state.daily.unanswered=pendingCount();
+    state.daily.unanswered=todayPendingCount();
     state.history=Core.upsertSevenDayHistory(state.history,state.daily,Date.now());
     save();
   }
@@ -208,7 +209,9 @@
       const height=Math.max(3,Math.round((Number(day.detected)||0)/max*52));
       const answered=Math.max(0,Number(day.answered)||0);
       const ah=Math.max(2,Math.round(answered/max*52));
-      return '<div class="gti-tracker-day"><div class="gti-tracker-bars"><i style="height:'+height+'px"></i><b style="height:'+ah+'px"></b></div><small>'+esc(day.date.slice(5))+'</small></div>';
+      const unanswered=Math.max(0,Number(day.unanswered)||0);
+      const uh=Math.max(2,Math.round(unanswered/max*52));
+      return '<div class="gti-tracker-day"><div class="gti-tracker-bars"><i style="height:'+height+'px"></i><b style="height:'+ah+'px"></b><em style="height:'+uh+'px"></em></div><small>'+esc(day.date.slice(5))+'</small></div>';
     }).join("");
   }
   function renderAll() {
@@ -220,7 +223,7 @@
     const timer=[Math.floor(elapsed/3600),Math.floor(elapsed%3600/60),elapsed%60].map(x=>String(x).padStart(2,"0")).join(":");
     root.innerHTML='<div class="gti-tracker-head"><b>🔵 CHAT TRACKER</b><span>'+(state.enabled?(state.paused?"⏸ ПАУЗА":(state.nativeStatus==="broadcasting"?"● АКТИВЕН":"◌ ОЖИДАНИЕ ТРАНСЛЯЦИИ")):"○ ОСТАНОВЛЕН")+'</span></div>'+
       '<div class="gti-tracker-status">'+(state.enabled&&!state.paused&&state.nativeStatus==="broadcasting"?"Распознавание активно":state.paused?"Отслеживание приостановлено":state.enabled?"Ожидание трансляции экрана":"Ожидание запуска")+' <strong>'+timer+'</strong></div>'+
-      (r?'<div class="gti-tracker-report"><small>ТЕКУЩИЙ НЕОТВЕЧЕННЫЙ РЕПОРТ</small><b>'+esc(r.nickname)+'</b><span>ID: '+esc(r.id)+'</span><p>'+esc(r.text)+'</p><div class="gti-tracker-actions"><button data-action="answer">Вставить /ans '+esc(r.id)+'</button><button data-action="skip">Пропустить</button></div><small>Команда только вставляется; отправка выполняется вручную.</small></div>':'<div class="gti-tracker-empty">✓ Все репорты обработаны! Ожидание новых обращений.</div>')+
+      (r?'<div class="gti-tracker-report"><small>ТЕКУЩИЙ НЕОТВЕЧЕННЫЙ РЕПОРТ</small><b>'+esc(r.nickname)+'</b><span>ID: '+esc(r.id)+'</span><p>'+esc(r.text)+'</p><div class="gti-tracker-actions"><button data-action="answer">Передать в клавиатуру</button><button data-action="skip">Пропустить</button></div><small>Команда только вставляется; отправка выполняется вручную.</small></div>':'<div class="gti-tracker-empty">✓ Все репорты обработаны! Ожидание новых обращений.</div>')+
       '<div class="gti-tracker-stats"><div><b>'+total+'</b><small>Обнаружено сегодня</small></div><div><b>'+answered+'</b><small>Успешно обработано</small></div><div><b>'+pendingCount()+'</b><small>Не обработано</small></div></div>'+
       '<div class="gti-tracker-chart-title">Личная статистика · 7 дней</div><div class="gti-tracker-chart">'+chartHTML()+'</div>'+
       '<div class="gti-tracker-controls"><button data-action="start">▶ Запустить</button><button data-action="pause">'+(state.paused?"Продолжить":"Пауза")+'</button><button data-action="stop">■ Остановить</button></div>'+
@@ -244,7 +247,7 @@
         const command="/ans "+current().id;
         const p=plugin();
         try { await p?.saveTrackerReport?.({json:JSON.stringify({...current(),suggestedCommand:command})}); } catch(_){}
-        toast("Команда подготовлена. Отправь её вручную в игровом чате.");
+        toast("Репорт передан в клавиатуру. Открой вкладку «Быстрый ответ» и отправь команду вручную.");
       }
     }));
     root.querySelector("#gtiTrackerSensitivity").addEventListener("change",e=>{state.sensitivity=e.target.value;save();plugin()?.saveTrackerSensitivity?.({sensitivity:state.sensitivity}).catch(()=>{});});
@@ -259,7 +262,7 @@
   function install() {
     if(typeof window.renderChatTrackerSettings==="function" && !window.renderChatTrackerSettings.__runtimeWrapped) {
       const old=window.renderChatTrackerSettings;
-      const wrapped=function(container){old(container);mount(container);};
+      const wrapped=function(container){container.innerHTML="";mount(container);};
       wrapped.__runtimeWrapped=true;window.renderChatTrackerSettings=wrapped;
     }
   }

@@ -208,13 +208,12 @@
   }
   function chartHTML() {
     const h=Core.upsertSevenDayHistory(state.history,state.daily,Date.now());
+    const max=Math.max(1,...h.flatMap(day=>[Number(day.detected)||0,Number(day.answered)||0,Number(day.unanswered)||0]));
+    const bar=value=>value>0?Math.max(3,Math.round(value/max*52)):0;
     return h.map(day=>{
-      const max=Math.max(1,...h.map(x=>Number(x.detected)||0));
-      const height=Math.max(3,Math.round((Number(day.detected)||0)/max*52));
-      const answered=Math.max(0,Number(day.answered)||0);
-      const ah=Math.max(2,Math.round(answered/max*52));
-      const unanswered=Math.max(0,Number(day.unanswered)||0);
-      const uh=Math.max(2,Math.round(unanswered/max*52));
+      const height=bar(Number(day.detected)||0);
+      const ah=bar(Number(day.answered)||0);
+      const uh=bar(Number(day.unanswered)||0);
       return '<div class="gti-tracker-day"><div class="gti-tracker-bars"><i style="height:'+height+'px"></i><b style="height:'+ah+'px"></b><em style="height:'+uh+'px"></em></div><small>'+esc(day.date.slice(5))+'</small></div>';
     }).join("");
   }

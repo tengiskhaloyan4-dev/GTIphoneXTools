@@ -149,6 +149,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         if let noActiveReport,
            noActiveReport.firstMatch(in: combined, range: NSRange(combined.startIndex..<combined.endIndex, in: combined)) != nil {
             defaults.set("", forKey: "gtiTrackerActiveReport")
+            defaults.set("", forKey: "trackerReport")
             defaults.set(capturedAt, forKey: "gtiTrackerActiveReportUpdatedAt")
             defaults.synchronize()
             return
@@ -223,7 +224,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
         if !sameActiveReport,
            let data = try? JSONSerialization.data(withJSONObject: report),
            let json = String(data: data, encoding: .utf8) {
+            // Publish the exact same report payload consumed by the iOS keyboard.
             defaults.set(json, forKey: "gtiTrackerActiveReport")
+            defaults.set(json, forKey: "trackerReport")
             defaults.set(capturedAt, forKey: "gtiTrackerActiveReportUpdatedAt")
             defaults.synchronize()
         }

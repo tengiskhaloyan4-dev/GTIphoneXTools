@@ -99,7 +99,9 @@
       timestamp:Number(timestamp)||Date.now()/1000,kind:"ans-command"
     });
     if(!result.confirmed) return false;
-    state.queue=result.queue;
+    const handledHash=Core.reportHash(result.report);
+    state.queue=result.queue.filter(item=>item.status==="unanswered");
+    plugin()?.markTrackerReportHandled?.({fingerprint:handledHash}).catch(()=>{});
     ensureDay();
     state.daily=Core.updateDailyStats(state.daily,"answered",Date.now());
     refreshHistory(); persistQueue();

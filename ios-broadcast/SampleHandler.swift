@@ -97,8 +97,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
             let observations = request.results ?? []
             let candidates = observations.compactMap { $0.topCandidates(1).first }
             let text = candidates.map { $0.string }.joined(separator: "\n")
-            let averageConfidence = candidates.isEmpty ? 0.0 :
-                candidates.map { Double($0.confidence) }.reduce(0.0, +) / Double(candidates.count)
+            let lineConfidences = candidates.map { Double($0.confidence) }
+            let averageConfidence = lineConfidences.isEmpty ? 0.0 :
+                lineConfidences.reduce(0.0, +) / Double(lineConfidences.count)
 
             guard let defaults = sharedDefaults() else {
                 recordError("Нет доступа к общей папке приложения (App Group).")
@@ -110,7 +111,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             defaults.set(now, forKey: "gtiBroadcastLastFrameAt")
             defaults.set(text, forKey: "gtiBroadcastLatestOCRText")
             defaults.set("", forKey: "gtiBroadcastLastError")
-            detectReports(in: text, defaults: defaults, capturedAt: now, confidence: averageConfidence)
+            detectReports(in: text, defaults: defaults, capturedAt: now, confidence: averageConfidence, lineConfidences: lineConfidences)
 
             if !text.isEmpty && text != lastRecognizedText {
                 // Keep only the latest OCR frame. Pending reports live in the
@@ -130,21 +131,24 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
     }
 
-    private func detectReports(in frameText: String, defaults: UserDefaults, capturedAt: TimeInterval, confidence: Double) {
+    private func detectReports(in frameText: String, defaults: UserDefaults, capturedAt: TimeInterval, confidence: Double, lineConfidences: [Double]) {
         guard defaults.bool(forKey: "gtiTrackerEnabled") else { return }
         let sensitivity = defaults.string(forKey: "gtiTrackerSensitivity") ?? "high"
         let threshold: Double = sensitivity == "normal" ? 0.92 : (sensitivity == "maximum" ? 0.985 : 0.96)
-        guard confidence >= threshold else { return }
-
-        let lines = frameText.components(separatedBy: .newlines)
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
+        let rawLines = frameText.components(separatedBy: .newlines)
+        let lineEntries: [(text: String, confidence: Double)] = rawLines.enumerated().compactMap { index, rawLine in
+            let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !line.isEmpty, index < lineConfidences.count else { return nil }
+            return (line, lineConfidences[index])
+        }
+        let lines = lineEntries.map { $0.text }
         let combined = lines.joined(separator: " ")
+        let combinedConfidence = lineEntries.map { $0.confidence }.min() ?? confidence
         let noActiveReport = try? NSRegularExpression(
             pattern: "нет\\s+активн(?:ых|ый|ого)\\s+репорт",
             options: [.caseInsensitive]
         )
-        if let noActiveReport,
+        if confidence >= threshold, let noActiveReport,
            noActiveReport.firstMatch(in: combined, range: NSRange(combined.startIndex..<combined.endIndex, in: combined)) != nil {
             defaults.set(capturedAt, forKey: "gtiTrackerNoActiveBannerAt")
             let queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
@@ -162,7 +166,10 @@ final class SampleHandler: RPBroadcastSampleHandler {
             options: [.caseInsensitive]
         )
         var parsedReport: [String: Any]?
-        for line in lines + (combined.isEmpty ? [] : [combined]) {
+        var parsedConfidence = 0.0
+        let reportCandidates = lineEntries.map { ($0.text, $0.confidence) } + (combined.isEmpty ? [] : [(combined, combinedConfidence)])
+        for (line, lineConfidence) in reportCandidates {
+            guard lineConfidence >= threshold else { continue }
             let range = NSRange(line.startIndex..<line.endIndex, in: line)
             if let regex = bracketedPattern,
                let match = regex.firstMatch(in: line, range: range),
@@ -174,6 +181,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 let body = String(line[bodyRange]).trimmingCharacters(in: .whitespacesAndNewlines)
                 if !body.isEmpty {
                     parsedReport = ["nickname": nickname, "id": playerID, "text": body, "createdAt": capturedAt]
+                    parsedConfidence = lineConfidence
                     break
                 }
             }
@@ -207,7 +215,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
         if !alreadyQueued {
             var queuedReport = report
-            queuedReport["confidence"] = confidence
+            queuedReport["confidence"] = parsedConfidence
             queuedReport["status"] = "unanswered"
             queue.append(queuedReport)
             defaults.set(queue, forKey: "gtiTrackerNativeQueue")

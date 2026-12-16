@@ -92,9 +92,11 @@ final class SampleHandler: RPBroadcastSampleHandler {
         do {
             let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: .up, options: [:])
             try handler.perform([request])
-            let text = (request.results ?? [])
-                .compactMap { $0.topCandidates(1).first?.string }
-                .joined(separator: "\n")
+            let observations = request.results ?? []
+            let candidates = observations.compactMap { $0.topCandidates(1).first }
+            let text = candidates.map { $0.string }.joined(separator: "\n")
+            let averageConfidence = candidates.isEmpty ? 0.0 :
+                candidates.map { Double($0.confidence) }.reduce(0.0, +) / Double(candidates.count)
 
             guard let defaults = sharedDefaults() else {
                 recordError("Нет доступа к общей папке приложения (App Group).")
@@ -113,6 +115,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 history.append([
                     "id": UUID().uuidString,
                     "capturedAt": now,
+                    "confidence": averageConfidence,
                     "text": text
                 ])
                 if history.count > 120 {

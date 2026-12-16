@@ -1636,7 +1636,7 @@ input,textarea,select{background:#071417!important;border:1px solid rgba(0,240,2
 
 
 <header>
- <div class="brand" onclick="openAccount()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')openAccount()">
+ <div class="brand" aria-label="GTIphoneXTools">
   <div class="brand-mark"><span class="mini-crown">♛</span>GTI</div>
   <div class="brand-copy"><div class="brand-name">GTIphone<span>X</span>Tools</div><div class="online"><i></i>Онлайн</div></div>
  </div>
@@ -1740,7 +1740,13 @@ input,textarea,select{background:#071417!important;border:1px solid rgba(0,240,2
  <div id="profileActions" class="profile-actions"></div>
 </section>
 
-<section id="promo" class="screen" data-design-reference="assets/design/02-vip.jpg">
+<section id="account" class="screen">
+  <div class="topbar"><div class="screen-title">Аккаунт</div></div>
+  <div class="tool-banner"><div class="big">🪪</div><div><strong>Ваш аккаунт GTIphoneXTools</strong><p>Личные данные, роль, VIP и управление доступом.</p></div></div>
+  <button class="primary" style="width:100%" onclick="openAccount()">Открыть аккаунт</button>
+ </section>
+
+ <section id="promo" class="screen" data-design-reference="assets/design/02-vip.jpg">
  <div class="topbar"><button class="back" onclick="goBack()" aria-label="Назад">‹</button><div class="screen-title">VIP</div><div class="vip-corner-crown" aria-hidden="true">♛</div></div>
  <div class="vip-reference-hero"><div class="vip-wreath">♛</div><strong>VIP</strong><span>Премиум возможности</span></div>
  <div class="vip-benefits">

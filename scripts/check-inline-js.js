@@ -12,7 +12,7 @@ if (blocks.length === 0) {
 }
 
 blocks.forEach((match, index) => {
-  new vm.Script(match[2], { filename: \`index.html:inline-script-\${index + 1}.js\` });
+  new vm.Script(match[2], { filename: "index.html:inline-script-" + (index + 1) + ".js" });
 });
 
-console.log(\`Validated \${blocks.length} inline JavaScript block(s) in index.html.\`);
+console.log("Validated " + blocks.length + " inline JavaScript block(s) in index.html.");

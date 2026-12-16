@@ -1808,6 +1808,7 @@ input,textarea,select{background:#071417!important;border:1px solid rgba(0,240,2
  <button class="nav-btn vip-nav" onclick="navigate('promo',this)"><span class="nav-icon">♛</span>VIP</button>
  <button class="nav-btn" onclick="navigate('updates',this)"><span class="nav-icon">⇩</span>Обновления</button>
  <button class="nav-btn" onclick="navigate('profile',this)"><span class="nav-icon">👤</span>Профиль</button>
+ <button class="nav-btn" onclick="openAccountTab(this)"><span class="nav-icon">🪪</span>Аккаунт</button>
  <button class="nav-btn" onclick="navigate('settings',this)"><span class="nav-icon">⚙</span>Настройки</button>
 </nav>
 
@@ -2156,7 +2157,7 @@ function showAccountMenu(){
  else if(u.role==='developer')accountActionButton(box,'🛠️ Панель разработчика',showDeveloperDashboard);
  else accountActionButton(box,'👤 Личный кабинет игрока',showPlayerDashboard);
  if(u.vipActive)accountActionButton(box,'⭐ VIP-раздел',showPlayerDashboard);
- accountButtons(box,[{label:'Выйти',action:()=>{localStorage.removeItem('gtiAuthToken');gtiCurrentUser=null;applyRoleTheme(null);updateAccountHome();closeAccountModal();showMessage('Вы вышли из аккаунта.')}},{label:'Закрыть',primary:true,action:closeAccountModal}]);
+ accountButtons(box,[{label:'Закрыть',primary:true,action:closeAccountModal}]);
 }
 document.addEventListener('DOMContentLoaded',()=>{if(gtiToken())loadCurrentAccount();else updateAccountHome()});
 function apiUrl(path){return GTI_API_BASE_URL?GTI_API_BASE_URL+path:null}

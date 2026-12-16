@@ -215,7 +215,17 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
         // Publish the oldest unanswered report to the keyboard. Queue order is
         // maintained by the app so skipped reports can remain pending behind others.
-        if let active = queue.first(where: { ($0["status"] as? String ?? "unanswered") == "unanswered" }),
+        let activeQueue = queue
+            .filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }
+            .sorted {
+                let leftSkipped = ($0["skippedAt"] as? Double) ?? 0
+                let rightSkipped = ($1["skippedAt"] as? Double) ?? 0
+                if (leftSkipped > 0) != (rightSkipped > 0) {
+                    return leftSkipped == 0
+                }
+                return ($0["createdAt"] as? Double ?? 0) < ($1["createdAt"] as? Double ?? 0)
+            }
+        if let active = activeQueue.first,
            let data = try? JSONSerialization.data(withJSONObject: active),
            let json = String(data: data, encoding: .utf8) {
             defaults.set(json, forKey: "gtiTrackerActiveReport")

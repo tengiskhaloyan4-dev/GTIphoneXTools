@@ -549,7 +549,8 @@ final class KeyboardViewController: UIInputViewController {
                 empty.heightAnchor.constraint(equalToConstant: 48).isActive = true
                 stack.addArrangedSubview(empty)
             }
-            return
+            // Continue building the normal letter/number rows below so the
+            // Tracker tab remains a usable keyboard, not just a report panel.
         }
 
         if selectedCategory == "replies" {
@@ -626,7 +627,7 @@ final class KeyboardViewController: UIInputViewController {
         commandsScroll.showsVerticalScrollIndicator = true
         commandsScroll.showsHorizontalScrollIndicator = false
         commandsScroll.alwaysBounceVertical = true
-        commandsScroll.heightAnchor.constraint(equalToConstant: 76).isActive = true
+        commandsScroll.heightAnchor.constraint(equalToConstant: selectedCategory == "tracker" ? 30 : 76).isActive = true
 
         let commandsGrid = UIStackView()
         commandsGrid.axis = .vertical
@@ -661,7 +662,7 @@ final class KeyboardViewController: UIInputViewController {
 
         // Quick-reply buttons must remain hidden until a report is detected.
         // Other keyboard categories continue to show their saved commands.
-        if selectedCategory != "replies" || trackerReport != nil {
+        if selectedCategory != "replies" && selectedCategory != "tracker" || (selectedCategory == "replies" && trackerReport != nil) {
             for item in savedCommands() {
                 let name = item["name"] as? String ?? "Кнопка"
                 let button = makeKey(name, special: true) { [weak self] in
@@ -677,7 +678,7 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
 
-        if (selectedCategory != "replies" || trackerReport != nil),
+        if (selectedCategory != "replies" && selectedCategory != "tracker" || (selectedCategory == "replies" && trackerReport != nil)),
            let playerID = pendingSpectateID {
             let spec = makeKey("/sp \(playerID)", special: true) { [weak self] in
                 guard let self else { return }
@@ -688,7 +689,7 @@ final class KeyboardViewController: UIInputViewController {
             addCommandButton(spec)
         }
 
-        if commandCount == 0 && selectedCategory != "replies" {
+        if commandCount == 0 && selectedCategory != "replies" && selectedCategory != "tracker" {
             let hint = UILabel()
             hint.text = "Нет кнопок в этой категории"
             hint.textColor = UIColor(white: 0.68, alpha: 1)

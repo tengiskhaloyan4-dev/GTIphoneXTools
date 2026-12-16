@@ -88,30 +88,24 @@
     notifyNew(item);
     return true;
   }
-  function confirmFromText(text, timestamp, confidence) {
-    if(!confidenceOK(confidence) || !state.adminNick) return false;
-    const nick=Core.normalizeText(state.adminNick);
-    const lines=String(text||"").split(/\r?\n/);
-    const matching=lines.some(line=>{
-      const n=Core.normalizeText(line);
-      return n.includes(nick) && new RegExp("\\b/ans\\s+"+current()?.id+"\\b","i").test(line);
-    });
-    if(!matching || !current()) return false;
+  function confirmCurrentReport() {
+    const report=current();
+    if(!report) return false;
+    const timestamp=Date.now()/1000;
     const result=Core.confirmReportAnswer(state.queue,{
-      confident:true,reportId:current().id,playerNickname:current().nickname,
-      timestamp:Number(timestamp)||Date.now()/1000,kind:"ans-command"
+      confident:true,reportId:report.id,playerNickname:report.nickname,
+      timestamp:Math.max(timestamp,Number(report.createdAt)||timestamp),kind:"manual-confirmation"
     });
     if(!result.confirmed) return false;
+    const responseMs=Math.max(0,(Number(result.report.answeredAt)-Number(result.report.createdAt))*1000);
     const handledHash=Core.reportHash(result.report);
     state.queue=result.queue.filter(item=>item.status==="unanswered");
     plugin()?.markTrackerReportHandled?.({fingerprint:handledHash}).catch(()=>{});
     ensureDay();
-    state.daily=Core.updateDailyStats(state.daily,"answered",Date.now());
+    state.daily=Core.updateDailyStats(state.daily,"answered",Date.now(),{responseMs});
     refreshHistory(); persistQueue();
-    if(pendingCount()===0 && previousPending>0) {
-      state.lastAllDoneAt=Date.now(); toast("Все репорты обработаны! Отслеживание продолжается.");
-    }
     previousPending=pendingCount();
+    toast("Ответ отмечен. Статистика обновлена.");
     return true;
   }
   async function poll() {
@@ -148,7 +142,7 @@
         const text=String(event.text||"");
         const report=parseReport(text);
         if(report) enqueue(report,timestamp,confidence);
-        else confirmFromText(text,timestamp,confidence);
+        // A visible command is not proof it was sent. The admin confirms manually in the Tracker UI.
       }
       save();
       if(Date.now()-state.lastCheckAt>=60000) await checkConnection(false);
@@ -227,7 +221,7 @@
     root.innerHTML='<div class="gti-tracker-head"><b>🔵 CHAT TRACKER</b><span>'+(state.enabled?(state.paused?"⏸ ПАУЗА":(state.nativeStatus==="broadcasting"?"● АКТИВЕН":"◌ ОЖИДАНИЕ ТРАНСЛЯЦИИ")):"○ ОСТАНОВЛЕН")+'</span></div>'+
       '<div class="gti-tracker-status">'+(state.enabled&&!state.paused&&state.nativeStatus==="broadcasting"?"Распознавание активно":state.paused?"Отслеживание приостановлено":state.enabled?"Ожидание трансляции экрана":"Ожидание запуска")+' <strong>'+timer+'</strong></div>'+
       (state.connectionIssue?'<div class="gti-tracker-error"><b>⚠️ Chat Tracker потерял трансляцию</b><span>Проверь системную трансляцию экрана. Распознавание временно не работает.</span><div class="gti-tracker-controls"><button data-action="ack">Понятно</button><button data-action="restart">Перезапустить Tracker</button></div></div>':'')+
-      (r?'<div class="gti-tracker-report"><small>ТЕКУЩИЙ НЕОТВЕЧЕННЫЙ РЕПОРТ</small><b>'+esc(r.nickname)+'</b><span>ID: '+esc(r.id)+'</span><p>'+esc(r.text)+'</p><div class="gti-tracker-actions"><button data-action="answer">Передать в клавиатуру</button><button data-action="skip">Пропустить</button></div><small>Команда только вставляется; отправка выполняется вручную.</small></div>':'<div class="gti-tracker-empty">✓ Все репорты обработаны! Ожидание новых обращений.</div>')+
+      (r?'<div class="gti-tracker-report"><small>ТЕКУЩИЙ НЕОТВЕЧЕННЫЙ РЕПОРТ</small><b>'+esc(r.nickname)+'</b><span>ID: '+esc(r.id)+'</span><p>'+esc(r.text)+'</p><div class="gti-tracker-actions"><button data-action="answer">Передать в клавиатуру</button><button data-action="skip">Пропустить</button><button data-action="confirm">Я отправил ответ</button></div><small>Ответ засчитывается только после твоего подтверждения.</small></div>':'<div class="gti-tracker-empty">✓ Все репорты обработаны! Ожидание новых обращений.</div>')+
       '<div class="gti-tracker-stats"><div><b>'+total+'</b><small>Обнаружено сегодня</small></div><div><b>'+answered+'</b><small>Успешно обработано</small></div><div><b>'+pendingCount()+'</b><small>Не обработано</small></div></div>'+
       '<div class="gti-tracker-chart-title">Личная статистика · 7 дней</div><div class="gti-tracker-chart">'+chartHTML()+'</div><div class="gti-tracker-chart-legend"><span>Обнаружено</span><span>Обработано</span><span>Не обработано</span></div>'+
       '<div class="gti-tracker-controls"><button data-action="start">▶ Запустить</button><button data-action="pause">'+(state.paused?"Продолжить":"Пауза")+'</button><button data-action="stop">■ Остановить обработку</button></div>'+
@@ -246,6 +240,7 @@
       if(a==="stop")await stop();
       if(a==="test")await testRecognition();
       if(a==="check")await checkConnection(true);
+      if(a==="confirm"&&current()){confirmCurrentReport();renderAll();}
       if(a==="skip"&&current()){
         state.queue=Core.skipVisibleReport(state.queue,Core.reportFingerprint(current()));
         persistQueue();renderAll();
@@ -261,6 +256,14 @@
     root.querySelector("#gtiTrackerAdminNick").addEventListener("change",e=>{state.adminNick=e.target.value.trim();save();});
     root.querySelector("#gtiTrackerSound").addEventListener("change",e=>{state.sound=e.target.checked;save();plugin()?.saveTrackerSoundEnabled?.({enabled:state.sound}).catch(()=>{});});
   }
+  function formatDuration(ms) {
+    const total=Math.max(0,Math.round(Number(ms)/1000));
+    if(total<60) return total+" с";
+    const minutes=Math.floor(total/60), seconds=total%60;
+    if(minutes<60) return minutes+" мин "+String(seconds).padStart(2,"0")+" с";
+    const hours=Math.floor(minutes/60), remaining=minutes%60;
+    return hours+" ч "+String(remaining).padStart(2,"0")+" мин";
+  }
   function renderProfileStats() {
     ensureDay();
     const profile=document.getElementById("profile");
@@ -275,8 +278,10 @@
     const detected=Number(state.daily?.detected)||0;
     const answered=Number(state.daily?.answered)||0;
     const unanswered=todayPendingCount();
+    const average=Number(state.daily?.averageResponseMs);
+    const averageLabel=Number.isFinite(average)&&state.daily?.responseCount?formatDuration(average):"—";
     card.innerHTML='<div class="gti-tracker-profile-title">📊 Моя статистика за сегодня</div>'+
-      '<div class="gti-tracker-profile-stats"><div><b>'+detected+'</b><small>Обнаружено</small></div><div><b>'+answered+'</b><small>Успешно обработано</small></div><div><b>'+unanswered+'</b><small>Не обработано</small></div></div>'+
+      '<div class="gti-tracker-profile-stats"><div><b>'+detected+'</b><small>Обнаружено</small></div><div><b>'+answered+'</b><small>Успешно обработано</small></div><div><b>'+unanswered+'</b><small>Не обработано</small></div><div><b>'+averageLabel+'</b><small>Среднее время ответа</small></div></div>'+
       '<div class="gti-tracker-profile-title">Последние 7 дней</div><div class="gti-tracker-profile-chart">'+chartHTML()+'</div>'+
       '<div class="gti-tracker-profile-legend"><span>Обнаружено</span><span>Обработано</span><span>Не обработано</span></div>';
   }

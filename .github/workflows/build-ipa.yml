@@ -38,7 +38,7 @@ permissions:
 jobs:
   build:
     runs-on: macos-26-intel
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -78,6 +78,8 @@ jobs:
 
       - name: Build unsigned iOS app
         run: |
+          mkdir -p build
+          set -o pipefail
           xcodebuild \
             -workspace ios/App/App.xcworkspace \
             -scheme App \
@@ -85,8 +87,18 @@ jobs:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build/DerivedData \
+            -showBuildTimingSummary \
             CODE_SIGNING_ALLOWED=NO \
-            build
+            build 2>&1 | tee build/xcodebuild.log
+
+      - name: Upload Xcode diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GTIphoneXTools-xcode-diagnostics
+          path: build/xcodebuild.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Verify embedded keyboard extension
         run: |
@@ -104,19 +116,11 @@ jobs:
         run: |
           APP="build/DerivedData/Build/Products/Release-iphoneos/App.app"
           EXT="$APP/PlugIns/GTKeyboard.appex"
-          # The IPA is distributed unsigned for the user's own Apple ID.
-          # An ad-hoc signature carries the declared entitlements in each
-          # Mach-O so BariStore can discover and provision the App Group.
-          # BariStore then replaces this temporary signature with its profile.
           ENTITLEMENTS="ios-native/App.entitlements"
           test -s "$ENTITLEMENTS"
-          echo "Signing nested code first (without app entitlements)..."
           codesign --force --deep --sign - "$APP"
-          echo "Signing keyboard extension with its App Group entitlement..."
           codesign --force --sign - --entitlements "$ENTITLEMENTS" "$EXT"
-          echo "Signing containing app with its App Group entitlement..."
           codesign --force --sign - --entitlements "$ENTITLEMENTS" "$APP"
-          echo "Verifying app and nested extension signatures..."
           codesign --verify --deep --strict --verbose=2 "$APP"
           codesign -d --entitlements :- "$APP" > /tmp/app-entitlements.plist 2>&1
           codesign -d --entitlements :- "$EXT" > /tmp/keyboard-entitlements.plist 2>&1

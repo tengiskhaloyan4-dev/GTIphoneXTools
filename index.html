@@ -2338,7 +2338,7 @@ function openTool(id){
   add.onclick=()=>{
    const value=input.value.trim();
    if(!value)return showMessage('Сначала введи текст ответа.');
-   const replies=JSON.parse(localStorage.getItem('gtiReplies')||'[]');
+   const replies=getLegacyReplies();
    replies.push(value);
    localStorage.setItem('gtiReplies',JSON.stringify(replies));
    scheduleKeyboardSync();refreshKeyboardPanel();
@@ -2732,6 +2732,15 @@ window.addEventListener('pageshow',scheduleKeyboardSync);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleKeyboardSync();});
 scheduleKeyboardSync();
 
+function getLegacyReplies(){
+ let items=[];
+ try{
+  const parsed=JSON.parse(localStorage.getItem('gtiReplies')||'[]');
+  if(Array.isArray(parsed))items=parsed.filter(value=>typeof value==='string'&&value.trim());
+ }catch(e){}
+ localStorage.setItem('gtiReplies',JSON.stringify(items));
+ return items;
+}
 function renderReplies(){
  const list=document.getElementById('replyList');
  if(!list)return;
@@ -2751,7 +2760,7 @@ function renderReplies(){
   remove.className='round-arrow';
   remove.textContent='×';
   remove.onclick=()=>{
-   const items=JSON.parse(localStorage.getItem('gtiReplies')||'[]');
+   const items=getLegacyReplies();
    items.splice(index,1);
    localStorage.setItem('gtiReplies',JSON.stringify(items));
    syncKeyboardCommands();

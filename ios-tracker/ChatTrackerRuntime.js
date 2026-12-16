@@ -31,15 +31,7 @@
   function todayPendingCount() { return state.queue.filter(x => x.status === "unanswered" && Core.localDayKey((Number(x.createdAt)||0)*1000)===dayNow()).length; }
   function current() { return Core.currentUnanswered(state.queue); }
   function esc(v) { return String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
-  function parseReport(text) {
-    const s = String(text || "");
-    const re = /\[\s*🟢?\s*вы не ответили на репорт\s*\]\s*[:：-]\s*\[\s*([A-Za-zА-Яа-яЁё0-9_]{2,24})\s*\]\s*\[\s*(\d{1,12})\s*\]\s*[:：-]\s*\[\s*([^\]]{2,500})\s*\]/i;
-    const m = s.match(re);
-    if (!m) return null;
-    const nickname=m[1].trim(), id=m[2], body=m[3].trim();
-    if (!nickname || !/^\d{1,12}$/.test(id) || !body) return null;
-    return {nickname,id,text:body};
-  }
+  function parseReport(text) { return Core.parseReportText(text); }
   function confidenceOK(confidence) {
     const thresholds={normal:.92,high:.96,maximum:.985};
     return Number(confidence) >= (thresholds[state.sensitivity] || .96);

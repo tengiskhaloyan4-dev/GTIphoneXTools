@@ -10,6 +10,7 @@
     lastEventId:"", lastAllDoneAt:0, lastCheckAt:0, nativeStatus:"waiting"
   };
   let state = load();
+  state.queue=state.queue.filter(item=>item.status==="unanswered");
   let pollBusy = false;
   let previousPending = pendingCount();
 
@@ -121,8 +122,9 @@
       const data=await p.getBroadcastStatus();
       state.nativeStatus=String(data?.status||"waiting");
       if(Array.isArray(data?.queue) && data.queue.length) {
+        const nativeQueue=data.queue.filter(item=>item && item.status!=="answered");
         const before=new Set(state.queue.map(item=>Core.reportFingerprint(item)));
-        for(const item of data.queue) {
+        for(const item of nativeQueue) {
           if(item && !before.has(Core.reportFingerprint(item))) {
             state.queue=Core.createReportQueue([...state.queue,item]);
             if(item.status!=="answered") {

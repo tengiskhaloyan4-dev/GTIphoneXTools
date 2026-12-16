@@ -80,6 +80,9 @@ jobs:
           cp ios-tracker/ChatTrackerCore.js ios-tracker/ChatTrackerRuntime.js www/ios-tracker/
           mkdir -p www/assets
           cp assets/GTIphoneXTools-AppIcon.jpg www/assets/GTIphoneXTools-AppIcon.jpg
+          mkdir -p www/ios-keyboard
+          cp ios-keyboard/GrandMap.jpg www/ios-keyboard/GrandMap.jpg
+          test -s www/ios-keyboard/GrandMap.jpg
 
       - name: Create iOS project
         run: |

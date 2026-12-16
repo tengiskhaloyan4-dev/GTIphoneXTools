@@ -304,4 +304,5 @@
   setInterval(()=>{if(state.enabled&&state.startedAt)renderAll();},1000);
   setInterval(renderProfileStats,30000);
   window.GTIChatTracker={start,pause,stop,checkConnection,testRecognition,parseReport,refreshProfile:renderProfileStats,getCurrentReport:()=>current(),getPendingCount:()=>pendingCount(),getDailyStats:()=>({...state.daily})};
+  if(typeof window.renderChatTrackerWidget==="function") window.renderChatTrackerWidget();
 })();

@@ -170,7 +170,14 @@
     state.enabled=true; state.paused=false; state.connectionIssue=false; state.issueAcknowledged=false; state.hadBroadcast=false; state.startedAt=Date.now(); save();
     try {
       await p.setTrackerEnabled({enabled:true});
-      if(p.requestTrackerNotifications) await p.requestTrackerNotifications();
+      if(p.requestTrackerNotifications) {
+        try {
+          const permission=await p.requestTrackerNotifications();
+          if(permission?.authorized===false) toast("Уведомления запрещены в iPhone. Tracker продолжит работу без них.");
+        } catch(_) {
+          toast("Не удалось включить уведомления. Tracker продолжит работу без них.",true);
+        }
+      }
       await p.showBroadcastPicker();
       toast("Запусти трансляцию GT Screen Tracker в системном окне.");
     } catch(e) {state.enabled=false;save();toast("Не удалось запустить трансляцию.",true);}

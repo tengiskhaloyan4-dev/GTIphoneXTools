@@ -190,6 +190,13 @@ final class SampleHandler: RPBroadcastSampleHandler {
               let body = report["text"] as? String,
               !playerID.isEmpty, !body.isEmpty else { return }
 
+        let handledHash = reportHash(id: playerID, nickname: report["nickname"] as? String ?? "", text: body)
+        let now = Date().timeIntervalSince1970
+        var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
+        handled = handled.filter { now - ($0["timestamp"] as? Double ?? 0) < 7 * 24 * 60 * 60 }
+        defaults.set(handled, forKey: "gtiTrackerHandledFingerprints")
+        if handled.contains(where: { ($0["hash"] as? String) == handledHash }) { return }
+
         var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
         let reportNickname = report["nickname"] as? String ?? ""
         let queueFingerprint = "\(playerID)|\(reportNickname.lowercased())|\(body.lowercased())"
@@ -244,6 +251,25 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 defaults.set(error.localizedDescription, forKey: "gtiBroadcastLastError")
             }
         }
+    }
+
+
+    private func reportHash(id: String, nickname: String, text: String) -> String {
+        func normalize(_ value: String) -> String {
+            let compatible = value.precomposedStringWithCompatibilityMapping
+                .lowercased()
+                .replacingOccurrences(of: "ё", with: "е")
+            let pattern = "[^\\p{L}\\p{N}_]+"
+            let cleaned = compatible.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
+            return cleaned.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        }
+        let source = "\(id.trimmingCharacters(in: .whitespacesAndNewlines))|\(normalize(nickname))|\(normalize(text))"
+        var hash: UInt32 = 2166136261
+        for byte in source.utf8 {
+            hash ^= UInt32(byte)
+            hash = hash &* 16777619
+        }
+        return String(format: "%08x", hash)
     }
 
     private func recordError(_ message: String) {

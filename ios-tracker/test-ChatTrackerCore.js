@@ -1,0 +1,50 @@
+"use strict";
+const assert = require("node:assert/strict");
+const core = require("./ChatTrackerCore");
+
+const first = { id: "523", nickname: "Ivan_Ivanov", text: "Помогите!", createdAt: 1000 };
+const second = { id: "524", nickname: "Player_Two", text: "Застрял", createdAt: 2000 };
+
+let result = core.enqueueReport([], second);
+assert.equal(result.added, true);
+result = core.enqueueReport(result.queue, first);
+assert.equal(result.added, true);
+assert.equal(core.currentUnanswered(result.queue).id, "523", "oldest report must be shown first");
+
+const duplicate = core.enqueueReport(result.queue, first);
+assert.equal(duplicate.added, false);
+assert.equal(duplicate.reason, "duplicate");
+
+const skipped = core.skipVisibleReport(result.queue, core.reportFingerprint(first));
+assert.equal(skipped.length, 2, "skip must not delete an unanswered report");
+assert.equal(skipped.find(item => item.id === "523").status, "unanswered");
+
+const uncertain = core.confirmReportAnswer(result.queue, {
+  confident: false, reportId: "523", timestamp: 3000, kind: "ans-command"
+});
+assert.equal(uncertain.confirmed, false, "uncertain OCR must not close a report");
+
+const answered = core.confirmReportAnswer(result.queue, {
+  confident: true, reportId: "523", playerNickname: "Ivan_Ivanov",
+  timestamp: 4000, kind: "ans-command"
+});
+assert.equal(answered.confirmed, true);
+assert.equal(answered.report.status, "answered");
+
+const badOCR = core.classifyOCRConfidence({
+  nickname: "Ivan_Ivanov", id: "523", text: "Помогите",
+  nicknameConfidence: 0.99, idConfidence: 0.90, textConfidence: 0.99
+}, "maximum");
+assert.equal(badOCR.accepted, false);
+
+let stats = core.createDailyStats(new Date(2026, 11, 16, 10).getTime());
+stats = core.updateDailyStats(stats, "detected", new Date(2026, 11, 16, 10).getTime());
+stats = core.updateDailyStats(stats, "answered", new Date(2026, 11, 16, 10).getTime());
+assert.equal(stats.detected, 1);
+assert.equal(stats.answered, 1);
+
+const history = core.upsertSevenDayHistory([], stats, new Date(2026, 11, 16, 10).getTime());
+assert.equal(history.length, 7);
+assert.equal(history[6].answered, 1);
+
+console.log("Chat Tracker core tests passed.");

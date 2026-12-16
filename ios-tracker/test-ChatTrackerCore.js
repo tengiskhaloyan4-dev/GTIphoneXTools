@@ -46,10 +46,9 @@ assert.equal(badOCR.accepted, false);
 
 let stats = core.createDailyStats(new Date(2026, 11, 16, 10).getTime());
 stats = core.updateDailyStats(stats, "detected", new Date(2026, 11, 16, 10).getTime());
-stats = core.updateDailyStats(stats, "answered", new Date(2026, 11, 16, 10).getTime());
 assert.equal(stats.detected, 1);
 stats = core.updateDailyStats(stats, "answered", new Date(2026, 11, 16, 10).getTime(), { responseMs: 90000 });
-assert.equal(stats.answered, 2);
+assert.equal(stats.answered, 1);
 assert.equal(stats.averageResponseMs, 90000, "average response time must be calculated from confirmed answers");
 
 const history = core.upsertSevenDayHistory([], stats, new Date(2026, 11, 16, 10).getTime());

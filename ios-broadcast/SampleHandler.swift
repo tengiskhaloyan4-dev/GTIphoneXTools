@@ -108,7 +108,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             defaults.set(now, forKey: "gtiBroadcastLastFrameAt")
             defaults.set(text, forKey: "gtiBroadcastLatestOCRText")
             defaults.set("", forKey: "gtiBroadcastLastError")
-            detectReports(in: text, defaults: defaults, capturedAt: now)
+            detectReports(in: text, defaults: defaults, capturedAt: now, confidence: averageConfidence)
 
             if !text.isEmpty && text != lastRecognizedText {
                 var history = defaults.array(forKey: "gtiBroadcastOCRHistory") as? [[String: Any]] ?? []
@@ -130,8 +130,11 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
     }
 
-    private func detectReports(in frameText: String, defaults: UserDefaults, capturedAt: TimeInterval) {
+    private func detectReports(in frameText: String, defaults: UserDefaults, capturedAt: TimeInterval, confidence: Double) {
         guard defaults.bool(forKey: "gtiTrackerEnabled") else { return }
+        let sensitivity = defaults.string(forKey: "gtiTrackerSensitivity") ?? "high"
+        let threshold: Double = sensitivity == "normal" ? 0.92 : (sensitivity == "maximum" ? 0.985 : 0.96)
+        guard confidence >= threshold else { return }
 
         let lines = frameText.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -157,10 +160,6 @@ final class SampleHandler: RPBroadcastSampleHandler {
             try? NSRegularExpression(pattern: "(?:приш(?:[её])?л[ао]?\\s+)?(?:новый\\s+)?репорт\\s+от\\s+игрока\\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\\s*\\(?\\s*(\\d{1,12})\\s*\\)?\\s*[:：-]\\s*(.+)", options: [.caseInsensitive]),
             try? NSRegularExpression(pattern: "(?:новый\\s+)?репорт\\s+от\\s+([A-Za-zА-Яа-яЁё0-9_]{2,24})\\s*\\[(\\d{1,12})\\]\\s*[:：-]\\s*(.+)", options: [.caseInsensitive])
         ].compactMap { $0 }
-        let idPatterns = [
-            try? NSRegularExpression(pattern: "репорт\\s*\\(?\\s*(\\d{1,12})\\s*\\)?\\s*[:：-]\\s*(.+)", options: [.caseInsensitive])
-        ].compactMap { $0 }
-
         var parsedReport: [String: Any]?
         for line in lines + (combined.isEmpty ? [] : [combined]) {
             let range = NSRange(line.startIndex..<line.endIndex, in: line)
@@ -196,41 +195,10 @@ final class SampleHandler: RPBroadcastSampleHandler {
             }
             if parsedReport != nil { break }
 
-            for regex in idPatterns {
-                guard let match = regex.firstMatch(in: line, range: range),
-                      let idRange = Range(match.range(at: 1), in: line),
-                      let bodyRange = Range(match.range(at: 2), in: line) else { continue }
-                let body = String(line[bodyRange]).trimmingCharacters(in: .whitespacesAndNewlines)
-                if !body.isEmpty {
-                    parsedReport = [
-                        "nickname": "Игрок",
-                        "id": String(line[idRange]),
-                        "text": body,
-                        "createdAt": capturedAt
-                    ]
-                    break
-                }
-            }
+
             if parsedReport != nil { break }
         }
 
-        if parsedReport == nil {
-            let customPatterns = defaults.stringArray(forKey: "gtiTrackerReportPatterns") ?? []
-            if let matchedLine = lines.first(where: { line in
-                let lower = line.lowercased()
-                return customPatterns.contains { !$0.isEmpty && lower.contains($0.lowercased()) }
-            }) {
-                let idRegex = try? NSRegularExpression(pattern: "(?:ID\\s*[:#]?\\s*|#|\\[|\\()?([0-9]{1,12})", options: [.caseInsensitive])
-                if let idRegex,
-                   let match = idRegex.firstMatch(in: matchedLine, range: NSRange(matchedLine.startIndex..<matchedLine.endIndex, in: matchedLine)),
-                   let idRange = Range(match.range(at: 1), in: matchedLine) {
-                    let body = matchedLine
-                        .replacingOccurrences(of: customPatterns.first(where: { matchedLine.lowercased().contains($0.lowercased()) }) ?? "", with: "", options: [.caseInsensitive])
-                        .trimmingCharacters(in: .whitespacesAndNewlines)
-                    parsedReport = ["nickname": "Игрок", "id": String(matchedLine[idRange]), "text": body.isEmpty ? matchedLine : body, "createdAt": capturedAt]
-                }
-            }
-        }
 
         guard let report = parsedReport,
               let playerID = report["id"] as? String,

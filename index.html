@@ -1777,12 +1777,12 @@ input,textarea,select{background:#071417!important;border:1px solid rgba(0,240,2
 <section id="settings" class="screen" data-design-reference="assets/design/05-settings.jpg">
  <div class="topbar"><div class="screen-title">Настройки</div></div>
  <div class="settings">
-  <div class="setting"><span class="symbol">🔔</span><strong>Уведомления</strong><button class="switch on" onclick="toggleSwitch(this)"></button></div>
-  <div class="setting"><span class="symbol">🌙</span><strong>Тёмная тема</strong><button class="switch on" onclick="toggleSwitch(this)"></button></div><div class="setting"><span class="symbol">🟩</span><strong>Показать индикатор чат-трекера</strong><button id="chatTrackerSwitch" class="switch" onclick="toggleChatTracker()"></button></div><div class="setting" onclick="openTool(&quot;chattracker&quot;)"><span class="symbol">🎯</span><strong>Настроить чат-трекер</strong><span class="setting-value">›</span></div>
+  <div class="setting"><span class="symbol">🔔</span><strong>Уведомления</strong><button id="notificationsSwitch" class="switch" onclick="toggleNotifications()"></button></div>
+  <div class="setting"><span class="symbol">🌙</span><strong>Тёмная тема</strong><button id="darkThemeSwitch" class="switch on" onclick="toggleDarkTheme()"></button></div><div class="setting"><span class="symbol">🟩</span><strong>Показать индикатор чат-трекера</strong><button id="chatTrackerSwitch" class="switch" onclick="toggleChatTracker()"></button></div><div class="setting" onclick="openTool(&quot;chattracker&quot;)"><span class="symbol">🎯</span><strong>Настроить чат-трекер</strong><span class="setting-value">›</span></div>
   <div class="setting" onclick="openTool(&quot;keyboard&quot;)"><span class="symbol">🔄</span><strong>Синхронизировать клавиатуру</strong><span class="setting-value">›</span></div>
   <div class="setting" onclick="openTool(&quot;keyboardSize&quot;)"><span class="symbol">↕️</span><strong>Размер клавиатуры</strong><span class="setting-value" id="keyboardSizeValue">Средний ›</span></div>
   <div class="setting"><span class="symbol">👑</span><strong>Актуальный уровень администрации</strong><select id="adminLevelSelect" aria-label="Уровень администрации" onchange="saveAdminLevelSetting(this.value)" style="max-width:76px;padding:7px 8px"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></div>
-  <div class="setting" onclick="showMessage('Доступен русский язык.')"><span class="symbol">🌐</span><strong>Язык приложения</strong><span class="setting-value">Русский　›</span></div>
+  <div class="setting" onclick="openLanguagePicker()"><span class="symbol">🌐</span><strong>Язык приложения</strong><span class="setting-value" id="languageSettingValue">Русский　›</span></div>
   <div class="setting" onclick="showMessage('GTIphonexTools — инструменты для iPhone.')"><span class="symbol">ⓘ</span><strong>О приложении</strong><span class="setting-value">›</span></div>
   <div class="setting" onclick="refreshUpdates(true)"><span class="symbol">⟳</span><strong>Проверить обновления</strong><span class="setting-value">›</span></div>
  </div>
@@ -1944,6 +1944,7 @@ function applyRoleTheme(user){
  const theme=!user?'player':user.role==='creator'?'creator':user.role==='developer'?'developer':user.vipActive?'vip':'player';
  document.body.dataset.roleTheme=theme;
  document.body.classList.remove('vip-theme');
+ updateVipCornerBadge();
 }
 
 function updateAccountHome(){
@@ -2159,7 +2160,7 @@ function showAccountMenu(){
  if(u.vipActive)accountActionButton(box,'⭐ VIP-раздел',showPlayerDashboard);
  accountButtons(box,[{label:'Закрыть',primary:true,action:closeAccountModal}]);
 }
-document.addEventListener('DOMContentLoaded',()=>{if(gtiToken())loadCurrentAccount();else updateAccountHome()});
+document.addEventListener('DOMContentLoaded',()=>{initPreferenceControls();if(gtiToken())loadCurrentAccount();else updateAccountHome()});
 function apiUrl(path){return GTI_API_BASE_URL?GTI_API_BASE_URL+path:null}
 function formatFeedDate(value){
  const date=new Date(value);return Number.isNaN(date.getTime())?'':date.toLocaleString('ru-RU',{dateStyle:'medium',timeStyle:'short'});
@@ -2279,9 +2280,9 @@ function openTool(id){
  if(id==='keyboardSize'){
   const panel=document.createElement('div');panel.className='keyboard-guide';panel.style.marginTop='0';
   const heading=document.createElement('strong');heading.textContent='↕️ Размер системной клавиатуры';panel.appendChild(heading);
-  const current=Number(localStorage.getItem('gtiKeyboardHeight')||225);
+  const current=Math.min(300,Math.max(210,Number(localStorage.getItem('gtiKeyboardHeight')||225)));
   const value=document.createElement('div');value.style.cssText='font-size:24px;font-weight:900;text-align:center;margin:16px 0 8px;color:#ff426a';value.textContent=current+' px';panel.appendChild(value);
-  const slider=document.createElement('input');slider.type='range';slider.min='210';slider.max='225';slider.step='5';slider.value=String(current);slider.style.cssText='width:100%;accent-color:#ff315b;margin:10px 0 16px';
+  const slider=document.createElement('input');slider.type='range';slider.min='210';slider.max='300';slider.step='5';slider.value=String(current);slider.style.cssText='width:100%;accent-color:#ff315b;margin:10px 0 16px';
   slider.oninput=()=>{value.textContent=slider.value+' px';};
   panel.appendChild(slider);
   const labels=document.createElement('div');labels.style.cssText='display:flex;justify-content:space-between;color:#bdb1c9;font-size:11px';labels.innerHTML='<span>Компактная</span><span>Высокая</span>';panel.appendChild(labels);
@@ -2291,7 +2292,7 @@ function openTool(id){
    localStorage.setItem('gtiKeyboardHeight',String(height));
    const native=window.Capacitor?.Plugins?.SharedCommands;
    if(!native||typeof native.saveKeyboardSettings!=='function'){showMessage('Размер сохранён в приложении, но передать его системной клавиатуре пока не удалось. Переустанови обновлённую IPA.');return;}
-   try{await native.saveKeyboardSettings({height});const label=height<=250?'Компактный':height>=330?'Большой':'Средний';const el=document.getElementById('keyboardSizeValue');if(el)el.textContent=label+' ›';showMessage('Размер клавиатуры сохранён. Закрой и снова открой клавиатуру, чтобы применить изменение.');}
+   try{await native.saveKeyboardSettings({height});const label=height<=225?'Компактный':height>=270?'Большой':'Средний';const el=document.getElementById('keyboardSizeValue');if(el)el.textContent=label+' ›';showMessage('Размер клавиатуры сохранён. Закрой и снова открой клавиатуру, чтобы применить изменение.');}
    catch(e){showMessage('Не удалось передать размер клавиатуре: '+(e.message||'ошибка'));}
   };
   panel.appendChild(save);
@@ -2700,7 +2701,7 @@ async function saveAdminLevelSetting(value,options={}){
   if(!options.silent)showMessage('Уровень сохранён в приложении, но системная клавиатура пока не подключена. Открой приложение ещё раз после включения GTIphonexTools Keyboard.');
   return false;
  }
- const height=Number(localStorage.getItem('gtiKeyboardHeight')||225);
+ const height=Math.min(300,Math.max(210,Number(localStorage.getItem('gtiKeyboardHeight')||225)));
  try{
   const result=await native.saveKeyboardSettings({height,adminLevel:level});
   if(!result||result.saved!==true||Number(result.adminLevel)!==level)throw new Error('iOS не подтвердил новый уровень');
@@ -2786,6 +2787,17 @@ async function applyLevel(){
  if(value)value.textContent=selectedLevel+' уровень';
  showMessage('Уровень администрации '+selectedLevel+'/5 сохранён и передан клавиатуре. Она обновится автоматически.');
 }
+
+
+const GTI_LANGUAGES=[['ru','Русский'],['en','English'],['de','Deutsch'],['fr','Français'],['es','Español'],['it','Italiano'],['pt','Português'],['nl','Nederlands'],['pl','Polski'],['uk','Українська'],['tr','Türkçe'],['ar','العربية'],['zh-CN','中文 (简体)'],['zh-TW','中文 (繁體)'],['ja','日本語'],['ko','한국어'],['hi','हिन्दी'],['bn','বাংলা'],['id','Bahasa Indonesia'],['ms','Bahasa Melayu'],['th','ไทย'],['vi','Tiếng Việt'],['sv','Svenska'],['no','Norsk'],['da','Dansk'],['fi','Suomi'],['el','Ελληνικά'],['cs','Čeština'],['sk','Slovenčina'],['hu','Magyar'],['ro','Română'],['bg','Български'],['sr','Српски'],['hr','Hrvatski'],['sl','Slovenščina'],['he','עברית'],['fa','فارسی'],['ur','اردو'],['sw','Kiswahili'],['af','Afrikaans'],['ca','Català'],['et','Eesti'],['lv','Latviešu'],['lt','Lietuvių'],['is','Íslenska'],['ga','Gaeilge'],['cy','Cymraeg'],['eu','Euskara'],['gl','Galego'],['az','Azərbaycanca'],['kk','Қазақша'],['uz','Oʻzbekcha'],['hy','Հայերեն'],['ka','ქართული'],['mk','Македонски'],['sq','Shqip'],['mt','Malti'],['fil','Filipino'],['ta','தமிழ்'],['te','తెలుగు'],['ml','മലയാളം'],['mr','मराठी'],['gu','ગુજરાતી'],['pa','ਪੰਜਾਬੀ'],['ne','नेपाली'],['si','සිංහල'],['my','မြန်မာ'],['km','ខ្មែរ'],['lo','ລາວ'],['mn','Монгол']];
+function applyLanguagePreference(){const code=localStorage.getItem('gtiLanguage')||'ru';const label=GTI_LANGUAGES.find(x=>x[0]===code)?.[1]||code;const value=document.getElementById('languageSettingValue');if(value)value.textContent=label+'　›';document.documentElement.lang=code;}
+function openLanguagePicker(){const box=showCommandModal('🌐 Язык приложения','Выбери язык интерфейса. Полные переводы для каждого языка будут добавляться отдельными пакетами.');const select=document.createElement('select');select.style.cssText='width:100%;margin-top:12px;padding:13px;border-radius:12px;background:#071619;color:#fff;border:1px solid #00f0df';GTI_LANGUAGES.forEach(([code,label])=>{const o=document.createElement('option');o.value=code;o.textContent=label;if(code===(localStorage.getItem('gtiLanguage')||'ru'))o.selected=true;select.appendChild(o)});box.appendChild(select);modalButtons(box,[{text:'Отмена',action:closeCommandModal},{text:'Сохранить',primary:true,action:()=>{localStorage.setItem('gtiLanguage',select.value);applyLanguagePreference();closeCommandModal();showMessage('Язык сохранён. Полный перевод выбранного языка будет доступен после добавления языкового пакета.')}}]);}
+function applyDarkTheme(enabled){document.body.classList.toggle('gti-light-theme',!enabled);localStorage.setItem('gtiDarkTheme',enabled?'1':'0');const sw=document.getElementById('darkThemeSwitch');if(sw)sw.classList.toggle('on',enabled);}
+function toggleDarkTheme(){applyDarkTheme(document.body.classList.contains('gti-light-theme'));}
+async function toggleNotifications(){const sw=document.getElementById('notificationsSwitch');if(localStorage.getItem('gtiNotifications')==='1'){localStorage.setItem('gtiNotifications','0');if(sw)sw.classList.remove('on');showMessage('Уведомления приложения выключены.');return;}try{const local=window.Capacitor?.Plugins?.LocalNotifications;if(local?.requestPermissions){const p=await local.requestPermissions();const ok=p.display==='granted';localStorage.setItem('gtiNotifications',ok?'1':'0');if(sw)sw.classList.toggle('on',ok);showMessage(ok?'Разрешение на уведомления выдано.':'iOS не разрешила уведомления. Проверь настройки iPhone.');return;}if('Notification' in window){const p=await Notification.requestPermission();const ok=p==='granted';localStorage.setItem('gtiNotifications',ok?'1':'0');if(sw)sw.classList.toggle('on',ok);showMessage(ok?'Разрешение на уведомления выдано.':'Разрешение на уведомления не выдано.');return;}showMessage('Системный модуль уведомлений не подключён к этой сборке. Переключатель не будет показывать ложный статус.');}catch(e){showMessage('Не удалось проверить разрешение уведомлений: '+(e.message||'ошибка'));}}
+function initPreferenceControls(){applyLanguagePreference();applyDarkTheme(localStorage.getItem('gtiDarkTheme')!=='0');const sw=document.getElementById('notificationsSwitch');if(sw)sw.classList.toggle('on',localStorage.getItem('gtiNotifications')==='1');}
+function renderChatTrackerSettings(content){const panel=document.createElement('div');panel.className='tracker-setting-panel';const intro=document.createElement('p');intro.textContent='Настройки внешнего индикатора. Сам механизм чат-трекера пока не меняем.';panel.appendChild(intro);[['Показывать плавающий индикатор','gtiTrackerVisible'],['Уведомлять о новом репорте','gtiTrackerNotify'],['Показывать текст репорта','gtiTrackerText']].forEach(([label,key])=>{const row=document.createElement('label');row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px';const span=document.createElement('span');span.textContent=label;row.appendChild(span);const input=document.createElement('input');input.type='checkbox';input.style.cssText='width:24px;height:24px;accent-color:#00e8d6';input.checked=localStorage.getItem(key)!=='0';input.onchange=()=>localStorage.setItem(key,input.checked?'1':'0');row.appendChild(input);panel.appendChild(row)});const save=document.createElement('button');save.className='primary';save.style.marginTop='16px';save.textContent='Сохранить настройки';save.onclick=()=>showMessage('Настройки индикатора сохранены. Сам чат-трекер не изменён.');panel.appendChild(save);content.appendChild(panel);}
+function updateVipCornerBadge(){let badge=document.getElementById('gtiVipCornerBadge');if(!gtiCurrentUser?.vipActive){badge?.remove();document.body.classList.remove('gti-vip-active');return;}document.body.classList.add('gti-vip-active');if(!badge){badge=document.createElement('div');badge.id='gtiVipCornerBadge';badge.textContent='♛ VIP';document.body.appendChild(badge);}}
 
 function toggleSwitch(btn){btn.classList.toggle('on')}
 function showMessage(text){
@@ -2962,6 +2974,16 @@ input:focus,textarea:focus,select:focus{outline:none!important;border-color:#00f
  button:not(.nav-btn):not(.level):not(.switch):hover{filter:brightness(1.14);transform:translateY(-1px)}
 }
 @media(prefers-reduced-motion:reduce){button,.button,.btn{transition:none!important}}
+<style id="gti-preferences-and-vip-final">
+body.gti-light-theme{background:#edf5f5!important;color:#102326!important}body.gti-light-theme:before{display:none!important}
+body.gti-light-theme header,body.gti-light-theme .bottom-nav{background:rgba(242,250,250,.97)!important;color:#102326!important}
+body.gti-light-theme .screen-title,body.gti-light-theme .setting strong,body.gti-light-theme .card strong{color:#102326!important}
+body.gti-light-theme .tool-row,body.gti-light-theme .feed-card,body.gti-light-theme .profile-box,body.gti-light-theme .info-list,body.gti-light-theme .settings,body.gti-light-theme .card,body.gti-light-theme .welcome,body.gti-light-theme .tool-banner,body.gti-light-theme .command-item{background:linear-gradient(145deg,#fff,#e4f0f0)!important;color:#102326!important;border-color:#80c8c4!important}
+body.gti-light-theme p,body.gti-light-theme small,body.gti-light-theme .setting-value{color:#496568!important}
+#gtiVipCornerBadge{position:fixed;z-index:35;top:calc(env(safe-area-inset-top) + 70px);right:14px;padding:9px 15px;border-radius:14px;border:1px solid #ffe7a0;background:linear-gradient(145deg,#8b6a24,#3d2c10 65%,#21190c);color:#fff3c8;font-size:12px;font-weight:950;letter-spacing:1px;box-shadow:0 0 18px #f2c65b66,inset 0 1px #fff7;pointer-events:none}
+body.gti-vip-active header{border-bottom-color:#e5c477!important;box-shadow:0 0 20px #e5c47733!important}
+body.gti-vip-active .home-vip,body.gti-vip-active .vip-nav{border-color:#e5c477!important;color:#ffe8a6!important;text-shadow:0 0 12px #e5c47777!important}
+</style>
 </style>
 </body>
 </html>

@@ -49,6 +49,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "showBroadcastPicker", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getBroadcastStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestTrackerNotifications", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "requestAppNotifications", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "notifyTrackerReport", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveTrackerPatterns", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveTrackerSensitivity", returnType: CAPPluginReturnPromise),
@@ -209,6 +210,18 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
                 if let defaults = self?.sharedDefaults() {
                     defaults.set(granted, forKey: "gtiTrackerNotificationsEnabled")
                     defaults.synchronize()
+                }
+                call.resolve(["authorized": granted])
+            }
+        }
+    }
+
+    @objc func requestAppNotifications(_ call: CAPPluginCall) {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
+            DispatchQueue.main.async {
+                if let error = error {
+                    call.reject("Не удалось запросить разрешение на уведомления: \(error.localizedDescription)")
+                    return
                 }
                 call.resolve(["authorized": granted])
             }

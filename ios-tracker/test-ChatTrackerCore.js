@@ -2,6 +2,10 @@
 const assert = require("node:assert/strict");
 const core = require("./ChatTrackerCore");
 
+const parsed = core.parseReportText("[🟢 вы не ответили на репорт] : [Ivan_Ivanov] [523] : [Помогите!]");
+assert.deepEqual(parsed, { nickname: "Ivan_Ivanov", id: "523", text: "Помогите!" });
+assert.equal(core.parseReportText("репорт 523: помогите"), null, "loose ID-only text must be rejected");
+
 const first = { id: "523", nickname: "Ivan_Ivanov", text: "Помогите!", createdAt: 1000 };
 const second = { id: "524", nickname: "Player_Two", text: "Застрял", createdAt: 2000 };
 

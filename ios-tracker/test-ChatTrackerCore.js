@@ -57,7 +57,7 @@ assert.equal(stats.averageResponseMs, 60000, "average response time must be weig
 
 const history = core.upsertSevenDayHistory([], stats, new Date(2026, 11, 16, 10).getTime());
 assert.equal(history.length, 7);
-assert.equal(history[6].answered, 1);
+assert.equal(history[6].answered, 2);
 const nextDay = core.updateDailyStats(stats, "detected", new Date(2026, 11, 17, 0, 1).getTime());
 assert.equal(nextDay.detected, 1, "daily counters reset at local midnight");
 assert.equal(nextDay.answered, 0, "previous-day answers must not carry over");

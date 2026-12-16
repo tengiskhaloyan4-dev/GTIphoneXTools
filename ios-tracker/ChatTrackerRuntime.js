@@ -123,7 +123,7 @@
       const data=await p.getBroadcastStatus();
       state.nativeStatus=String(data?.status||"waiting");
       if(state.nativeStatus==="broadcasting") state.hadBroadcast=true;
-      if(state.enabled&&!state.paused&&state.hadBroadcast&&["finished","error","unavailable"].includes(state.nativeStatus)){state.connectionIssue=true;state.issueAcknowledged=false;}
+      if(state.enabled&&!state.paused&&state.hadBroadcast&&["finished","error","unavailable"].includes(state.nativeStatus)&&!state.connectionIssue){state.connectionIssue=true;state.issueAcknowledged=false;}
       if(Array.isArray(data?.queue) && data.queue.length) {
         const nativeQueue=data.queue.filter(item=>item && item.status!=="answered");
         const before=new Set(state.queue.map(item=>Core.reportFingerprint(item)));
@@ -163,7 +163,7 @@
       state.nativeStatus=String(d?.status||"waiting");
       const fresh=Number(d.lastFrameAt)>0 && (Date.now()/1000-Number(d.lastFrameAt))<12;
       const ok=d.status==="broadcasting" && fresh && Number(d.frameCount)>0 && !d.lastError;
-      if(state.enabled&&!state.paused&&state.hadBroadcast&&!ok&&d.status!=="waiting"){state.connectionIssue=true;state.issueAcknowledged=false;}
+      if(state.enabled&&!state.paused&&state.hadBroadcast&&!ok&&d.status!=="waiting"&&!state.connectionIssue){state.connectionIssue=true;state.issueAcknowledged=false;}
       if(ok)state.connectionIssue=false;
       state.lastCheckAt=Date.now(); save();
       if(show) toast(ok?"Подключение работает: кадры и OCR поступают.":"Проблема подключения: "+(d.lastError||"нет свежих кадров трансляции"),!ok);

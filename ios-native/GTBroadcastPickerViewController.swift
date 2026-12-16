@@ -22,7 +22,14 @@ final class GTBroadcastPickerViewController: UIViewController {
         hint.textAlignment = .center
         hint.numberOfLines = 0
 
-        picker.preferredExtension = "com.gtiphonextools.app.broadcast"
+        let appBundleID = Bundle.main.bundleIdentifier ?? "com.gtiphonextools.app"
+        let appPrefix = "com.gtiphonextools.app."
+        if appBundleID.hasPrefix(appPrefix) {
+            let suffix = appBundleID.dropFirst(appPrefix.count)
+            picker.preferredExtension = "com.gtiphonextools.app.\\(suffix).broadcast"
+        } else {
+            picker.preferredExtension = "com.gtiphonextools.app.broadcast"
+        }
         picker.showsMicrophoneButton = false
         picker.translatesAutoresizingMaskIntoConstraints = false
 

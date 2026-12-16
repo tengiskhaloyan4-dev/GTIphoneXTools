@@ -213,11 +213,11 @@ final class SampleHandler: RPBroadcastSampleHandler {
               !playerID.isEmpty, !body.isEmpty else { return }
 
         var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
-        let nickname = report["nickname"] as? String ?? ""
-        let fingerprint = "\(playerID)|\(nickname.lowercased())|\(body.lowercased())"
+        let reportNickname = report["nickname"] as? String ?? ""
+        let queueFingerprint = "\(playerID)|\(reportNickname.lowercased())|\(body.lowercased())"
         let alreadyQueued = queue.contains { item in
             let itemFingerprint = "\(item["id"] as? String ?? "")|\((item["nickname"] as? String ?? "").lowercased())|\((item["text"] as? String ?? "").lowercased())"
-            return itemFingerprint == fingerprint
+            return itemFingerprint == queueFingerprint
         }
         if !alreadyQueued {
             var queuedReport = report

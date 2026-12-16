@@ -292,7 +292,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             content.body = String(reportText.prefix(180))
             content.sound = .default
             let request = UNNotificationRequest(
-                identifier: "gti-report-\(playerID)-\\(UUID().uuidString)",
+                identifier: "gti-report-\(playerID)-\(UUID().uuidString)",
                 content: content,
                 trigger: nil
             )

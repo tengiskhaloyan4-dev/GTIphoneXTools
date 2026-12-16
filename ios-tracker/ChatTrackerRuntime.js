@@ -6,7 +6,7 @@
   const STORE = "gtiTrackerRuntimeV1";
   const DEFAULTS = {
     enabled:false, paused:false, sensitivity:"high", adminNick:"",
-    sound:true, startedAt:0, queue:[], daily:null, history:[],
+    sound:true, startedAt:0, elapsedMs:0, queue:[], daily:null, history:[],
     lastEventId:"", lastAllDoneAt:0, lastCheckAt:0, nativeStatus:"waiting"
   };
   let state = load();
@@ -183,13 +183,15 @@
     renderAll();
   }
   async function pause() {
+    if(!state.paused && state.startedAt){state.elapsedMs+=Date.now()-state.startedAt;state.startedAt=0;}
+    else if(state.paused){state.startedAt=Date.now();}
     state.paused=!state.paused; save();
     try { await plugin()?.setTrackerEnabled?.({enabled:state.enabled&&!state.paused}); } catch(_){}
     toast(state.paused?"Отслеживание приостановлено.":"Отслеживание продолжено.");
     renderAll();
   }
   async function stop() {
-    state.enabled=false; state.paused=false; state.startedAt=0; save();
+    state.enabled=false; state.paused=false; state.startedAt=0; state.elapsedMs=0; save();
     try { await plugin()?.setTrackerEnabled?.({enabled:false}); } catch(_){}
     toast("Chat Tracker остановлен."); renderAll();
   }
@@ -218,7 +220,7 @@
     const root=document.getElementById("gtiTrackerRuntimePanel");
     if(!root) return;
     const r=current(), total=state.daily?.detected||0, answered=state.daily?.answered||0;
-    const elapsed=state.startedAt&&state.enabled?Math.max(0,Math.floor((Date.now()-state.startedAt)/1000)):0;
+    const elapsed=Math.max(0,Math.floor((state.elapsedMs+(state.startedAt&&state.enabled?Date.now()-state.startedAt:0))/1000));
     const timer=[Math.floor(elapsed/3600),Math.floor(elapsed%3600/60),elapsed%60].map(x=>String(x).padStart(2,"0")).join(":");
     root.innerHTML='<div class="gti-tracker-head"><b>🔵 CHAT TRACKER</b><span>'+(state.enabled?(state.paused?"⏸ ПАУЗА":(state.nativeStatus==="broadcasting"?"● АКТИВЕН":"◌ ОЖИДАНИЕ ТРАНСЛЯЦИИ")):"○ ОСТАНОВЛЕН")+'</span></div>'+
       '<div class="gti-tracker-status">'+(state.enabled&&!state.paused&&state.nativeStatus==="broadcasting"?"Распознавание активно":state.paused?"Отслеживание приостановлено":state.enabled?"Ожидание трансляции экрана":"Ожидание запуска")+' <strong>'+timer+'</strong></div>'+

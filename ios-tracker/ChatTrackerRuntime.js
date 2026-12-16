@@ -223,6 +223,7 @@
       '<label>Чувствительность распознавания<select id="gtiTrackerSensitivity"><option value="normal">Обычная</option><option value="high">Высокая</option><option value="maximum">Максимальная</option></select></label>'+
       '<label>Игровой ник администратора<input id="gtiTrackerAdminNick" value="'+esc(state.adminNick)+'" placeholder="Например, Admin_Name"></label>'+
       '<label class="gti-tracker-sound"><input type="checkbox" id="gtiTrackerSound" '+(state.sound?"checked":"")+'> Звуковой сигнал при новом репорте</label>';
+    renderProfileStats();
     root.querySelector("#gtiTrackerSensitivity").value=state.sensitivity;
     root.querySelectorAll("[data-action]").forEach(btn=>btn.addEventListener("click",async()=>{
       const a=btn.dataset.action;
@@ -246,6 +247,25 @@
     root.querySelector("#gtiTrackerAdminNick").addEventListener("change",e=>{state.adminNick=e.target.value.trim();save();});
     root.querySelector("#gtiTrackerSound").addEventListener("change",e=>{state.sound=e.target.checked;save();plugin()?.saveTrackerSoundEnabled?.({enabled:state.sound}).catch(()=>{});});
   }
+  function renderProfileStats() {
+    ensureDay();
+    const profile=document.getElementById("profile");
+    if(!profile) return;
+    let card=document.getElementById("gtiTrackerProfileStats");
+    if(!card) {
+      card=document.createElement("section");
+      card.id="gtiTrackerProfileStats";
+      card.className="gti-tracker-profile-card";
+      profile.appendChild(card);
+    }
+    const detected=Number(state.daily?.detected)||0;
+    const answered=Number(state.daily?.answered)||0;
+    const unanswered=todayPendingCount();
+    card.innerHTML='<div class="gti-tracker-profile-title">📊 Моя статистика за сегодня</div>'+
+      '<div class="gti-tracker-profile-stats"><div><b>'+detected+'</b><small>Обнаружено</small></div><div><b>'+answered+'</b><small>Успешно обработано</small></div><div><b>'+unanswered+'</b><small>Не обработано</small></div></div>'+
+      '<div class="gti-tracker-profile-title">Последние 7 дней</div><div class="gti-tracker-profile-chart">'+chartHTML()+'</div>'+
+      '<div class="gti-tracker-profile-legend"><span>Обнаружено</span><span>Обработано</span><span>Не обработано</span></div>';
+  }
   function mount(container) {
     if(!container || container.querySelector("#gtiTrackerRuntimePanel")) return;
     const root=document.createElement("section");root.id="gtiTrackerRuntimePanel";
@@ -262,10 +282,12 @@
   plugin()?.saveTrackerSensitivity?.({sensitivity:state.sensitivity}).catch(()=>{});
   plugin()?.saveTrackerSoundEnabled?.({enabled:state.sound}).catch(()=>{});
   install();
-  document.addEventListener("DOMContentLoaded",install);
+  renderProfileStats();
+  document.addEventListener("DOMContentLoaded",()=>{install();renderProfileStats();});
   window.addEventListener("gtiSharedCommandsReady",install);
   setInterval(poll,1200);
   setInterval(()=>{if(state.enabled&&!state.paused)checkConnection(false);},60000);
   setInterval(()=>{if(state.enabled&&state.startedAt)renderAll();},1000);
+  setInterval(renderProfileStats,30000);
   window.GTIChatTracker={start,pause,stop,checkConnection,testRecognition,parseReport};
 })();

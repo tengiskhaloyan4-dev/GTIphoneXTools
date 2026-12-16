@@ -30,6 +30,8 @@ on:
       - 'chat-tracker.json'
       - 'ios-tracker/**'
       - 'ios-broadcast/**'
+      - 'ios-tracker/**'
+      - 'ios-broadcast/**'
       - 'package.json'
       - 'capacitor.config.json'
       - 'assets/**'
@@ -61,6 +63,9 @@ jobs:
 
       - name: Test Chat Tracker core
         run: npm run test:tracker-core
+
+      - name: Check Chat Tracker runtime syntax
+        run: node --check ios-tracker/ChatTrackerRuntime.js
 
       - name: Prepare web app
         run: |

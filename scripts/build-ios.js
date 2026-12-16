@@ -6,6 +6,7 @@ const npx = process.platform === "win32" ? "npx.cmd" : "npx";
 const iosDir = path.join(process.cwd(), "ios");
 const webDir = path.join(process.cwd(), "www");
 const webAssetsDir = path.join(webDir, "assets");
+const webKeyboardDir = path.join(webDir, "ios-keyboard");
 
 function runCap(args) {
   const result = spawnSync(npx, ["cap", ...args], {
@@ -36,6 +37,11 @@ fs.mkdirSync(webAssetsDir, { recursive: true });
 fs.copyFileSync(
   path.join(process.cwd(), "assets", "GTIphoneXTools-AppIcon.jpg"),
   path.join(webAssetsDir, "GTIphoneXTools-AppIcon.jpg")
+);
+fs.mkdirSync(webKeyboardDir, { recursive: true });
+fs.copyFileSync(
+  path.join(process.cwd(), "ios-keyboard", "GrandMap.jpg"),
+  path.join(webKeyboardDir, "GrandMap.jpg")
 );
 runCap(["sync", "ios"]);
 

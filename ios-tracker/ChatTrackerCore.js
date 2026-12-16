@@ -26,6 +26,20 @@ function normalizeText(value) {
     .trim();
 }
 
+function reportHash(report) {
+  const input = [
+    String(report?.id || "").trim(),
+    normalizeText(report?.nickname),
+    normalizeText(report?.text)
+  ].join("|");
+  let hash = 2166136261;
+  for (const byte of new TextEncoder().encode(input)) {
+    hash ^= byte;
+    hash = Math.imul(hash, 16777619) >>> 0;
+  }
+  return hash.toString(16).padStart(8, "0");
+}
+
 function reportFingerprint(report) {
   return [
     String(report?.id || "").trim(),
@@ -149,7 +163,7 @@ function classifyOCRConfidence(fields, sensitivity = "high") {
 }
 
 if (typeof window !== "undefined") window.ChatTrackerCore = {
-  parseReportText, normalizeText, reportFingerprint, createReportQueue, enqueueReport,
+  parseReportText, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport,
   currentUnanswered, skipVisibleReport, confirmReportAnswer,
   localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
   classifyOCRConfidence
@@ -157,7 +171,7 @@ if (typeof window !== "undefined") window.ChatTrackerCore = {
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    parseReportText, normalizeText, reportFingerprint, createReportQueue, enqueueReport,
+    parseReportText, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport,
     currentUnanswered, skipVisibleReport, confirmReportAnswer,
     localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
     classifyOCRConfidence

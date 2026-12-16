@@ -224,6 +224,7 @@
       '<label>Игровой ник администратора<input id="gtiTrackerAdminNick" value="'+esc(state.adminNick)+'" placeholder="Например, Admin_Name"></label>'+
       '<label class="gti-tracker-sound"><input type="checkbox" id="gtiTrackerSound" '+(state.sound?"checked":"")+'> Звуковой сигнал при новом репорте</label>';
     renderProfileStats();
+    if(typeof window.renderChatTrackerWidget==="function") window.renderChatTrackerWidget();
     root.querySelector("#gtiTrackerSensitivity").value=state.sensitivity;
     root.querySelectorAll("[data-action]").forEach(btn=>btn.addEventListener("click",async()=>{
       const a=btn.dataset.action;
@@ -302,5 +303,5 @@
   setInterval(async()=>{if(!state.enabled||state.paused)return;const ok=await checkConnection(false);if(!ok&&state.connectionIssue&&!state.issueAcknowledged&&Date.now()-state.lastWarningAt>20000){state.lastWarningAt=Date.now();save();toast("Chat Tracker остановил распознавание. Проверь трансляцию экрана.",true);}renderAll();},60000);
   setInterval(()=>{if(state.enabled&&state.startedAt)renderAll();},1000);
   setInterval(renderProfileStats,30000);
-  window.GTIChatTracker={start,pause,stop,checkConnection,testRecognition,parseReport,refreshProfile:renderProfileStats};
+  window.GTIChatTracker={start,pause,stop,checkConnection,testRecognition,parseReport,refreshProfile:renderProfileStats,getCurrentReport:()=>current(),getPendingCount:()=>pendingCount(),getDailyStats:()=>({...state.daily})};
 })();

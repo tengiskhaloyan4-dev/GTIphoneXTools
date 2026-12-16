@@ -33,10 +33,11 @@ assert.equal(uncertain.confirmed, false, "uncertain OCR must not close a report"
 
 const answered = core.confirmReportAnswer(result.queue, {
   confident: true, reportId: "523", playerNickname: "Ivan_Ivanov",
-  timestamp: 4000, kind: "ans-command"
+  timestamp: 4000, kind: "manual-confirmation"
 });
 assert.equal(answered.confirmed, true);
 assert.equal(answered.report.status, "answered");
+assert.equal(answered.report.answerEvidence, "manual-confirmation");
 
 const badOCR = core.classifyOCRConfidence({
   nickname: "Ivan_Ivanov", id: "523", text: "Помогите",
@@ -50,6 +51,9 @@ assert.equal(stats.detected, 1);
 stats = core.updateDailyStats(stats, "answered", new Date(2026, 11, 16, 10).getTime(), { responseMs: 90000 });
 assert.equal(stats.answered, 1);
 assert.equal(stats.averageResponseMs, 90000, "average response time must be calculated from confirmed answers");
+stats = core.updateDailyStats(stats, "answered", new Date(2026, 11, 16, 10).getTime(), { responseMs: 30000 });
+assert.equal(stats.answered, 2);
+assert.equal(stats.averageResponseMs, 60000, "average response time must be weighted across all confirmed responses");
 
 const history = core.upsertSevenDayHistory([], stats, new Date(2026, 11, 16, 10).getTime());
 assert.equal(history.length, 7);

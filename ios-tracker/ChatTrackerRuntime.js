@@ -240,7 +240,8 @@
     root.querySelectorAll("[data-action]").forEach(btn=>btn.addEventListener("click",async()=>{
       const a=btn.dataset.action;
       if(a==="start")await start();
-      if(a==="ack"){state.issueAcknowledged=true;save();renderAll();}\n      if(a==="restart"){state.connectionIssue=false;state.issueAcknowledged=false;state.enabled=false;save();await start();}
+      if(a==="ack"){state.issueAcknowledged=true;save();renderAll();}
+      if(a==="restart"){state.connectionIssue=false;state.issueAcknowledged=false;state.enabled=false;save();await start();}
       if(a==="pause")await pause();
       if(a==="stop")await stop();
       if(a==="test")await testRecognition();

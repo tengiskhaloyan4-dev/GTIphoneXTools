@@ -2235,7 +2235,7 @@ function navigate(id,btn){
  const target=document.getElementById(id);
  if(!target)return;
  target.classList.add('active');
- const bottomScreens=['home','promo','updates','profile'];
+ const bottomScreens=['home','promo','updates','profile','account'];
  const navButtons=[...document.querySelectorAll('.nav-btn')];
  if(bottomScreens.includes(id)){
   navButtons.forEach(b=>b.classList.remove('active'));

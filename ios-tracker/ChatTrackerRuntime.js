@@ -1,0 +1,260 @@
+/* GTIphoneXTools Chat Tracker runtime. Conservative OCR parsing: uncertain frames are ignored. */
+(() => {
+  "use strict";
+  const Core = window.ChatTrackerCore;
+  if (!Core) return;
+  const STORE = "gtiTrackerRuntimeV1";
+  const DEFAULTS = {
+    enabled:false, paused:false, sensitivity:"high", adminNick:"",
+    sound:true, startedAt:0, queue:[], daily:null, history:[],
+    lastEventId:"", lastAllDoneAt:0, lastCheckAt:0
+  };
+  let state = load();
+  let pollBusy = false;
+  let previousPending = pendingCount();
+
+  function load() {
+    try { return {...DEFAULTS, ...JSON.parse(localStorage.getItem(STORE) || "{}")}; }
+    catch (_) { return {...DEFAULTS}; }
+  }
+  function save() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (_) {} }
+  function plugin() { return window.Capacitor?.Plugins?.SharedCommands || null; }
+  function dayNow() { return Core.localDayKey(Date.now()); }
+  function ensureDay() {
+    if (!state.daily || state.daily.date !== dayNow()) {
+      state.daily = Core.createDailyStats(Date.now());
+      state.history = Core.upsertSevenDayHistory(state.history, state.daily, Date.now());
+      save();
+    }
+  }
+  function pendingCount() { return state.queue.filter(x => x.status === "unanswered").length; }
+  function current() { return Core.currentUnanswered(state.queue); }
+  function esc(v) { return String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+  function parseReport(text) {
+    const s = String(text || "");
+    const re = /\[\s*🟢?\s*вы не ответили на репорт\s*\]\s*[:：-]\s*\[\s*([A-Za-zА-Яа-яЁё0-9_]{2,24})\s*\]\s*\[\s*(\d{1,12})\s*\]\s*[:：-]\s*\[\s*([^\]]{2,500})\s*\]/i;
+    const m = s.match(re);
+    if (!m) return null;
+    const nickname=m[1].trim(), id=m[2], body=m[3].trim();
+    if (!nickname || !/^\d{1,12}$/.test(id) || !body) return null;
+    return {nickname,id,text:body};
+  }
+  function confidenceOK(confidence) {
+    const thresholds={normal:.92,high:.96,maximum:.985};
+    return Number(confidence) >= (thresholds[state.sensitivity] || .96);
+  }
+  function beep() {
+    if (!state.sound) return;
+    try {
+      const Ctx=window.AudioContext||window.webkitAudioContext;
+      if (!Ctx) return;
+      const ctx=new Ctx(), osc=ctx.createOscillator(), gain=ctx.createGain();
+      osc.type="sine"; osc.frequency.value=880;
+      gain.gain.setValueAtTime(.0001,ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(.13,ctx.currentTime+.025);
+      gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.24);
+      osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime+.25);
+      osc.onended=()=>ctx.close();
+    } catch (_) {}
+  }
+  function toast(message, error=false) {
+    let el=document.getElementById("gtiTrackerToast");
+    if(!el){el=document.createElement("div");el.id="gtiTrackerToast";document.body.appendChild(el);}
+    el.textContent=message;
+    el.style.cssText="position:fixed;z-index:9999;left:14px;right:14px;bottom:100px;padding:13px 15px;border-radius:14px;background:"+(error?"#481c25":"#092b32")+";border:1px solid "+(error?"#ff657b":"#00e5c4")+";color:#fff;font:600 13px -apple-system;text-align:center;box-shadow:0 0 18px #00d9ff44";
+    clearTimeout(el._hide); el._hide=setTimeout(()=>el.remove(),3500);
+  }
+  function persistQueue() {
+    save();
+    const p=plugin();
+    const r=current();
+    if(p?.saveTrackerReport) p.saveTrackerReport({json:JSON.stringify(r||{})}).catch(()=>{});
+  }
+  function refreshHistory() {
+    ensureDay();
+    state.daily.unanswered=pendingCount();
+    state.history=Core.upsertSevenDayHistory(state.history,state.daily,Date.now());
+    save();
+  }
+  async function notifyNew(report) {
+    beep();
+    const p=plugin();
+    if(p?.notifyTrackerReport) {
+      try { await p.notifyTrackerReport({nickname:report.nickname,id:report.id,text:report.text}); } catch (_) {}
+    }
+  }
+  function enqueue(report, timestamp, confidence) {
+    if(!confidenceOK(confidence)) return false;
+    const item={...report,createdAt:Number(timestamp)||Date.now()/1000,confidence:Number(confidence)};
+    const result=Core.enqueueReport(state.queue,item);
+    if(!result.added) return false;
+    state.queue=result.queue;
+    ensureDay();
+    state.daily=Core.updateDailyStats(state.daily,"detected",Date.now());
+    refreshHistory(); persistQueue();
+    notifyNew(item);
+    return true;
+  }
+  function confirmFromText(text, timestamp, confidence) {
+    if(!confidenceOK(confidence) || !state.adminNick) return false;
+    const nick=Core.normalizeText(state.adminNick);
+    const lines=String(text||"").split(/\r?\n/);
+    const matching=lines.some(line=>{
+      const n=Core.normalizeText(line);
+      return n.includes(nick) && new RegExp("\\\\b/ans\\\\s+"+current()?.id+"\\\\b","i").test(line);
+    });
+    if(!matching || !current()) return false;
+    const result=Core.confirmReportAnswer(state.queue,{
+      confident:true,reportId:current().id,playerNickname:current().nickname,
+      timestamp:Number(timestamp)||Date.now()/1000,kind:"ans-command"
+    });
+    if(!result.confirmed) return false;
+    state.queue=result.queue;
+    ensureDay();
+    state.daily=Core.updateDailyStats(state.daily,"answered",Date.now());
+    refreshHistory(); persistQueue();
+    if(pendingCount()===0 && previousPending>0) {
+      state.lastAllDoneAt=Date.now(); toast("Все репорты обработаны! Отслеживание продолжается.");
+    }
+    previousPending=pendingCount();
+    return true;
+  }
+  async function poll() {
+    if(pollBusy || !state.enabled || state.paused) return;
+    const p=plugin();
+    if(!p?.getBroadcastStatus) return;
+    pollBusy=true;
+    try {
+      const data=await p.getBroadcastStatus();
+      if(data?.status==="error") {toast("Ошибка Chat Tracker: "+(data.lastError||"неизвестная ошибка"),true);return;}
+      const events=Array.isArray(data?.events)?data.events:[];
+      for(const event of events) {
+        if(!event || !event.id || event.id===state.lastEventId) continue;
+        state.lastEventId=event.id;
+        const timestamp=Number(event.capturedAt)||Date.now()/1000;
+        const confidence=Number(event.confidence);
+        const text=String(event.text||"");
+        const report=parseReport(text);
+        if(report) enqueue(report,timestamp,confidence);
+        else confirmFromText(text,timestamp,confidence);
+      }
+      save();
+      if(Date.now()-state.lastCheckAt>=60000) await checkConnection(false);
+    } catch(e) { console.warn("Tracker poll failed",e); }
+    finally { pollBusy=false; }
+  }
+  async function checkConnection(show=true) {
+    const p=plugin();
+    if(!p?.getBroadcastStatus) { if(show)toast("Нет доступа к Broadcast Extension.",true); return false; }
+    try {
+      const d=await p.getBroadcastStatus();
+      const fresh=Number(d.lastFrameAt)>0 && (Date.now()/1000-Number(d.lastFrameAt))<12;
+      const ok=d.status==="broadcasting" && fresh && Number(d.frameCount)>0 && !d.lastError;
+      state.lastCheckAt=Date.now(); save();
+      if(show) toast(ok?"Подключение работает: кадры и OCR поступают.":"Проблема подключения: "+(d.lastError||"нет свежих кадров трансляции"),!ok);
+      return ok;
+    } catch(e) { if(show)toast("Проверка подключения не удалась.",true); return false; }
+  }
+  async function start() {
+    const p=plugin();
+    if(!p?.showBroadcastPicker || !p?.setTrackerEnabled) {toast("ReplayKit ещё не доступен в этой сборке.",true);return;}
+    state.enabled=true; state.paused=false; state.startedAt=Date.now(); save();
+    try {
+      await p.setTrackerEnabled({enabled:true});
+      if(p.requestTrackerNotifications) await p.requestTrackerNotifications();
+      await p.showBroadcastPicker();
+      toast("Запусти трансляцию GT Screen Tracker в системном окне.");
+    } catch(e) {state.enabled=false;save();toast("Не удалось запустить трансляцию.",true);}
+    renderAll();
+  }
+  async function pause() {
+    state.paused=!state.paused; save();
+    try { await plugin()?.setTrackerEnabled?.({enabled:state.enabled&&!state.paused}); } catch(_){}
+    toast(state.paused?"Отслеживание приостановлено.":"Отслеживание продолжено.");
+    renderAll();
+  }
+  async function stop() {
+    state.enabled=false; state.paused=false; state.startedAt=0; save();
+    try { await plugin()?.setTrackerEnabled?.({enabled:false}); } catch(_){}
+    toast("Chat Tracker остановлен."); renderAll();
+  }
+  async function testRecognition() {
+    try {
+      const d=await plugin()?.getBroadcastStatus?.();
+      const e=(d?.events||[]).slice(-1)[0];
+      if(!e){toast("Нет кадров OCR для теста.",true);return;}
+      const parsed=parseReport(e.text);
+      const ok=!!parsed && confidenceOK(e.confidence);
+      toast(ok?"Тест распознавания пройден: ник, ID и текст найдены.":"Тест не пройден: данные отсутствуют или распознаны неуверенно.",!ok);
+    } catch(_) {toast("Не удалось получить данные OCR.",true);}
+  }
+  function chartHTML() {
+    const h=Core.upsertSevenDayHistory(state.history,state.daily,Date.now());
+    return h.map(day=>{
+      const max=Math.max(1,...h.map(x=>Number(x.detected)||0));
+      const height=Math.max(3,Math.round((Number(day.detected)||0)/max*52));
+      const answered=Math.max(0,Number(day.answered)||0);
+      const ah=Math.max(2,Math.round(answered/max*52));
+      return '<div class="gti-tracker-day"><div class="gti-tracker-bars"><i style="height:'+height+'px"></i><b style="height:'+ah+'px"></b></div><small>'+esc(day.date.slice(5))+'</small></div>';
+    }).join("");
+  }
+  function renderAll() {
+    const root=document.getElementById("gtiTrackerRuntimePanel");
+    if(!root) return;
+    const r=current(), total=state.daily?.detected||0, answered=state.daily?.answered||0;
+    const elapsed=state.startedAt&&state.enabled?Math.max(0,Math.floor((Date.now()-state.startedAt)/1000)):0;
+    const timer=[Math.floor(elapsed/3600),Math.floor(elapsed%3600/60),elapsed%60].map(x=>String(x).padStart(2,"0")).join(":");
+    root.innerHTML='<div class="gti-tracker-head"><b>🔵 CHAT TRACKER</b><span>'+(state.enabled?(state.paused?"⏸ ПАУЗА":"● АКТИВЕН"):"○ ОСТАНОВЛЕН")+'</span></div>'+
+      '<div class="gti-tracker-status">'+(state.enabled&&!state.paused?"Распознавание активно":state.paused?"Отслеживание приостановлено":"Ожидание запуска")+' <strong>'+timer+'</strong></div>'+
+      (r?'<div class="gti-tracker-report"><small>ТЕКУЩИЙ НЕОТВЕЧЕННЫЙ РЕПОРТ</small><b>'+esc(r.nickname)+'</b><span>ID: '+esc(r.id)+'</span><p>'+esc(r.text)+'</p><div class="gti-tracker-actions"><button data-action="answer">Вставить /ans '+esc(r.id)+'</button><button data-action="skip">Пропустить</button></div><small>Команда только вставляется; отправка выполняется вручную.</small></div>':'<div class="gti-tracker-empty">✓ Все репорты обработаны! Ожидание новых обращений.</div>')+
+      '<div class="gti-tracker-stats"><div><b>'+total+'</b><small>Обнаружено сегодня</small></div><div><b>'+answered+'</b><small>Успешно обработано</small></div><div><b>'+pendingCount()+'</b><small>Не обработано</small></div></div>'+
+      '<div class="gti-tracker-chart-title">Личная статистика · 7 дней</div><div class="gti-tracker-chart">'+chartHTML()+'</div>'+
+      '<div class="gti-tracker-controls"><button data-action="start">▶ Запустить</button><button data-action="pause">'+(state.paused?"Продолжить":"Пауза")+'</button><button data-action="stop">■ Остановить</button></div>'+
+      '<div class="gti-tracker-controls secondary"><button data-action="test">Тест распознавания</button><button data-action="check">Проверить подключение</button></div>'+
+      '<label>Чувствительность распознавания<select id="gtiTrackerSensitivity"><option value="normal">Обычная</option><option value="high">Высокая</option><option value="maximum">Максимальная</option></select></label>'+
+      '<label>Игровой ник администратора<input id="gtiTrackerAdminNick" value="'+esc(state.adminNick)+'" placeholder="Например, Admin_Name"></label>'+
+      '<label class="gti-tracker-sound"><input type="checkbox" id="gtiTrackerSound" '+(state.sound?"checked":"")+'> Звуковой сигнал при новом репорте</label>';
+    root.querySelector("#gtiTrackerSensitivity").value=state.sensitivity;
+    root.querySelectorAll("[data-action]").forEach(btn=>btn.addEventListener("click",async()=>{
+      const a=btn.dataset.action;
+      if(a==="start")await start();
+      if(a==="pause")await pause();
+      if(a==="stop")await stop();
+      if(a==="test")await testRecognition();
+      if(a==="check")await checkConnection(true);
+      if(a==="skip"&&current()){
+        state.queue=Core.skipVisibleReport(state.queue,Core.reportFingerprint(current()));
+        persistQueue();renderAll();
+      }
+      if(a==="answer"&&current()){
+        const command="/ans "+current().id;
+        const p=plugin();
+        try { await p?.saveTrackerReport?.({json:JSON.stringify({...current(),suggestedCommand:command})}); } catch(_){}
+        toast("Команда подготовлена. Отправь её вручную в игровом чате.");
+      }
+    }));
+    root.querySelector("#gtiTrackerSensitivity").addEventListener("change",e=>{state.sensitivity=e.target.value;save();});
+    root.querySelector("#gtiTrackerAdminNick").addEventListener("change",e=>{state.adminNick=e.target.value.trim();save();});
+    root.querySelector("#gtiTrackerSound").addEventListener("change",e=>{state.sound=e.target.checked;save();});
+  }
+  function mount(container) {
+    if(!container || container.querySelector("#gtiTrackerRuntimePanel")) return;
+    const root=document.createElement("section");root.id="gtiTrackerRuntimePanel";
+    container.appendChild(root); renderAll();
+  }
+  function install() {
+    if(typeof window.renderChatTrackerSettings==="function" && !window.renderChatTrackerSettings.__runtimeWrapped) {
+      const old=window.renderChatTrackerSettings;
+      const wrapped=function(container){old(container);mount(container);};
+      wrapped.__runtimeWrapped=true;window.renderChatTrackerSettings=wrapped;
+    }
+  }
+  ensureDay(); save();
+  install();
+  document.addEventListener("DOMContentLoaded",install);
+  window.addEventListener("gtiSharedCommandsReady",install);
+  setInterval(poll,1200);
+  setInterval(()=>{if(state.enabled&&!state.paused)checkConnection(false);},60000);
+  setInterval(()=>{if(state.enabled&&state.startedAt)renderAll();},1000);
+  window.GTIChatTracker={start,pause,stop,checkConnection,testRecognition,parseReport};
+})();

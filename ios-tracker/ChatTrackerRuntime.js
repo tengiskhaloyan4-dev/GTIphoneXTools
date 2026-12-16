@@ -101,7 +101,7 @@
       const data=await p.getBroadcastStatus();
       state.nativeStatus=String(data?.status||"waiting");
       if(state.nativeStatus==="broadcasting") state.hadBroadcast=true;
-      if(state.enabled&&!state.paused&&state.hadBroadcast&&["finished","error","unavailable"].includes(state.nativeStatus)&&!state.connectionIssue){state.connectionIssue=true;state.issueAcknowledged=false;}
+      if(state.enabled&&!state.paused&&state.hadBroadcast&&["finished","stopped","error","unavailable"].includes(state.nativeStatus)&&!state.connectionIssue){state.connectionIssue=true;state.issueAcknowledged=false;}
       if(Array.isArray(data?.queue) && data.queue.length) {
         const nativeQueue=data.queue.filter(item=>item && item.status!=="answered");
         const before=new Set(state.queue.map(item=>Core.reportFingerprint(item)));

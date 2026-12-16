@@ -43,7 +43,7 @@ function renderChatTrackerWidget(){
  widget.style.width=({small:"145px",medium:"190px",large:"230px"})[chatTrackerConfig.widget.size]||"190px";
  widget.style.opacity=String(chatTrackerConfig.widget.opacity||0.94);
  const runtime=window.GTIChatTracker;
- const active=runtime?.getCurrentReport?.()||trackerReportQueue.find(x=>!x.dismissed);
+ const active=runtime?runtime.getCurrentReport?.():trackerReportQueue.find(x=>!x.dismissed);
  const summary=runtime?.getDailyStats?.()||null;
  const reportCount=Number(summary?.detected??trackerReportQueue.filter(x=>!x.dismissed).length);
  const answeredCount=Number(summary?.answered??0);

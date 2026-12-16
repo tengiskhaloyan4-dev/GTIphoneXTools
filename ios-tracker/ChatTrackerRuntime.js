@@ -226,7 +226,7 @@
       if(a==="stop")await stop();
       if(a==="test")await testRecognition();
       if(a==="check")await checkConnection(true);
-      if(a==="confirm"&&current()){confirmCurrentReport();renderAll();}
+      if(a==="confirm"&&current()){if(window.confirm("Ты действительно отправил ответ на этот репорт? Только после подтверждения он попадёт в личную статистику.")){confirmCurrentReport();renderAll();}}
       if(a==="skip"&&current()){
         state.queue=Core.skipVisibleReport(state.queue,Core.reportFingerprint(current()));
         persistQueue();renderAll();
@@ -294,5 +294,5 @@
   setInterval(async()=>{if(!state.enabled||state.paused)return;const ok=await checkConnection(false);if(!ok&&state.connectionIssue&&!state.issueAcknowledged&&Date.now()-state.lastWarningAt>20000){state.lastWarningAt=Date.now();save();toast("Chat Tracker остановил распознавание. Проверь трансляцию экрана.",true);}renderAll();},60000);
   setInterval(()=>{if(state.enabled&&state.startedAt)renderAll();},1000);
   setInterval(renderProfileStats,30000);
-  window.GTIChatTracker={start,pause,stop,checkConnection,testRecognition,parseReport};
+  window.GTIChatTracker={start,pause,stop,checkConnection,testRecognition,parseReport,refreshProfile:renderProfileStats};
 })();

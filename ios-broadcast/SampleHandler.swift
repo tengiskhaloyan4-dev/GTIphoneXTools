@@ -15,6 +15,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var videoInput: AVAssetWriterInput?
     private var recordingURL: URL?
     private var recordingStartedAt: TimeInterval = 0
+    private var lastVideoFrameAt: TimeInterval = 0
 
     // Resolve the same Team-ID-suffixed App Group used by the containing app.
     private var appGroupIdentifier: String {
@@ -185,6 +186,11 @@ final class SampleHandler: RPBroadcastSampleHandler {
     override func processSampleBuffer(_ sampleBuffer: CMSampleBuffer, with sampleBufferType: RPSampleBufferType) {
         guard sampleBufferType == .video else { return }
         guard let defaults = sharedDefaults() else { return }
+        let videoNow = Date().timeIntervalSince1970
+        if videoNow - lastVideoFrameAt >= 1 {
+            defaults.set(videoNow, forKey: "gtiBroadcastLastVideoFrameAt")
+            lastVideoFrameAt = videoNow
+        }
         appendRecordingSample(sampleBuffer)
         // Video recording continues independently; OCR is controlled by the Tracker switch.
         guard defaults.bool(forKey: "gtiTrackerEnabled") else { return }

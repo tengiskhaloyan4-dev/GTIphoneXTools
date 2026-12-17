@@ -14,6 +14,11 @@ assert.deepEqual(
   { nickname: "Player_Two", id: "524", text: "Застрял в текстурах" },
   "OCR frames with multiple lines must parse a report line"
 );
+assert.deepEqual(
+  core.parseReportText("Ivan_Ivanov[512]\\nПомогите, я застрял!"),
+  { nickname: "Ivan_Ivanov", id: "512", text: "Помогите, я застрял!" },
+  "OCR may split the player header and report body into adjacent lines"
+);
 assert.equal(core.parseReportText("репорт 523: помогите"), null, "loose ID-only text must be rejected");
 assert.equal(core.parseReportText("Fake_Player[0] : тестовый репорт"), null, "zero player IDs must be rejected");
 assert.equal(core.enqueueReport([], { id: "0", nickname: "Fake_Player", text: "тест" }).added, false,
@@ -54,7 +59,7 @@ assert.equal(answered.report.answerEvidence, "manual-confirmation");
 
 const badOCR = core.classifyOCRConfidence({
   nickname: "Ivan_Ivanov", id: "523", text: "Помогите",
-  nicknameConfidence: 0.99, idConfidence: 0.90, textConfidence: 0.99
+  nicknameConfidence: 0.99, idConfidence: 0.80, textConfidence: 0.99
 }, "maximum");
 assert.equal(badOCR.accepted, false);
 

@@ -543,7 +543,7 @@ final class KeyboardViewController: UIInputViewController {
                 stack.addArrangedSubview(answer)
 
                 let note = UILabel()
-                note.text = "Команда только вставляется в поле чата. Отправь её вручную."
+                note.text = "Ответ вставляется в чат. Отправь его вручную, затем нажми появившуюся кнопку /sp для этого ID."
                 note.textColor = UIColor(white: 0.72, alpha: 1)
                 note.font = .systemFont(ofSize: 9, weight: .medium)
                 note.textAlignment = .center

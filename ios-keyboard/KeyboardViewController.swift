@@ -1196,7 +1196,14 @@ final class KeyboardViewController: UIInputViewController {
                 match.range(at: 2).location != NSNotFound
                 || ["inicial", "initial"].contains(lower)
 
-            if let value = quickValues[quickKey], !value.isEmpty {
+            if lower == "id",
+               selectedCategory == "tracker",
+               let reportID = trackerReport?["id"] as? String,
+               Int(reportID).map({ $0 > 0 }) == true {
+                // In Tracker, bind the detected report ID automatically so
+                // choosing a reply inserts /ans <detected ID> plus its text.
+                smartValues[key] = reportID
+            } else if let value = quickValues[quickKey], !value.isEmpty {
                 smartValues[key] = value
             }
 

@@ -306,7 +306,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         )
         // Grand Mobile report-section OCR format: Nickname[ID] : report text.
         let reportLinePattern = try? NSRegularExpression(
-            pattern: "^\\s*([A-Za-zА-Яа-яЁё0-9_]{2,24})\\s*\\[\\s*(\\d{1,12})\\s*\\]\\s*[:：]\\s*(.{2,500})\\s*$",
+            pattern: "^\\s*([A-Za-zА-Яа-яЁё0-9_]{2,24})\\s*\\[\\s*(\\d{1,12})\\s*\\]\\s*[:：]\\s*(.{1,500})\\s*$",
             options: [.caseInsensitive]
         )
         let headerOnlyPattern = try? NSRegularExpression(
@@ -337,7 +337,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                       index + 1 < lineEntries.count,
                       lineEntries[index + 1].confidence >= threshold {
                 let nextLine = lineEntries[index + 1].text.trimmingCharacters(in: .whitespacesAndNewlines)
-                if nextLine.count >= 2 && headerOnlyPattern?.firstMatch(in: nextLine, range: NSRange(nextLine.startIndex..<nextLine.endIndex, in: nextLine)) == nil {
+                if nextLine.count >= 1 && headerOnlyPattern?.firstMatch(in: nextLine, range: NSRange(nextLine.startIndex..<nextLine.endIndex, in: nextLine)) == nil {
                     if let nickRange = Range(headerMatch.range(at: 1), in: line),
                        let idRange = Range(headerMatch.range(at: 2), in: line) {
                         nickname = String(line[nickRange])

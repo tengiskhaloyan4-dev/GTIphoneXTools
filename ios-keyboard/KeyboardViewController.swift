@@ -24,7 +24,7 @@ final class KeyboardViewController: UIInputViewController {
     private let categoryTabs: [(String, String)] = [
         ("Обычный", "commands"),
         ("Admin", "admin"),
-        ("Наказания", "punishment"),
+        ("⚖️ Наказания", "punishment"),
         ("Fam-War", "famwar"),
         ("Teleport", "teleport"),
         ("Трекер", "tracker")
@@ -438,7 +438,7 @@ final class KeyboardViewController: UIInputViewController {
             case "admin":
                 symbolName = "shield.lefthalf.filled"
             case "punishment":
-                symbolName = "gavel.fill"
+                symbolName = "hammer.fill"
             case "famwar":
                 symbolName = "flame.fill"
             case "teleport":

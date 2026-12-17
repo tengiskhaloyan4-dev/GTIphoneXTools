@@ -438,7 +438,9 @@ final class KeyboardViewController: UIInputViewController {
             case "admin":
                 symbolName = "shield.lefthalf.filled"
             case "punishment":
-                symbolName = "gavel.fill"
+                // hammer.fill is available on the keyboard's iOS 14 target
+                // and stays visible where newer gavel symbols may be missing.
+                symbolName = "hammer.fill"
             case "famwar":
                 symbolName = "flame.fill"
             case "teleport":

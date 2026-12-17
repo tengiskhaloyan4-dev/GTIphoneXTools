@@ -24,7 +24,7 @@ final class KeyboardViewController: UIInputViewController {
     private let categoryTabs: [(String, String)] = [
         ("Обычный", "commands"),
         ("Admin", "admin"),
-        ("⚖️ Наказания", "punishment"),
+        ("🔨 Наказания", "punishment"),
         ("Fam-War", "famwar"),
         ("Teleport", "teleport"),
         ("Трекер", "tracker")
@@ -528,8 +528,8 @@ final class KeyboardViewController: UIInputViewController {
                 }
             }
             recordButton.titleLabel?.font = .systemFont(ofSize: 11, weight: .heavy)
-            recordButton.backgroundColor = UIColor(red: 0.48, green: 0.04, blue: 0.10, alpha: 1)
-            recordButton.layer.borderColor = UIColor(red: 1, green: 0.18, blue: 0.30, alpha: 1).cgColor
+            recordButton.backgroundColor = UIColor(red: 0.015, green: 0.20, blue: 0.42, alpha: 1)
+            recordButton.layer.borderColor = UIColor(red: 0.02, green: 0.86, blue: 1, alpha: 1).cgColor
             recordButton.layer.borderWidth = 1.5
             recordButton.heightAnchor.constraint(equalToConstant: 30).isActive = true
             stack.addArrangedSubview(recordButton)

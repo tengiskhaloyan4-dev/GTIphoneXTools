@@ -1,7 +1,6 @@
 
 import UIKit
 import ReplayKit
-import ReplayKit
 
 final class KeyboardViewController: UIInputViewController {
     // BariStore provisions App Groups with the Apple Team ID appended.

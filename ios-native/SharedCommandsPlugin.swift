@@ -261,7 +261,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             defaults.synchronize()
             call.resolve(["deleted": true, "count": recordings.count])
         } catch {
-            call.reject("Не удалось удалить запись: \\(error.localizedDescription)")
+            call.reject("Не удалось удалить запись: \(error.localizedDescription)")
         }
     }
 

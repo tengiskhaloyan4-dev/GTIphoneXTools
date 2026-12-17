@@ -82,13 +82,17 @@ async function toggleChatTracker(){
  try{
   if(status.status==="broadcasting"){
    const enabled=!status.trackerEnabled;
+   if(enabled&&native.setVideoRecordingEnabled)await native.setVideoRecordingEnabled({enabled:false});
    await native.setTrackerEnabled({enabled});
    await refreshChatTrackerRuntime();
-   showMessage(enabled?"Распознавание Chat Tracker включено.":"Распознавание Chat Tracker выключено.");
+   showMessage(enabled?"Chat Tracker включён. Видеофайл не сохраняется.":"Распознавание Chat Tracker выключено.");
    return;
   }
+  // Starting OCR must always begin with video-file saving explicitly off.
+  if(native.setVideoRecordingEnabled)await native.setVideoRecordingEnabled({enabled:false});
+  await native.setTrackerEnabled({enabled:true});
   await native.showBroadcastPicker();
-  showMessage("Подтверди системную трансляцию GT Screen Tracker в iOS. Кадры будут использоваться только для OCR, видео не сохраняется.");
+  showMessage("Подтверди системную трансляцию GT Screen Tracker в iOS. Кадры будут использоваться только для OCR; видеофайл не сохраняется.");
  }catch(error){showMessage("Не удалось управлять Chat Tracker: "+(error?.message||"ошибка"));}
 }
 function escapeTrackerValue(value){return String(value||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}

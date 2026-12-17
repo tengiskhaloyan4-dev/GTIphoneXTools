@@ -285,7 +285,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private func detectReports(in frameText: String, defaults: UserDefaults, capturedAt: TimeInterval, confidence: Double, lineConfidences: [Double]) {
         guard defaults.bool(forKey: "gtiTrackerEnabled") else { return }
         let sensitivity = defaults.string(forKey: "gtiTrackerSensitivity") ?? "high"
-        let threshold: Double = sensitivity == "normal" ? 0.62 : (sensitivity == "maximum" ? 0.86 : 0.74)
+        let threshold: Double = sensitivity == "normal" ? 0.45 : (sensitivity == "maximum" ? 0.70 : 0.55)
         let rawLines = frameText.components(separatedBy: .newlines)
         let lineEntries: [(text: String, confidence: Double)] = rawLines.enumerated().compactMap { index, rawLine in
             let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)

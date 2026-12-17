@@ -106,6 +106,7 @@
       const previousStatus=state.nativeStatus;
       state.nativeStatus=String(data?.status||"waiting");
       const nativeTrackerLive=state.nativeStatus==="broadcasting" && data?.trackerEnabled===true;
+      let trackerStateChanged=false;
       if(nativeTrackerLive) {
         if(!state.enabled || state.paused) {
           state.enabled=true;
@@ -113,11 +114,12 @@
           state.startedAt=state.startedAt||Date.now();
           state.connectionIssue=false;
           state.issueAcknowledged=false;
+          trackerStateChanged=true;
         }
         state.hadBroadcast=true;
       }
       if(state.nativeStatus==="paused") {state.connectionIssue=false;state.issueAcknowledged=false;}
-      if(previousStatus!==state.nativeStatus || nativeTrackerLive) { save(); renderAll(); }
+      if(previousStatus!==state.nativeStatus || trackerStateChanged) { save(); renderAll(); }
       if(state.enabled&&!state.paused&&state.hadBroadcast&&["finished","stopped","error","unavailable"].includes(state.nativeStatus)&&!state.connectionIssue){state.connectionIssue=true;state.issueAcknowledged=false;renderAll();}
       if(Array.isArray(data?.queue)) {
         const nativeQueue=data.queue.filter(item=>item && item.status!=="answered");

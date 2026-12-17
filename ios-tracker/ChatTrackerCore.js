@@ -23,7 +23,7 @@ function parseReportText(text) {
     }
   }
   if (!nickname || !id || !body) return null;
-  if (!nickname || !/^\d{1,12}$/.test(id) || !body) return null;
+  if (!nickname || !/^\d{1,12}$/.test(id) || Number(id) <= 0 || !body) return null;
   return { nickname, id, text: body };
 }
 
@@ -70,7 +70,7 @@ function createReportQueue(reports = []) {
 }
 
 function enqueueReport(queue, report) {
-  if (!report || !/^\d{1,12}$/.test(String(report.id || ""))) {
+  if (!report || !/^\d{1,12}$/.test(String(report.id || "")) || Number(report.id) <= 0) {
     return { queue: createReportQueue(queue), added: false, reason: "invalid-id" };
   }
   if (!report.nickname || !/^[\p{L}\p{N}_]{2,24}$/u.test(String(report.nickname))) {

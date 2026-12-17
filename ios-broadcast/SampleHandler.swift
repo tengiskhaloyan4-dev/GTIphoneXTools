@@ -225,7 +225,6 @@ final class SampleHandler: RPBroadcastSampleHandler {
             let averageConfidence = lineConfidences.isEmpty ? 0.0 :
                 lineConfidences.reduce(0.0, +) / Double(lineConfidences.count)
 
-            defaults.set("broadcasting", forKey: "gtiBroadcastStatus")
             defaults.set(frameCount, forKey: "gtiBroadcastFrameCount")
             defaults.set(now, forKey: "gtiBroadcastLastFrameAt")
             defaults.set(text, forKey: "gtiBroadcastLatestOCRText")

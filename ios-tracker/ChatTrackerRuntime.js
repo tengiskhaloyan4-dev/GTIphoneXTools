@@ -37,8 +37,8 @@
   function confidenceOK(confidence) {
     // Vision confidence is not a probability of a whole report being correct.
     // The old 0.96 threshold rejected nearly every real game-chat line.
-    const thresholds={normal:.62,high:.74,maximum:.86};
-    return Number(confidence) >= (thresholds[state.sensitivity] || .74);
+    const thresholds={normal:.45,high:.55,maximum:.70};
+    return Number(confidence) >= (thresholds[state.sensitivity] || .55);
   }
   function beep() {
     if (!state.sound) return;

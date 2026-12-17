@@ -1,6 +1,7 @@
 
 import UIKit
 import ReplayKit
+import ReplayKit
 
 final class KeyboardViewController: UIInputViewController {
     // BariStore provisions App Groups with the Apple Team ID appended.
@@ -538,36 +539,55 @@ final class KeyboardViewController: UIInputViewController {
             let liveStatus = recordingDefaults?.string(forKey: "gtiBroadcastStatus") ?? "waiting"
             let lastVideoFrame = recordingDefaults?.double(forKey: "gtiBroadcastLastVideoFrameAt") ?? 0
             let isRecording = liveStatus == "broadcasting" && Date().timeIntervalSince1970 - lastVideoFrame < 8
-            let recordRow = UIStackView()
-            recordRow.axis = .horizontal
-            recordRow.alignment = .center
-            recordRow.distribution = .equalCentering
-            recordRow.spacing = 8
-            recordRow.heightAnchor.constraint(equalToConstant: 30).isActive = true
 
-            let recordLabel = UILabel()
-            recordLabel.text = isRecording ? "● ЗАПИСЬ И ТРЕКЕР АКТИВНЫ" : "● ЗАПИСЬ ЭКРАНА + ТРЕКЕР"
-            recordLabel.textColor = UIColor(red: 1, green: 0.36, blue: 0.42, alpha: 1)
-            recordLabel.font = .systemFont(ofSize: 10, weight: .heavy)
-            recordLabel.adjustsFontSizeToFitWidth = true
-            recordLabel.minimumScaleFactor = 0.75
-            trackerRecordingLabel = recordLabel
-            recordRow.addArrangedSubview(recordLabel)
-
-            let recordingPicker = RPSystemBroadcastPickerView(frame: .zero)
-            recordingPicker.preferredExtension = broadcastExtensionIdentifier
-            recordingPicker.showsMicrophoneButton = false
-            recordingPicker.translatesAutoresizingMaskIntoConstraints = false
-            recordingPicker.backgroundColor = UIColor(red: 0.34, green: 0.035, blue: 0.09, alpha: 1)
-            recordingPicker.layer.cornerRadius = 8
-            recordingPicker.layer.borderWidth = 1.5
-            recordingPicker.layer.borderColor = UIColor(red: 1, green: 0.18, blue: 0.30, alpha: 1).cgColor
+            // ReplayKit's own system picker is embedded directly in the keyboard.
+            // iOS still requires the user to tap it and confirm the broadcast.
+            let recordingRow = UIStackView()
+            recordingRow.axis = .horizontal
+            recordingRow.alignment = .center
+            recordingRow.spacing = 10
+            recordingRow.distribution = .fill
+            let broadcastPicker = RPSystemBroadcastPickerView(frame: .zero)
+            let keyboardBundleID = Bundle.main.bundleIdentifier ?? ""
+            let appPrefix = "com.gtiphonextools.app."
+            let bundleParts = keyboardBundleID.hasPrefix(appPrefix)
+                ? keyboardBundleID.dropFirst(appPrefix.count).split(separator: ".")
+                : []
+            let teamID = bundleParts.first(where: { component in
+                component.count == 10 &&
+                component == component.uppercased() &&
+                component.allSatisfy({ $0.isLetter || $0.isNumber })
+            })
+            broadcastPicker.preferredExtension = teamID.map {
+                "com.gtiphonextools.app.\\($0).broadcast"
+            } ?? "com.gtiphonextools.app.broadcast"
+            broadcastPicker.showsMicrophoneButton = false
+            broadcastPicker.tintColor = UIColor(red: 0.02, green: 0.86, blue: 1, alpha: 1)
+            broadcastPicker.backgroundColor = UIColor(red: 0.015, green: 0.20, blue: 0.42, alpha: 1)
+            broadcastPicker.layer.cornerRadius = 9
+            broadcastPicker.layer.borderWidth = 1.5
+            broadcastPicker.layer.borderColor = UIColor(red: 0.02, green: 0.86, blue: 1, alpha: 1).cgColor
+            broadcastPicker.layer.shadowColor = UIColor(red: 0.02, green: 0.65, blue: 1, alpha: 1).cgColor
+            broadcastPicker.layer.shadowRadius = 5
+            broadcastPicker.layer.shadowOpacity = 0.75
+            broadcastPicker.translatesAutoresizingMaskIntoConstraints = false
             NSLayoutConstraint.activate([
-                recordingPicker.widthAnchor.constraint(equalToConstant: 48),
-                recordingPicker.heightAnchor.constraint(equalToConstant: 28)
+                broadcastPicker.widthAnchor.constraint(equalToConstant: 46),
+                broadcastPicker.heightAnchor.constraint(equalToConstant: 34)
             ])
-            recordRow.addArrangedSubview(recordingPicker)
-            stack.addArrangedSubview(recordRow)
+            let recordingLabel = UILabel()
+            recordingLabel.text = isRecording ? "● ЗАПИСЬ + ТРЕКЕР АКТИВНЫ" : "REC · ЗАПУСТИТЬ ЗАПИСЬ И ТРЕКЕР"
+            recordingLabel.textColor = isRecording
+                ? UIColor(red: 0.45, green: 1, blue: 0.70, alpha: 1)
+                : UIColor(red: 0.35, green: 0.88, blue: 1, alpha: 1)
+            recordingLabel.font = .systemFont(ofSize: 11, weight: .heavy)
+            recordingLabel.numberOfLines = 1
+            recordingLabel.adjustsFontSizeToFitWidth = true
+            recordingLabel.minimumScaleFactor = 0.75
+            recordingRow.addArrangedSubview(broadcastPicker)
+            recordingRow.addArrangedSubview(recordingLabel)
+            recordingRow.heightAnchor.constraint(equalToConstant: 36).isActive = true
+            stack.addArrangedSubview(recordingRow)
 
             if let report = trackerReport,
                let playerID = report["id"] as? String,

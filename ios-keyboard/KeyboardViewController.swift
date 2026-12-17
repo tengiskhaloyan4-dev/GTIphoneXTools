@@ -27,6 +27,7 @@ final class KeyboardViewController: UIInputViewController {
         ("Наказания", "punishment"),
         ("Fam-War", "famwar"),
         ("Teleport", "teleport"),
+        ("Трекер", "tracker"),
         ("Быстрый ответ", "replies")
     ]
 
@@ -237,7 +238,7 @@ final class KeyboardViewController: UIInputViewController {
         let saved = UserDefaults(suiteName: appGroup)?
             .integer(forKey: "keyboardHeight") ?? 225
 
-        keyboardHeight = CGFloat(min(max(saved == 0 || saved == 170 || saved == 185 || saved == 220 || saved == 235 ? 225 : saved, 150), 225))
+        keyboardHeight = CGFloat(min(max(saved == 0 || saved == 170 || saved == 185 || saved == 220 || saved == 235 ? 225 : saved, 150), 300))
 
         if let constraint = keyboardHeightConstraint {
             constraint.constant = keyboardHeight
@@ -263,18 +264,27 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func decodeTrackerReport(_ raw: String) -> [String: Any]? {
-        guard !raw.isEmpty,
+        guard !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               let data = raw.data(using: .utf8),
               let object = try? JSONSerialization.jsonObject(with: data)
                 as? [String: Any],
               let id = object["id"] as? String,
-              !id.isEmpty,
-              let text = object["text"] as? String,
-              !text.isEmpty else {
+              let numericID = Int(id),
+              numericID > 0,
+              let nickname = object["nickname"] as? String,
+              nickname.count >= 2,
+              nickname.count <= 24,
+              nickname.range(of: #"^[\p{L}\p{N}_]+$"#, options: .regularExpression) != nil,
+              let rawText = object["text"] as? String else {
             return nil
         }
 
-        return object
+        let text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+
+        // Never render placeholder reports such as "Игрок / 0".
+        // A report is actionable only when all three OCR fields are valid.
+        return ["id": String(numericID), "nickname": nickname, "text": text]
     }
 
     private func insertTrackerCommand(_ command: String) {
@@ -421,6 +431,8 @@ final class KeyboardViewController: UIInputViewController {
                 symbolName = "flame.fill"
             case "teleport":
                 symbolName = "location.north.circle.fill"
+            case "tracker":
+                symbolName = "dot.radiowaves.left.and.right"
             default:
                 symbolName = "bubble.left.and.bubble.right.fill"
             }
@@ -429,15 +441,31 @@ final class KeyboardViewController: UIInputViewController {
             button.imageView?.contentMode = .scaleAspectFit
             button.imageEdgeInsets = UIEdgeInsets(top: 0, left: -3, bottom: 0, right: 4)
             button.titleEdgeInsets = UIEdgeInsets(top: 0, left: 4, bottom: 0, right: -3)
-            let tabColor = UIColor(red: 0.04, green: 0.72, blue: 1.0, alpha: 1)
+            let tabColor: UIColor
+            switch key {
+            case "commands":
+                tabColor = UIColor(red: 0.02, green: 0.72, blue: 1.0, alpha: 1) // cyan
+            case "admin":
+                tabColor = UIColor(red: 0.25, green: 0.48, blue: 1.0, alpha: 1) // blue
+            case "punishment":
+                tabColor = UIColor(red: 1.0, green: 0.20, blue: 0.28, alpha: 1) // red
+            case "famwar":
+                tabColor = UIColor(red: 1.0, green: 0.48, blue: 0.08, alpha: 1) // orange
+            case "teleport":
+                tabColor = UIColor(red: 0.68, green: 0.38, blue: 1.0, alpha: 1) // violet
+            case "tracker":
+                tabColor = UIColor(red: 0.02, green: 0.72, blue: 1.0, alpha: 1) // neon cyan
+            default:
+                tabColor = UIColor(red: 0.08, green: 0.86, blue: 0.52, alpha: 1) // green
+            }
             button.backgroundColor = selectedCategory == key
-                ? tabColor.withAlphaComponent(0.42)
-                : tabColor.withAlphaComponent(0.17)
+                ? tabColor.withAlphaComponent(0.48)
+                : tabColor.withAlphaComponent(0.20)
             button.layer.borderColor = tabColor.cgColor
-            button.layer.borderWidth = selectedCategory == key ? 2.2 : 1.4
+            button.layer.borderWidth = selectedCategory == key ? 2.4 : 1.5
             button.layer.shadowColor = tabColor.cgColor
-            button.layer.shadowRadius = selectedCategory == key ? 7 : 3
-            button.layer.shadowOpacity = selectedCategory == key ? 0.95 : 0.55
+            button.layer.shadowRadius = selectedCategory == key ? 8 : 4
+            button.layer.shadowOpacity = selectedCategory == key ? 1.0 : 0.65
             button.layer.shadowOffset = .zero
 
             tabs.addArrangedSubview(button)
@@ -450,11 +478,98 @@ final class KeyboardViewController: UIInputViewController {
             return
         }
 
+        // Dedicated keyboard Tracker tab. It reads the same single current
+        // unanswered report delivered by the app through the shared App Group.
+        // The action only inserts /ans <id> into the game chat field; it never
+        // sends the message or marks the report answered.
+        if selectedCategory == "tracker" {
+            let heading = UILabel()
+            heading.text = "◉ CHAT TRACKER"
+            heading.textColor = UIColor(red: 0.12, green: 0.82, blue: 1.0, alpha: 1)
+            heading.font = .systemFont(ofSize: 13, weight: .heavy)
+            heading.textAlignment = .center
+            heading.heightAnchor.constraint(equalToConstant: 24).isActive = true
+            stack.addArrangedSubview(heading)
+
+            if let report = trackerReport,
+               let playerID = report["id"] as? String,
+               let reportText = report["text"] as? String,
+               let nickname = report["nickname"] as? String,
+               Int(playerID).map({ $0 > 0 }) == true,
+               !reportText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                let card = UIView()
+                card.backgroundColor = UIColor(red: 0.015, green: 0.13, blue: 0.23, alpha: 1)
+                card.layer.cornerRadius = 10
+                card.layer.borderWidth = 1.5
+                card.layer.borderColor = UIColor(red: 0.02, green: 0.72, blue: 1, alpha: 1).cgColor
+
+                let details = UILabel()
+                details.numberOfLines = 3
+                details.textAlignment = .center
+                details.textColor = .white
+                details.font = .systemFont(ofSize: 11, weight: .semibold)
+                details.text = "[🟢 НЕОТВЕЧЕННЫЙ РЕПОРТ]\n\(nickname) · ID: \(playerID)\n\(reportText)"
+                details.translatesAutoresizingMaskIntoConstraints = false
+                card.addSubview(details)
+                NSLayoutConstraint.activate([
+                    details.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 8),
+                    details.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -8),
+                    details.topAnchor.constraint(equalTo: card.topAnchor, constant: 5),
+                    details.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -5)
+                ])
+                card.heightAnchor.constraint(equalToConstant: 58).isActive = true
+                stack.addArrangedSubview(card)
+
+                let answer = makeKey("Вставить /ans \(playerID)", special: true) { [weak self] in
+                    guard let self else { return }
+                    self.insertTrackerCommand("/ans \(playerID)")
+                }
+                answer.titleLabel?.font = .systemFont(ofSize: 13, weight: .heavy)
+                answer.backgroundColor = UIColor(red: 0.02, green: 0.32, blue: 0.62, alpha: 1)
+                answer.layer.borderColor = UIColor(red: 0.02, green: 0.82, blue: 1, alpha: 1).cgColor
+                answer.heightAnchor.constraint(equalToConstant: 34).isActive = true
+                stack.addArrangedSubview(answer)
+
+                let replies = makeKey("Открыть быстрые ответы →", special: true) { [weak self] in
+                    guard let self else { return }
+                    self.selectedCategory = "replies"
+                    self.buildKeyboard()
+                }
+                replies.titleLabel?.font = .systemFont(ofSize: 11, weight: .bold)
+                replies.heightAnchor.constraint(equalToConstant: 29).isActive = true
+                stack.addArrangedSubview(replies)
+
+                let note = UILabel()
+                note.text = "Команда только вставляется в поле чата. Отправь её вручную."
+                note.textColor = UIColor(white: 0.72, alpha: 1)
+                note.font = .systemFont(ofSize: 9, weight: .medium)
+                note.textAlignment = .center
+                note.numberOfLines = 2
+                stack.addArrangedSubview(note)
+            } else {
+                let empty = UILabel()
+                empty.text = "[🔴 нет активных репортов]\nОжидание нового обращения из Chat Tracker."
+                empty.textColor = .white
+                empty.font = .systemFont(ofSize: 11, weight: .semibold)
+                empty.textAlignment = .center
+                empty.numberOfLines = 2
+                empty.backgroundColor = UIColor(red: 0.30, green: 0.04, blue: 0.09, alpha: 1)
+                empty.layer.cornerRadius = 9
+                empty.clipsToBounds = true
+                empty.heightAnchor.constraint(equalToConstant: 48).isActive = true
+                stack.addArrangedSubview(empty)
+            }
+            // Continue building the normal letter/number rows below so the
+            // Tracker tab remains a usable keyboard, not just a report panel.
+        }
+
         if selectedCategory == "replies" {
             if let report = trackerReport,
                let playerID = report["id"] as? String,
-               let reportText = report["text"] as? String {
-                let nickname = report["nickname"] as? String ?? "Игрок"
+               let reportText = report["text"] as? String,
+               let nickname = report["nickname"] as? String,
+               Int(playerID).map({ $0 > 0 }) == true,
+               !reportText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 let banner = UILabel()
                 banner.numberOfLines = 2
                 banner.text = "[🟢 активный репорт]: \(nickname) \(playerID) : \(reportText)"
@@ -466,20 +581,8 @@ final class KeyboardViewController: UIInputViewController {
                 banner.textAlignment = .center
                 stack.addArrangedSubview(banner)
 
-                let suggestions = UIStackView()
-                suggestions.axis = .horizontal
-                suggestions.spacing = 5
-                suggestions.distribution = .fillEqually
-                let answer = report["answer"] as? String ?? "Приветствую! Сейчас рассмотрю Ваш репорт."
-                let ansButton = makeTrackerKey("Ответ: \(answer)") { [weak self] in
-                    self?.insertTrackerCommand("/ans \(playerID) \(answer)")
-                }
-                let specButton = makeTrackerKey("/sp \(playerID)") { [weak self] in
-                    self?.insertTrackerCommand("/sp \(playerID)")
-                }
-                suggestions.addArrangedSubview(ansButton)
-                suggestions.addArrangedSubview(specButton)
-                stack.addArrangedSubview(suggestions)
+                // Do not render preset answer text or a static /sp command here.
+                // The report itself remains visible; replies are chosen from saved buttons below.
             } else {
                 let empty = UILabel()
                 empty.text = "[🔴 нет активных репортов]"
@@ -536,7 +639,7 @@ final class KeyboardViewController: UIInputViewController {
         commandsScroll.showsVerticalScrollIndicator = true
         commandsScroll.showsHorizontalScrollIndicator = false
         commandsScroll.alwaysBounceVertical = true
-        commandsScroll.heightAnchor.constraint(equalToConstant: 76).isActive = true
+        commandsScroll.heightAnchor.constraint(equalToConstant: selectedCategory == "tracker" ? 30 : 76).isActive = true
 
         let commandsGrid = UIStackView()
         commandsGrid.axis = .vertical
@@ -571,7 +674,7 @@ final class KeyboardViewController: UIInputViewController {
 
         // Quick-reply buttons must remain hidden until a report is detected.
         // Other keyboard categories continue to show their saved commands.
-        if selectedCategory != "replies" || trackerReport != nil {
+        if selectedCategory != "replies" && selectedCategory != "tracker" || (selectedCategory == "replies" && trackerReport != nil) {
             for item in savedCommands() {
                 let name = item["name"] as? String ?? "Кнопка"
                 let button = makeKey(name, special: true) { [weak self] in
@@ -587,7 +690,7 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
 
-        if (selectedCategory != "replies" || trackerReport != nil),
+        if (selectedCategory != "replies" && selectedCategory != "tracker" || (selectedCategory == "replies" && trackerReport != nil)),
            let playerID = pendingSpectateID {
             let spec = makeKey("/sp \(playerID)", special: true) { [weak self] in
                 guard let self else { return }
@@ -598,7 +701,7 @@ final class KeyboardViewController: UIInputViewController {
             addCommandButton(spec)
         }
 
-        if commandCount == 0 && selectedCategory != "replies" {
+        if commandCount == 0 && selectedCategory != "replies" && selectedCategory != "tracker" {
             let hint = UILabel()
             hint.text = "Нет кнопок в этой категории"
             hint.textColor = UIColor(white: 0.68, alpha: 1)

@@ -15,6 +15,9 @@ assert.deepEqual(
   "OCR frames with multiple lines must parse a report line"
 );
 assert.equal(core.parseReportText("репорт 523: помогите"), null, "loose ID-only text must be rejected");
+assert.equal(core.parseReportText("Fake_Player[0] : тестовый репорт"), null, "zero player IDs must be rejected");
+assert.equal(core.enqueueReport([], { id: "0", nickname: "Fake_Player", text: "тест" }).added, false,
+  "zero player IDs must never enter the unanswered queue");
 assert.equal(core.reportHash(parsed), core.reportHash({ ...parsed, text: "ПОМОГИТЕ!" }), "report hash normalizes case and punctuation");
 assert.notEqual(core.reportHash(parsed), core.reportHash({ ...parsed, text: "Другая просьба" }));
 

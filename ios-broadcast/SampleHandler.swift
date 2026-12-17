@@ -389,7 +389,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             if let previous = reportStability[key], previous.text == body {
                 let hits = previous.hits + 1
                 reportStability[key] = (body, hits, previous.stableSince)
-                if hits >= 3 && capturedAt - previous.stableSince >= 0.75 {
+                if hits >= 4 && capturedAt - previous.stableSince >= 1.0 {
                     stableReports.append(report)
                 }
             } else {
@@ -415,6 +415,23 @@ final class SampleHandler: RPBroadcastSampleHandler {
             let nickname = report["nickname"] as? String ?? ""
             let body = report["text"] as? String ?? ""
             let hash = reportHash(id: id, nickname: nickname, text: body)
+            // If an earlier OCR frame slipped through with a shorter prefix,
+            // upgrade that same player's queued report instead of creating a
+            // second, truncated ticket.
+            if let existingIndex = queue.firstIndex(where: {
+                ($0["status"] as? String ?? "unanswered") == "unanswered" &&
+                ($0["id"] as? String ?? "") == id &&
+                ($0["nickname"] as? String ?? "").caseInsensitiveCompare(nickname) == .orderedSame &&
+                {
+                    let oldText = ($0["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    return body.count > oldText.count && body.hasPrefix(oldText)
+                }()
+            }) {
+                queue[existingIndex]["text"] = body
+                queue[existingIndex]["confidence"] = report["confidence"]
+                knownHashes.insert(hash)
+                continue
+            }
             guard !handled.contains(where: { ($0["hash"] as? String) == hash }),
                   knownHashes.insert(hash).inserted else { continue }
             var item = report

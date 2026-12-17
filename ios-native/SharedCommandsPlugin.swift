@@ -184,21 +184,29 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
                 "frameCount": 0,
                 "lastFrameAt": 0,
                 "latestOCRText": "",
+                "latestOCRConfidence": 0,
                 "lastError": "",
+                "trackerEnabled": false,
+                "recordings": [],
                 "events": []
             ])
             return
         }
         let events = defaults.array(forKey: "gtiBroadcastOCRHistory") as? [[String: Any]] ?? []
+        let storedStatus = defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting"
+        let lastVideoFrameAt = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
+        let frameIsFresh = lastVideoFrameAt > 0 && Date().timeIntervalSince1970 - lastVideoFrameAt < 8
+        let effectiveStatus = storedStatus == "broadcasting" && !frameIsFresh ? "stale" : storedStatus
         call.resolve([
             "available": true,
-            "status": defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting",
+            "status": effectiveStatus,
             "frameCount": defaults.integer(forKey: "gtiBroadcastFrameCount"),
             "lastFrameAt": defaults.double(forKey: "gtiBroadcastLastFrameAt"),
+            "lastVideoFrameAt": lastVideoFrameAt,
             "latestOCRText": defaults.string(forKey: "gtiBroadcastLatestOCRText") ?? "",
             "latestOCRConfidence": defaults.double(forKey: "gtiBroadcastLatestOCRConfidence"),
             "lastError": defaults.string(forKey: "gtiBroadcastLastError") ?? "",
-            "trackerEnabled": defaults.bool(forKey: "gtiTrackerEnabled"),
+            "trackerEnabled": defaults.bool(forKey: "gtiTrackerEnabled") && effectiveStatus == "broadcasting",
             "recordings": defaults.array(forKey: "gtiScreenRecordings") as? [[String: Any]] ?? [],
             "events": events,
             "queue": defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []

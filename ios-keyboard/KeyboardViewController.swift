@@ -1,5 +1,6 @@
 
 import UIKit
+import ReplayKit
 
 final class KeyboardViewController: UIInputViewController {
     // BariStore provisions App Groups with the Apple Team ID appended.
@@ -19,6 +20,20 @@ final class KeyboardViewController: UIInputViewController {
             return base
         }
         return "\(base).\(teamID)"
+    }
+
+    private var broadcastExtensionIdentifier: String {
+        let bundleID = Bundle.main.bundleIdentifier ?? ""
+        let prefix = "com.gtiphonextools.app."
+        let components = bundleID.hasPrefix(prefix)
+            ? bundleID.dropFirst(prefix.count).split(separator: ".")
+            : []
+        if let teamID = components.first(where: {
+            $0.count == 10 && $0 == $0.uppercased() && $0.allSatisfy({ $0.isLetter || $0.isNumber })
+        }) {
+            return "com.gtiphonextools.app.\(teamID).broadcast"
+        }
+        return "com.gtiphonextools.app.broadcast"
     }
 
     private let categoryTabs: [(String, String)] = [
@@ -52,6 +67,8 @@ final class KeyboardViewController: UIInputViewController {
     private var lastSharedCommands = ""
     private var lastTrackerReport = ""
     private var trackerReport: [String: Any]?
+    private weak var videoRecordingButton: UIButton?
+    private weak var videoRecordingStatusLabel: UILabel?
     private var selectedMapCommand: String?
     private var mapCoordinateLabel: UILabel?
     private var mapInsertButton: UIButton?
@@ -130,6 +147,12 @@ final class KeyboardViewController: UIInputViewController {
             let storedLevel = defaults.integer(forKey: "adminLevel")
             let normalizedLevel = min(max(storedLevel == 0 ? 1 : storedLevel, 1), 5)
             let report = defaults.string(forKey: "trackerReport") ?? ""
+            let videoRecordingEnabled = defaults.bool(forKey: "gtiVideoRecordingEnabled")
+            let broadcastStatus = defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting"
+            let lastVideoFrameAt = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
+            let isBroadcastLive = broadcastStatus == "broadcasting" &&
+                Date().timeIntervalSince1970 - lastVideoFrameAt < 8
+            self.updateVideoRecordingUI(enabled: videoRecordingEnabled, live: isBroadcastLive)
             // Confirm to the host app that this keyboard extension read the
             // latest shared payload and settings from the App Group.
             let decodedCommands = commands.data(using: .utf8).flatMap {
@@ -218,6 +241,42 @@ final class KeyboardViewController: UIInputViewController {
         // Keep lastTrackerReport unchanged here. On the first timer tick,
         // a pre-existing App Group report must still count as a change so the
         // keyboard rebuilds and reveals its Tracker reply buttons.
+    }
+
+    private func updateVideoRecordingUI(enabled: Bool, live: Bool) {
+        videoRecordingButton?.setTitle(enabled ? "■ СТОП ВИДЕО" : "🎥 ВИДЕО REC", for: .normal)
+        videoRecordingButton?.backgroundColor = enabled
+            ? UIColor(red: 0.55, green: 0.08, blue: 0.12, alpha: 1)
+            : UIColor(red: 0.02, green: 0.27, blue: 0.56, alpha: 1)
+        videoRecordingStatusLabel?.text = enabled
+            ? (live ? "Видеозапись включена" : "Включено · нажми значок экрана")
+            : "Видео выключено"
+        videoRecordingStatusLabel?.textColor = enabled
+            ? UIColor(red: 0.45, green: 1, blue: 0.70, alpha: 1)
+            : UIColor(white: 0.78, alpha: 1)
+    }
+
+    private func toggleVideoRecording() {
+        guard FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) != nil,
+              let defaults = UserDefaults(suiteName: appGroup) else {
+            showKeyboardNotice("Общая папка GTIphoneXTools недоступна. Проверь подпись приложения и клавиатуры.")
+            return
+        }
+        let enabled = !defaults.bool(forKey: "gtiVideoRecordingEnabled")
+        defaults.set(enabled, forKey: "gtiVideoRecordingEnabled")
+        defaults.set(enabled ? "starting" : "stopping", forKey: "gtiRecordingStatus")
+        let status = defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting"
+        let lastFrame = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
+        let live = status == "broadcasting" && Date().timeIntervalSince1970 - lastFrame < 8
+        if enabled && !live {
+            // A video-only broadcast must not enable OCR.
+            defaults.set(false, forKey: "gtiTrackerEnabled")
+        }
+        defaults.synchronize()
+        updateVideoRecordingUI(enabled: enabled, live: live)
+        if enabled && !live {
+            showKeyboardNotice("Видеозапись подготовлена. Нажми значок трансляции слева и выбери GT Screen Tracker. Chat Tracker останется выключен.")
+        }
     }
 
     private func logSyncDiagnostic(_ message: String) {
@@ -361,6 +420,51 @@ final class KeyboardViewController: UIInputViewController {
         brand.layer.borderColor = UIColor(red: 0.07, green: 0.81, blue: 1.0, alpha: 1).cgColor
         brand.heightAnchor.constraint(equalToConstant: 21).isActive = true
         rootStack.addArrangedSubview(brand)
+
+        // Video saving is a separate user-controlled feature. The ReplayKit
+        // picker starts the system stream; the REC toggle only saves frames
+        // after the user explicitly enables it.
+        let videoRow = UIStackView()
+        videoRow.axis = .horizontal
+        videoRow.alignment = .center
+        videoRow.spacing = 6
+        videoRow.distribution = .fill
+        videoRow.heightAnchor.constraint(equalToConstant: 23).isActive = true
+
+        let broadcastPicker = RPSystemBroadcastPickerView(frame: .zero)
+        broadcastPicker.preferredExtension = broadcastExtensionIdentifier
+        broadcastPicker.showsMicrophoneButton = false
+        broadcastPicker.tintColor = UIColor(red: 0.02, green: 0.86, blue: 1, alpha: 1)
+        broadcastPicker.backgroundColor = UIColor(red: 0.015, green: 0.20, blue: 0.42, alpha: 1)
+        broadcastPicker.layer.cornerRadius = 7
+        broadcastPicker.layer.borderWidth = 1
+        broadcastPicker.layer.borderColor = UIColor(red: 0.02, green: 0.86, blue: 1, alpha: 1).cgColor
+        broadcastPicker.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            broadcastPicker.widthAnchor.constraint(equalToConstant: 28),
+            broadcastPicker.heightAnchor.constraint(equalToConstant: 22)
+        ])
+        videoRow.addArrangedSubview(broadcastPicker)
+
+        let videoButton = makeKey("🎥 ВИДЕО REC", special: true) { [weak self] in
+            self?.toggleVideoRecording()
+        }
+        videoButton.titleLabel?.font = .systemFont(ofSize: 9, weight: .heavy)
+        videoButton.heightAnchor.constraint(equalToConstant: 22).isActive = true
+        videoButton.widthAnchor.constraint(equalToConstant: 92).isActive = true
+        self.videoRecordingButton = videoButton
+        videoRow.addArrangedSubview(videoButton)
+
+        let videoStatus = UILabel()
+        videoStatus.text = "Видео выключено"
+        videoStatus.textColor = UIColor(white: 0.78, alpha: 1)
+        videoStatus.font = .systemFont(ofSize: 9, weight: .medium)
+        videoStatus.adjustsFontSizeToFitWidth = true
+        videoStatus.minimumScaleFactor = 0.75
+        videoStatus.textAlignment = .left
+        self.videoRecordingStatusLabel = videoStatus
+        videoRow.addArrangedSubview(videoStatus)
+        rootStack.addArrangedSubview(videoRow)
 
         let tabsScroll = UIScrollView()
         tabsScroll.showsHorizontalScrollIndicator = false

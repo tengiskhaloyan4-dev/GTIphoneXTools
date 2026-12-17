@@ -1,5 +1,6 @@
 
 import UIKit
+import ReplayKit
 
 final class KeyboardViewController: UIInputViewController {
     // BariStore provisions App Groups with the Apple Team ID appended.
@@ -19,6 +20,22 @@ final class KeyboardViewController: UIInputViewController {
             return base
         }
         return "\(base).\(teamID)"
+    }
+
+    private var broadcastExtensionIdentifier: String {
+        let bundleID = Bundle.main.bundleIdentifier ?? ""
+        let prefix = "com.gtiphonextools.app."
+        let components = bundleID.hasPrefix(prefix)
+            ? bundleID.dropFirst(prefix.count).split(separator: ".")
+            : []
+        if let teamID = components.first(where: { component in
+            component.count == 10 &&
+            component == component.uppercased() &&
+            component.allSatisfy({ $0.isLetter || $0.isNumber })
+        }) {
+            return "com.gtiphonextools.app.\(teamID).broadcast"
+        }
+        return "com.gtiphonextools.app.broadcast"
     }
 
     private let categoryTabs: [(String, String)] = [
@@ -513,26 +530,35 @@ final class KeyboardViewController: UIInputViewController {
             let liveStatus = recordingDefaults?.string(forKey: "gtiBroadcastStatus") ?? "waiting"
             let lastVideoFrame = recordingDefaults?.double(forKey: "gtiBroadcastLastVideoFrameAt") ?? 0
             let isRecording = liveStatus == "broadcasting" && Date().timeIntervalSince1970 - lastVideoFrame < 8
-            let recordButton = makeKey(isRecording ? "● ЗАПИСЬ АКТИВНА" : "● REC · ЗАПУСТИТЬ", special: true) {
-                guard let defaults = UserDefaults(suiteName: self.appGroup) else { return }
-                if isRecording {
-                    defaults.set(true, forKey: "gtiTrackerEnabled")
-                } else {
-                    defaults.set(true, forKey: "gtiBroadcastStartRequested")
-                }
-                defaults.synchronize()
-                let feedback = UINotificationFeedbackGenerator()
-                feedback.notificationOccurred(.success)
-                if !isRecording {
-                    self.showKeyboardNotice("Запрос отправлен. Открой GTIphoneXTools — приложение предложит запустить запись и Chat Tracker.")
-                }
-            }
-            recordButton.titleLabel?.font = .systemFont(ofSize: 11, weight: .heavy)
-            recordButton.backgroundColor = UIColor(red: 0.015, green: 0.20, blue: 0.42, alpha: 1)
-            recordButton.layer.borderColor = UIColor(red: 0.02, green: 0.86, blue: 1, alpha: 1).cgColor
-            recordButton.layer.borderWidth = 1.5
-            recordButton.heightAnchor.constraint(equalToConstant: 30).isActive = true
-            stack.addArrangedSubview(recordButton)
+            let recordRow = UIStackView()
+            recordRow.axis = .horizontal
+            recordRow.alignment = .center
+            recordRow.distribution = .equalCentering
+            recordRow.spacing = 8
+            recordRow.heightAnchor.constraint(equalToConstant: 30).isActive = true
+
+            let recordLabel = UILabel()
+            recordLabel.text = isRecording ? "● ЗАПИСЬ И ТРЕКЕР АКТИВНЫ" : "● ЗАПИСЬ ЭКРАНА + ТРЕКЕР"
+            recordLabel.textColor = UIColor(red: 1, green: 0.36, blue: 0.42, alpha: 1)
+            recordLabel.font = .systemFont(ofSize: 10, weight: .heavy)
+            recordLabel.adjustsFontSizeToFitWidth = true
+            recordLabel.minimumScaleFactor = 0.75
+            recordRow.addArrangedSubview(recordLabel)
+
+            let recordingPicker = RPSystemBroadcastPickerView(frame: .zero)
+            recordingPicker.preferredExtension = broadcastExtensionIdentifier
+            recordingPicker.showsMicrophoneButton = false
+            recordingPicker.translatesAutoresizingMaskIntoConstraints = false
+            recordingPicker.backgroundColor = UIColor(red: 0.34, green: 0.035, blue: 0.09, alpha: 1)
+            recordingPicker.layer.cornerRadius = 8
+            recordingPicker.layer.borderWidth = 1.5
+            recordingPicker.layer.borderColor = UIColor(red: 1, green: 0.18, blue: 0.30, alpha: 1).cgColor
+            NSLayoutConstraint.activate([
+                recordingPicker.widthAnchor.constraint(equalToConstant: 48),
+                recordingPicker.heightAnchor.constraint(equalToConstant: 28)
+            ])
+            recordRow.addArrangedSubview(recordingPicker)
+            stack.addArrangedSubview(recordRow)
 
             if let report = trackerReport,
                let playerID = report["id"] as? String,

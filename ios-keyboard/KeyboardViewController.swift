@@ -152,6 +152,7 @@ final class KeyboardViewController: UIInputViewController {
             let storedLevel = defaults.integer(forKey: "adminLevel")
             let normalizedLevel = min(max(storedLevel == 0 ? 1 : storedLevel, 1), 5)
             let report = self.latestTrackerReportPayload(from: defaults)
+            let trackerVersion = defaults.string(forKey: "trackerSyncVersion") ?? ""
             let videoRecordingEnabled = defaults.bool(forKey: "gtiVideoRecordingEnabled")
             let broadcastStatus = defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting"
             let lastVideoFrameAt = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
@@ -216,6 +217,16 @@ final class KeyboardViewController: UIInputViewController {
             if reportChanged {
                 self.lastTrackerReport = report
                 self.trackerReport = self.decodeTrackerReport(report)
+            }
+
+            // Acknowledge only after this keyboard instance has read the
+            // current Tracker payload from the shared App Group.
+            if !trackerVersion.isEmpty,
+               defaults.string(forKey: "keyboardTrackerAckVersion") != trackerVersion {
+                defaults.set(trackerVersion, forKey: "keyboardTrackerAckVersion")
+                defaults.set(Date().timeIntervalSince1970, forKey: "keyboardTrackerLastReadAt")
+                defaults.set(self.trackerReport?["id"] as? String ?? "", forKey: "keyboardTrackerLastReadReportID")
+                defaults.synchronize()
             }
 
             let normalizedHeight = min(

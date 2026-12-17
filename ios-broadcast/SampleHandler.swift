@@ -185,7 +185,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
             let nickname = String(line[nickRange])
             let playerID = String(line[idRange])
             let body = String(line[bodyRange]).trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !body.isEmpty else { continue }
+            guard let numericPlayerID = Int(playerID), numericPlayerID > 0,
+                  !body.isEmpty else { continue }
             parsedReport = ["nickname": nickname, "id": playerID, "text": body, "createdAt": capturedAt]
             parsedConfidence = entry.confidence
             break

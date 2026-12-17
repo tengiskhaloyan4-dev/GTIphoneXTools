@@ -196,7 +196,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 recordings.append([
                     "fileName": url.lastPathComponent,
                     "createdAt": startedAt,
-                    "duration": max(0, Date().timeIntervalSince1970 - self.recordingStartedAt),
+                    "duration": max(0, Date().timeIntervalSince1970 - startedAt),
                     "fileSize": fileSize
                 ])
                 defaults.set(recordings.sorted { ($0["createdAt"] as? Double ?? 0) > ($1["createdAt"] as? Double ?? 0) }, forKey: "gtiScreenRecordings")

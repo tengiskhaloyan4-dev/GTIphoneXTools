@@ -2810,9 +2810,50 @@ async function applyLevel(){
 }
 
 
-const GTI_LANGUAGES=[['ru','Русский'],['en','English'],['de','Deutsch'],['fr','Français'],['es','Español'],['it','Italiano'],['pt','Português'],['nl','Nederlands'],['pl','Polski'],['uk','Українська'],['tr','Türkçe'],['ar','العربية'],['zh-CN','中文 (简体)'],['zh-TW','中文 (繁體)'],['ja','日本語'],['ko','한국어'],['hi','हिन्दी'],['bn','বাংলা'],['id','Bahasa Indonesia'],['ms','Bahasa Melayu'],['th','ไทย'],['vi','Tiếng Việt'],['sv','Svenska'],['no','Norsk'],['da','Dansk'],['fi','Suomi'],['el','Ελληνικά'],['cs','Čeština'],['sk','Slovenčina'],['hu','Magyar'],['ro','Română'],['bg','Български'],['sr','Српски'],['hr','Hrvatski'],['sl','Slovenščina'],['he','עברית'],['fa','فارسی'],['ur','اردو'],['sw','Kiswahili'],['af','Afrikaans'],['ca','Català'],['et','Eesti'],['lv','Latviešu'],['lt','Lietuvių'],['is','Íslenska'],['ga','Gaeilge'],['cy','Cymraeg'],['eu','Euskara'],['gl','Galego'],['az','Azərbaycanca'],['kk','Қазақша'],['uz','Oʻzbekcha'],['hy','Հայերեն'],['ka','ქართული'],['mk','Македонски'],['sq','Shqip'],['mt','Malti'],['fil','Filipino'],['ta','தமிழ்'],['te','తెలుగు'],['ml','മലയാളം'],['mr','मराठी'],['gu','ગુજરાતી'],['pa','ਪੰਜਾਬੀ'],['ne','नेपाली'],['si','සිංහල'],['my','မြန်မာ'],['km','ខ្មែរ'],['lo','ລາວ'],['mn','Монгол']];
-function applyLanguagePreference(){const code=localStorage.getItem('gtiLanguage')||'ru';const label=GTI_LANGUAGES.find(x=>x[0]===code)?.[1]||code;const value=document.getElementById('languageSettingValue');if(value)value.textContent=label+'　›';document.documentElement.lang=code;}
-function openLanguagePicker(){const box=showCommandModal('🌐 Язык приложения','Выбери язык интерфейса. Полные переводы для каждого языка будут добавляться отдельными пакетами.');const select=document.createElement('select');select.style.cssText='width:100%;margin-top:12px;padding:13px;border-radius:12px;background:#071619;color:#fff;border:1px solid #00f0df';GTI_LANGUAGES.forEach(([code,label])=>{const o=document.createElement('option');o.value=code;o.textContent=label;if(code===(localStorage.getItem('gtiLanguage')||'ru'))o.selected=true;select.appendChild(o)});box.appendChild(select);modalButtons(box,[{text:'Отмена',action:closeCommandModal},{text:'Сохранить',primary:true,action:()=>{localStorage.setItem('gtiLanguage',select.value);applyLanguagePreference();closeCommandModal();showMessage('Язык сохранён. Полный перевод выбранного языка будет доступен после добавления языкового пакета.')}}]);}
+const GTI_LANGUAGES=[['ru','Русский'],['en','English'],['de','Deutsch']];
+const GTI_TRANSLATIONS={
+ en:{
+  'Главная':'Home','Профиль':'Profile','Обновления':'Updates','Настройки':'Settings','Уведомления':'Notifications','Тёмная тема':'Dark theme','Показать индикатор чат-трекера':'Show Chat Tracker indicator','Настроить чат-трекер':'Configure Chat Tracker','Синхронизировать клавиатуру':'Sync keyboard','Размер клавиатуры':'Keyboard size','Актуальный уровень администрации':'Current admin level','Язык приложения':'App language','О приложении':'About','Проверить обновления':'Check for updates','Очистить данные':'Clear data','Выйти из аккаунта':'Log out','Обычные команды':'Ordinary commands','Администрация':'Administration','Наказания':'Punishments','Телепорт':'Teleport','Трекер':'Tracker','Системная клавиатура':'System keyboard','Мои записи':'My recordings','Сохранить настройки':'Save settings','Проверить распознавание':'Test recognition','Открыть мои записи':'Open my recordings','Включить запись экрана и Chat Tracker':'Start screen recording and Chat Tracker','Запись экрана и Chat Tracker используют одну системную трансляцию ReplayKit. После подтверждения iOS видео сохраняется в приложении, а OCR анализирует кадры параллельно.':'Screen recording and Chat Tracker use one ReplayKit broadcast. After iOS confirmation, video is saved in the app while OCR analyses frames.','Язык интерфейса применён.':'Interface language applied.'
+ },
+ de:{
+  'Главная':'Startseite','Профиль':'Profil','Обновления':'Updates','Настройки':'Einstellungen','Уведомления':'Mitteilungen','Тёмная тема':'Dunkles Design','Показать индикатор чат-трекера':'Chat-Tracker-Anzeige zeigen','Настроить чат-трекер':'Chat Tracker einstellen','Синхронизировать клавиатуру':'Tastatur synchronisieren','Размер клавиатуры':'Tastaturgröße','Актуальный уровень администрации':'Aktuelle Admin-Stufe','Язык приложения':'App-Sprache','О приложении':'Über die App','Проверить обновления':'Nach Updates suchen','Очистить данные':'Daten löschen','Выйти из аккаунта':'Abmelden','Обычные команды':'Normale Befehle','Администрация':'Administration','Наказания':'Strafen','Телепорт':'Teleport','Трекер':'Tracker','Системная клавиатура':'Systemtastatur','Мои записи':'Meine Aufnahmen','Сохранить настройки':'Einstellungen speichern','Проверить распознавание':'Erkennung testen','Открыть мои записи':'Meine Aufnahmen öffnen','Включить запись экрана и Chat Tracker':'Bildschirmaufnahme und Chat Tracker starten','Запись экрана и Chat Tracker используют одну системную трансляцию ReplayKit. После подтверждения iOS видео сохраняется в приложении, а OCR анализирует кадры параллельно.':'Bildschirmaufnahme und Chat Tracker verwenden denselben ReplayKit-Stream. Nach der iOS-Bestätigung wird das Video in der App gespeichert, während OCR die Bilder analysiert.','Язык интерфейса применён.':'App-Sprache wurde angewendet.'
+ }
+};
+const GTI_ORIGINAL_TEXT=new WeakMap();
+function translateAppText(root=document.body){
+ const code=localStorage.getItem('gtiLanguage')||'ru';
+ const dictionary=GTI_TRANSLATIONS[code]||{};
+ const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+ let node;
+ while((node=walker.nextNode())){
+  const parent=node.parentElement;
+  if(!parent||['SCRIPT','STYLE','TEXTAREA','INPUT'].includes(parent.tagName)||parent.closest('[data-no-translate]'))continue;
+  if(!GTI_ORIGINAL_TEXT.has(node))GTI_ORIGINAL_TEXT.set(node,node.nodeValue);
+  const original=GTI_ORIGINAL_TEXT.get(node);
+  const trimmed=original.trim();
+  if(!trimmed)continue;
+  const translated=dictionary[trimmed]||trimmed;
+  if(node.nodeValue!==original.replace(trimmed,translated))node.nodeValue=original.replace(trimmed,translated);
+ }
+}
+function applyLanguagePreference(){
+ const code=localStorage.getItem('gtiLanguage')||'ru';
+ const label=GTI_LANGUAGES.find(x=>x[0]===code)?.[1]||'Русский';
+ const value=document.getElementById('languageSettingValue');if(value)value.textContent=label+'　›';
+ document.documentElement.lang=code;
+ translateAppText();
+ if(!window.gtiTranslationObserver&&document.body){
+  window.gtiTranslationObserver=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===Node.ELEMENT_NODE)translateAppText(node);else if(node.nodeType===Node.TEXT_NODE)translateAppText(node.parentElement||document.body);})));
+  window.gtiTranslationObserver.observe(document.body,{childList:true,subtree:true});
+ }
+}
+function openLanguagePicker(){
+ const box=showCommandModal('🌐 Язык приложения','Выбери один из языков с готовым переводом интерфейса.');
+ const select=document.createElement('select');select.style.cssText='width:100%;margin-top:12px;padding:13px;border-radius:12px;background:#071619;color:#fff;border:1px solid #00f0df';
+ GTI_LANGUAGES.forEach(([code,label])=>{const o=document.createElement('option');o.value=code;o.textContent=label;if(code===(localStorage.getItem('gtiLanguage')||'ru'))o.selected=true;select.appendChild(o)});
+ box.appendChild(select);
+ modalButtons(box,[{text:'Отмена',action:closeCommandModal},{text:'Сохранить',primary:true,action:()=>{localStorage.setItem('gtiLanguage',select.value);applyLanguagePreference();closeCommandModal();showMessage('Язык интерфейса применён.');}}]);
+}
 function applyDarkTheme(enabled){document.body.classList.toggle('gti-light-theme',!enabled);localStorage.setItem('gtiDarkTheme',enabled?'1':'0');const sw=document.getElementById('darkThemeSwitch');if(sw)sw.classList.toggle('on',enabled);}
 function toggleDarkTheme(){applyDarkTheme(document.body.classList.contains('gti-light-theme'));}
 async function toggleNotifications(){const sw=document.getElementById('notificationsSwitch');if(localStorage.getItem('gtiNotifications')==='1'){localStorage.setItem('gtiNotifications','0');if(sw)sw.classList.remove('on');showMessage('Уведомления приложения выключены.');return;}try{const native=window.Capacitor?.Plugins?.SharedCommands;if(!native?.requestAppNotifications){showMessage('Системный модуль уведомлений недоступен в этой сборке.');return;}const result=await native.requestAppNotifications();const ok=result?.authorized===true;localStorage.setItem('gtiNotifications',ok?'1':'0');if(sw)sw.classList.toggle('on',ok);showMessage(ok?'Разрешение на уведомления выдано.':'Уведомления запрещены в настройках iPhone.');}catch(e){showMessage('Не удалось запросить разрешение уведомлений: '+(e.message||'ошибка'));}}

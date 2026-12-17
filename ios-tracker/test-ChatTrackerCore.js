@@ -10,7 +10,7 @@ assert.deepEqual(
   "Grand Mobile report feed Nickname[ID] : text format must be detected"
 );
 assert.deepEqual(
-  core.parseReportText("обычный текст без ID\\nPlayer_Two[524] : Застрял в текстурах"),
+  core.parseReportText("обычный текст без ID\nPlayer_Two[524] : Застрял в текстурах"),
   { nickname: "Player_Two", id: "524", text: "Застрял в текстурах" },
   "OCR frames with multiple lines must parse a report line"
 );

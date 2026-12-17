@@ -231,15 +231,9 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
 
-        // Do not overwrite lastSharedCommands here. The watcher must compare
-        // the App Group payload against the last rendered payload and rebuild
-        // the keyboard when commands were saved while the extension was hidden.
-
-        let report = UserDefaults(suiteName: appGroup)?
-            .string(forKey: "trackerReport") ?? ""
-
-        lastTrackerReport = report
-        trackerReport = decodeTrackerReport(report)
+        // Keep lastTrackerReport unchanged here. On the first timer tick,
+        // a pre-existing App Group report must still count as a change so the
+        // keyboard rebuilds and reveals its Tracker reply buttons.
     }
 
     private func logSyncDiagnostic(_ message: String) {

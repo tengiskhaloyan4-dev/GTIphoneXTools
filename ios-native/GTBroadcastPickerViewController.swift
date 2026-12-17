@@ -16,7 +16,7 @@ final class GTBroadcastPickerViewController: UIViewController {
         title.numberOfLines = 0
 
         let hint = UILabel()
-        hint.text = "Нажми системную кнопку трансляции ниже и выбери GT Screen Tracker. После запуска вернись в Grand Mobile RP. iOS покажет системный индикатор активной трансляции."
+        hint.text = "Нажми системную кнопку трансляции ниже и выбери GT Screen Tracker. После подтверждения iOS Chat Tracker включится автоматически, а экран будет записываться в видеофайл. Останови трансляцию системным индикатором — видео появится в разделе «Мои записи»."
         hint.font = .systemFont(ofSize: 14)
         hint.textColor = .secondaryLabel
         hint.textAlignment = .center

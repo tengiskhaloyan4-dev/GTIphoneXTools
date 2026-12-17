@@ -14,10 +14,40 @@ assert.deepEqual(
   { nickname: "Player_Two", id: "524", text: "Застрял в текстурах" },
   "OCR frames with multiple lines must parse a report line"
 );
+assert.deepEqual(
+  core.parseReportText("Ivan_Ivanov[512]\nПомогите, я застрял!"),
+  { nickname: "Ivan_Ivanov", id: "512", text: "Помогите, я застрял!" },
+  "OCR may split the player header and report body into adjacent lines"
+);
+assert.deepEqual(
+  core.parseReportText("Ivan_Ivanov[512] : …"),
+  { nickname: "Ivan_Ivanov", id: "512", text: "…" },
+  "a short but non-empty report body must not be discarded"
+);
+assert.deepEqual(
+  core.parseReportTexts("Ivan_Ivanov[255]: Помогите\ndjdgsusfaksb[256]: Нужна помощь\nPlayer-03[257]: Застрял\nXy.z[258]: !"),
+  [
+    { nickname: "Ivan_Ivanov", id: "255", text: "Помогите" },
+    { nickname: "djdgsusfaksb", id: "256", text: "Нужна помощь" },
+    { nickname: "Player-03", id: "257", text: "Застрял" },
+    { nickname: "Xy.z", id: "258", text: "!" }
+  ],
+  "all visible reports and varied nicknames must be detected in visual order"
+);
+assert.deepEqual(
+  core.parseReportTexts("Ivan_Ivanov[255]\nПомогите\ndjdgsusfaksb[256]\nНужна помощь").map(x => x.id),
+  ["255", "256"],
+  "multiple OCR-split report headers must be parsed"
+);
+
 assert.equal(core.parseReportText("репорт 523: помогите"), null, "loose ID-only text must be rejected");
 assert.equal(core.parseReportText("Fake_Player[0] : тестовый репорт"), null, "zero player IDs must be rejected");
 assert.equal(core.enqueueReport([], { id: "0", nickname: "Fake_Player", text: "тест" }).added, false,
   "zero player IDs must never enter the unanswered queue");
+assert.equal(core.enqueueReport([], { id: "255", nickname: "djdgsusfaksb", text: "Помогите" }).added, true,
+  "arbitrary valid player nicknames must enter the queue");
+assert.equal(core.enqueueReport([], { id: "256", nickname: "Player-03", text: "Помогите" }).added, true,
+  "nicknames containing game separators must enter the queue");
 assert.equal(core.reportHash(parsed), core.reportHash({ ...parsed, text: "ПОМОГИТЕ!" }), "report hash normalizes case and punctuation");
 assert.notEqual(core.reportHash(parsed), core.reportHash({ ...parsed, text: "Другая просьба" }));
 
@@ -54,7 +84,7 @@ assert.equal(answered.report.answerEvidence, "manual-confirmation");
 
 const badOCR = core.classifyOCRConfidence({
   nickname: "Ivan_Ivanov", id: "523", text: "Помогите",
-  nicknameConfidence: 0.99, idConfidence: 0.90, textConfidence: 0.99
+  nicknameConfidence: 0.99, idConfidence: 0.60, textConfidence: 0.99
 }, "maximum");
 assert.equal(badOCR.accepted, false);
 

@@ -28,10 +28,8 @@ final class KeyboardViewController: UIInputViewController {
         let components = bundleID.hasPrefix(prefix)
             ? bundleID.dropFirst(prefix.count).split(separator: ".")
             : []
-        if let teamID = components.first(where: { component in
-            component.count == 10 &&
-            component == component.uppercased() &&
-            component.allSatisfy({ $0.isLetter || $0.isNumber })
+        if let teamID = components.first(where: {
+            $0.count == 10 && $0 == $0.uppercased() && $0.allSatisfy({ $0.isLetter || $0.isNumber })
         }) {
             return "com.gtiphonextools.app.\(teamID).broadcast"
         }
@@ -69,7 +67,9 @@ final class KeyboardViewController: UIInputViewController {
     private var lastSharedCommands = ""
     private var lastTrackerReport = ""
     private var trackerReport: [String: Any]?
-    private weak var trackerRecordingLabel: UILabel?
+    private weak var videoRecordingButton: UIButton?
+    private weak var videoRecordingStatusLabel: UILabel?
+    private weak var broadcastPickerView: RPSystemBroadcastPickerView?
     private var selectedMapCommand: String?
     private var mapCoordinateLabel: UILabel?
     private var mapInsertButton: UIButton?
@@ -148,22 +148,12 @@ final class KeyboardViewController: UIInputViewController {
             let storedLevel = defaults.integer(forKey: "adminLevel")
             let normalizedLevel = min(max(storedLevel == 0 ? 1 : storedLevel, 1), 5)
             let report = defaults.string(forKey: "trackerReport") ?? ""
+            let videoRecordingEnabled = defaults.bool(forKey: "gtiVideoRecordingEnabled")
             let broadcastStatus = defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting"
-            let recordingStatus = defaults.string(forKey: "gtiRecordingStatus") ?? "waiting"
             let lastVideoFrameAt = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
             let isBroadcastLive = broadcastStatus == "broadcasting" &&
                 Date().timeIntervalSince1970 - lastVideoFrameAt < 8
-            let trackerEnabled = defaults.bool(forKey: "gtiTrackerEnabled")
-            if isBroadcastLive && recordingStatus == "failed" {
-                self.trackerRecordingLabel?.text = "⚠ ВИДЕО НЕ СОХРАНЯЕТСЯ"
-            } else if isBroadcastLive {
-                self.trackerRecordingLabel?.text = trackerEnabled
-                    ? "● ЗАПИСЬ И ТРЕКЕР АКТИВНЫ"
-                    : "● ЗАПИСЬ АКТИВНА · OCR ВЫКЛ"
-            } else {
-                self.trackerRecordingLabel?.text = "REC · ЗАПУСТИТЬ ЗАПИСЬ И ТРЕКЕР"
-            }
-
+            self.updateVideoRecordingUI(enabled: videoRecordingEnabled, live: isBroadcastLive)
             // Confirm to the host app that this keyboard extension read the
             // latest shared payload and settings from the App Group.
             let decodedCommands = commands.data(using: .utf8).flatMap {
@@ -249,15 +239,64 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
 
-        // Do not overwrite lastSharedCommands here. The watcher must compare
-        // the App Group payload against the last rendered payload and rebuild
-        // the keyboard when commands were saved while the extension was hidden.
+        // Keep lastTrackerReport unchanged here. On the first timer tick,
+        // a pre-existing App Group report must still count as a change so the
+        // keyboard rebuilds and reveals its Tracker reply buttons.
+    }
 
-        let report = UserDefaults(suiteName: appGroup)?
-            .string(forKey: "trackerReport") ?? ""
+    private func updateVideoRecordingUI(enabled: Bool, live: Bool) {
+        videoRecordingButton?.setTitle(enabled ? "■ СТОП ВИДЕО" : "🎥 ВИДЕО REC", for: .normal)
+        videoRecordingButton?.backgroundColor = enabled
+            ? UIColor(red: 0.55, green: 0.08, blue: 0.12, alpha: 1)
+            : UIColor(red: 0.02, green: 0.27, blue: 0.56, alpha: 1)
+        videoRecordingStatusLabel?.text = enabled
+            ? (live ? "Видеозапись включена" : "Включено · нажми значок экрана")
+            : "Видео выключено"
+        videoRecordingStatusLabel?.textColor = enabled
+            ? UIColor(red: 0.45, green: 1, blue: 0.70, alpha: 1)
+            : UIColor(white: 0.78, alpha: 1)
+    }
 
-        lastTrackerReport = report
-        trackerReport = decodeTrackerReport(report)
+    private func toggleVideoRecording() {
+        guard FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) != nil,
+              let defaults = UserDefaults(suiteName: appGroup) else {
+            showKeyboardNotice("Общая папка GTIphoneXTools недоступна. Проверь подпись приложения и клавиатуры.")
+            return
+        }
+        let enabled = !defaults.bool(forKey: "gtiVideoRecordingEnabled")
+        defaults.set(enabled, forKey: "gtiVideoRecordingEnabled")
+        defaults.set(enabled ? "starting" : "stopping", forKey: "gtiRecordingStatus")
+        let status = defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting"
+        let lastFrame = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
+        let live = status == "broadcasting" && Date().timeIntervalSince1970 - lastFrame < 8
+        if enabled && !live {
+            // A video-only broadcast must not enable OCR.
+            defaults.set(false, forKey: "gtiTrackerEnabled")
+        }
+        defaults.synchronize()
+        updateVideoRecordingUI(enabled: enabled, live: live)
+        if enabled && !live {
+            // This REC tap is an explicit user action: open Apple's confirmation.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+                guard let picker = self?.broadcastPickerView,
+                      self?.triggerBroadcastPicker(in: picker) == true else {
+                    self?.showKeyboardNotice("Нажми значок трансляции и выбери GT Screen Tracker.")
+                    return
+                }
+                self?.showKeyboardNotice("Подтверди запуск GT Screen Tracker в iOS. Видео будет сохраняться, Chat Tracker останется выключен.")
+            }
+        }
+    }
+
+    private func triggerBroadcastPicker(in view: UIView) -> Bool {
+        if let button = view as? UIButton {
+            button.sendActions(for: .touchUpInside)
+            return true
+        }
+        for child in view.subviews {
+            if triggerBroadcastPicker(in: child) { return true }
+        }
+        return false
     }
 
     private func logSyncDiagnostic(_ message: String) {
@@ -304,9 +343,9 @@ final class KeyboardViewController: UIInputViewController {
               let numericID = Int(id),
               numericID > 0,
               let nickname = object["nickname"] as? String,
-              nickname.count >= 2,
-              nickname.count <= 24,
-              nickname.range(of: #"^[\p{L}\p{N}_]+$"#, options: .regularExpression) != nil,
+              nickname.count >= 1,
+              nickname.count <= 32,
+              nickname.range(of: #"^[\p{L}\p{N}_.-]+$"#, options: .regularExpression) != nil,
               let rawText = object["text"] as? String else {
             return nil
         }
@@ -323,10 +362,6 @@ final class KeyboardViewController: UIInputViewController {
         let alert = UIAlertController(title: "GTIphoneXTools", message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "Понятно", style: .default))
         present(alert, animated: true)
-    }
-
-    private func insertTrackerCommand(_ command: String) {
-        textDocumentProxy.insertText(command)
     }
 
     private func savedObject() -> [String: [[String: Any]]] {
@@ -350,9 +385,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func savedCommands() -> [[String: Any]] {
-        // Quick replies now live inside Tracker and are only shown when
-        // there is a real unanswered report. Keep the shared JSON key
-        // "replies" for backward compatibility with saved user data.
+        // Quick replies are stored under "replies" but shown inside the Tracker tab.
         let storageKey = selectedCategory == "tracker" ? "replies" : selectedCategory
         let items = savedObject()[storageKey] ?? []
         guard ["admin", "punishment", "famwar"].contains(selectedCategory) else {
@@ -361,8 +394,9 @@ final class KeyboardViewController: UIInputViewController {
         // Commands without a configured minimum level remain available from
         // level 1 for compatibility; new buttons always save an explicit level.
         return items.filter { item in
-            let minimumLevel = item["minlevel"] as? Int ?? 1
-            return minimumLevel >= 1 && minimumLevel <= adminLevel
+            let storedMinimumLevel = item["minlevel"] as? Int ?? 1
+            let minimumLevel = (1...5).contains(storedMinimumLevel) ? storedMinimumLevel : 1
+            return minimumLevel <= adminLevel
         }
     }
 
@@ -374,32 +408,27 @@ final class KeyboardViewController: UIInputViewController {
             $0.removeFromSuperview()
         }
 
-        let stack = UIStackView()
-        stack.axis = .vertical
-        stack.spacing = 2
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
+        // Keep the brand and category tabs fixed in place.
+        // The content below scrolls inside the 225 px keyboard so Tracker and
+        // Teleport controls are not clipped by their taller panels.
+        let rootStack = UIStackView()
+        rootStack.axis = .vertical
+        rootStack.spacing = 2
+        rootStack.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(rootStack)
 
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(
-                equalTo: view.leadingAnchor, constant: 0
-            ),
-            stack.trailingAnchor.constraint(
-                equalTo: view.trailingAnchor, constant: 0
-            ),
-            stack.topAnchor.constraint(
-                equalTo: view.topAnchor, constant: 0
-            ),
-            stack.bottomAnchor.constraint(
-                equalTo: view.bottomAnchor, constant: -3
-            )
+            rootStack.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            rootStack.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            rootStack.topAnchor.constraint(equalTo: view.topAnchor),
+            rootStack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -3)
         ])
 
         // Keep the custom keyboard UI below the host app's input bar.
         // This top breathing space matches the user's marked red boundary.
         let topSpacer = UIView()
         topSpacer.heightAnchor.constraint(equalToConstant: 0).isActive = true
-        stack.addArrangedSubview(topSpacer)
+        rootStack.addArrangedSubview(topSpacer)
 
         let brandTitle = "[👑 GTIphoneXTools ур. \(adminLevel)]"
         let brand = makeKey(brandTitle, special: true) { }
@@ -410,16 +439,62 @@ final class KeyboardViewController: UIInputViewController {
         brand.layer.borderWidth = 2
         brand.layer.borderColor = UIColor(red: 0.07, green: 0.81, blue: 1.0, alpha: 1).cgColor
         brand.heightAnchor.constraint(equalToConstant: 21).isActive = true
-        stack.addArrangedSubview(brand)
+        rootStack.addArrangedSubview(brand)
+
+        // Video saving is a separate user-controlled feature. The ReplayKit
+        // picker starts the system stream; the REC toggle only saves frames
+        // after the user explicitly enables it.
+        let videoRow = UIStackView()
+        videoRow.axis = .horizontal
+        videoRow.alignment = .center
+        videoRow.spacing = 6
+        videoRow.distribution = .fill
+        videoRow.heightAnchor.constraint(equalToConstant: 23).isActive = true
+
+        let broadcastPicker = RPSystemBroadcastPickerView(frame: .zero)
+        broadcastPicker.preferredExtension = broadcastExtensionIdentifier
+        broadcastPicker.showsMicrophoneButton = false
+        self.broadcastPickerView = broadcastPicker
+        broadcastPicker.tintColor = UIColor(red: 0.02, green: 0.86, blue: 1, alpha: 1)
+        broadcastPicker.backgroundColor = UIColor(red: 0.015, green: 0.20, blue: 0.42, alpha: 1)
+        broadcastPicker.layer.cornerRadius = 7
+        broadcastPicker.layer.borderWidth = 1
+        broadcastPicker.layer.borderColor = UIColor(red: 0.02, green: 0.86, blue: 1, alpha: 1).cgColor
+        broadcastPicker.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            broadcastPicker.widthAnchor.constraint(equalToConstant: 28),
+            broadcastPicker.heightAnchor.constraint(equalToConstant: 22)
+        ])
+        videoRow.addArrangedSubview(broadcastPicker)
+
+        let videoButton = makeKey("🎥 ВИДЕО REC", special: true) { [weak self] in
+            self?.toggleVideoRecording()
+        }
+        videoButton.titleLabel?.font = .systemFont(ofSize: 9, weight: .heavy)
+        videoButton.heightAnchor.constraint(equalToConstant: 22).isActive = true
+        videoButton.widthAnchor.constraint(equalToConstant: 92).isActive = true
+        self.videoRecordingButton = videoButton
+        videoRow.addArrangedSubview(videoButton)
+
+        let videoStatus = UILabel()
+        videoStatus.text = "Видео выключено"
+        videoStatus.textColor = UIColor(white: 0.78, alpha: 1)
+        videoStatus.font = .systemFont(ofSize: 9, weight: .medium)
+        videoStatus.adjustsFontSizeToFitWidth = true
+        videoStatus.minimumScaleFactor = 0.75
+        videoStatus.textAlignment = .left
+        self.videoRecordingStatusLabel = videoStatus
+        videoRow.addArrangedSubview(videoStatus)
+        rootStack.addArrangedSubview(videoRow)
 
         let tabsScroll = UIScrollView()
         tabsScroll.showsHorizontalScrollIndicator = false
         // UIStackView fills arranged subviews horizontally by default.
-        // Do not activate a cross-view constraint before tabsScroll is
-        // attached to stack: on iOS this can throw during extension startup.
+        // Attach the scroll view before constraining its content guides.
         tabsScroll.heightAnchor.constraint(
             equalToConstant: 25
         ).isActive = true
+        rootStack.addArrangedSubview(tabsScroll)
 
         let tabs = UIStackView()
         tabs.axis = .horizontal
@@ -462,9 +537,7 @@ final class KeyboardViewController: UIInputViewController {
                 self.buildKeyboard()
             }
 
-            button.titleLabel?.font = .systemFont(
-                ofSize: 12, weight: .bold
-            )
+            button.titleLabel?.font = .systemFont(ofSize: 12, weight: .bold)
             button.titleLabel?.numberOfLines = 2
             button.titleLabel?.lineBreakMode = .byWordWrapping
             button.titleLabel?.textAlignment = .center
@@ -522,7 +595,27 @@ final class KeyboardViewController: UIInputViewController {
             tabs.addArrangedSubview(button)
         }
 
-        stack.addArrangedSubview(tabsScroll)
+        let bodyScroll = UIScrollView()
+        bodyScroll.showsVerticalScrollIndicator = true
+        bodyScroll.showsHorizontalScrollIndicator = false
+        bodyScroll.alwaysBounceVertical = false
+        bodyScroll.delaysContentTouches = false
+        bodyScroll.translatesAutoresizingMaskIntoConstraints = false
+        rootStack.addArrangedSubview(bodyScroll)
+
+        let stack = UIStackView()
+        stack.axis = .vertical
+        stack.spacing = 2
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        bodyScroll.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: bodyScroll.contentLayoutGuide.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: bodyScroll.contentLayoutGuide.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: bodyScroll.contentLayoutGuide.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: bodyScroll.contentLayoutGuide.bottomAnchor),
+            stack.widthAnchor.constraint(equalTo: bodyScroll.frameLayoutGuide.widthAnchor),
+            stack.heightAnchor.constraint(greaterThanOrEqualTo: bodyScroll.frameLayoutGuide.heightAnchor)
+        ])
 
         if selectedCategory == "teleport" {
             buildTeleportMap(in: stack)
@@ -542,62 +635,7 @@ final class KeyboardViewController: UIInputViewController {
             heading.heightAnchor.constraint(equalToConstant: 24).isActive = true
             stack.addArrangedSubview(heading)
 
-            let recordingDefaults = UserDefaults(suiteName: appGroup)
-            let liveStatus = recordingDefaults?.string(forKey: "gtiBroadcastStatus") ?? "waiting"
-            let recordingStatus = recordingDefaults?.string(forKey: "gtiRecordingStatus") ?? "waiting"
-            let lastVideoFrame = recordingDefaults?.double(forKey: "gtiBroadcastLastVideoFrameAt") ?? 0
-            let isRecording = liveStatus == "broadcasting" && recordingStatus == "recording" && Date().timeIntervalSince1970 - lastVideoFrame < 8
-            let isTrackerEnabled = recordingDefaults?.bool(forKey: "gtiTrackerEnabled") ?? false
 
-            // ReplayKit's own system picker is embedded directly in the keyboard.
-            // iOS still requires the user to tap it and confirm the broadcast.
-            let recordingRow = UIStackView()
-            recordingRow.axis = .horizontal
-            recordingRow.alignment = .center
-            recordingRow.spacing = 10
-            recordingRow.distribution = .fill
-            let broadcastPicker = RPSystemBroadcastPickerView(frame: .zero)
-            let keyboardBundleID = Bundle.main.bundleIdentifier ?? ""
-            let appPrefix = "com.gtiphonextools.app."
-            let bundleParts = keyboardBundleID.hasPrefix(appPrefix)
-                ? keyboardBundleID.dropFirst(appPrefix.count).split(separator: ".")
-                : []
-            let teamID = bundleParts.first(where: { component in
-                component.count == 10 &&
-                component == component.uppercased() &&
-                component.allSatisfy({ $0.isLetter || $0.isNumber })
-            })
-            broadcastPicker.preferredExtension = teamID.map {
-                "com.gtiphonextools.app.\($0).broadcast"
-            } ?? "com.gtiphonextools.app.broadcast"
-            broadcastPicker.showsMicrophoneButton = false
-            broadcastPicker.tintColor = UIColor(red: 0.02, green: 0.86, blue: 1, alpha: 1)
-            broadcastPicker.backgroundColor = UIColor(red: 0.015, green: 0.20, blue: 0.42, alpha: 1)
-            broadcastPicker.layer.cornerRadius = 9
-            broadcastPicker.layer.borderWidth = 1.5
-            broadcastPicker.layer.borderColor = UIColor(red: 0.02, green: 0.86, blue: 1, alpha: 1).cgColor
-            broadcastPicker.layer.shadowColor = UIColor(red: 0.02, green: 0.65, blue: 1, alpha: 1).cgColor
-            broadcastPicker.layer.shadowRadius = 5
-            broadcastPicker.layer.shadowOpacity = 0.75
-            broadcastPicker.translatesAutoresizingMaskIntoConstraints = false
-            NSLayoutConstraint.activate([
-                broadcastPicker.widthAnchor.constraint(equalToConstant: 46),
-                broadcastPicker.heightAnchor.constraint(equalToConstant: 34)
-            ])
-            let recordingLabel = UILabel()
-            self.trackerRecordingLabel = recordingLabel
-            recordingLabel.text = isRecording ? (isTrackerEnabled ? "● ЗАПИСЬ И ТРЕКЕР АКТИВНЫ" : "● ЗАПИСЬ АКТИВНА · OCR ВЫКЛ") : "REC · ЗАПУСТИТЬ ЗАПИСЬ И ТРЕКЕР"
-            recordingLabel.textColor = isRecording
-                ? UIColor(red: 0.45, green: 1, blue: 0.70, alpha: 1)
-                : UIColor(red: 0.35, green: 0.88, blue: 1, alpha: 1)
-            recordingLabel.font = .systemFont(ofSize: 11, weight: .heavy)
-            recordingLabel.numberOfLines = 1
-            recordingLabel.adjustsFontSizeToFitWidth = true
-            recordingLabel.minimumScaleFactor = 0.75
-            recordingRow.addArrangedSubview(broadcastPicker)
-            recordingRow.addArrangedSubview(recordingLabel)
-            recordingRow.heightAnchor.constraint(equalToConstant: 36).isActive = true
-            stack.addArrangedSubview(recordingRow)
 
             if let report = trackerReport,
                let playerID = report["id"] as? String,
@@ -628,23 +666,6 @@ final class KeyboardViewController: UIInputViewController {
                 card.heightAnchor.constraint(equalToConstant: 58).isActive = true
                 stack.addArrangedSubview(card)
 
-                let answer = makeKey("Вставить /ans \(playerID)", special: true) { [weak self] in
-                    guard let self else { return }
-                    self.insertTrackerCommand("/ans \(playerID)")
-                }
-                answer.titleLabel?.font = .systemFont(ofSize: 13, weight: .heavy)
-                answer.backgroundColor = UIColor(red: 0.02, green: 0.32, blue: 0.62, alpha: 1)
-                answer.layer.borderColor = UIColor(red: 0.02, green: 0.82, blue: 1, alpha: 1).cgColor
-                answer.heightAnchor.constraint(equalToConstant: 34).isActive = true
-                stack.addArrangedSubview(answer)
-
-                let note = UILabel()
-                note.text = "Ответ вставляется в чат. Отправь его вручную, затем нажми появившуюся кнопку /sp для этого ID."
-                note.textColor = UIColor(white: 0.72, alpha: 1)
-                note.font = .systemFont(ofSize: 9, weight: .medium)
-                note.textAlignment = .center
-                note.numberOfLines = 2
-                stack.addArrangedSubview(note)
             } else {
                 let empty = UILabel()
                 empty.text = "[🔴 нет активных репортов]\nОжидание нового обращения из Chat Tracker."
@@ -665,14 +686,14 @@ final class KeyboardViewController: UIInputViewController {
         // The Ordinary tab is a clean typing layout: only the standard
         // letter/number keys remain, with no custom fields or command buttons.
         if selectedCategory != "commands" {
-        // Render saved commands in a three-column grid on every category.
+        // Render saved commands in a three-column grid on categories with custom buttons.
         // The vertical scroll view keeps every button reachable when a category
         // contains more than the two visible rows.
         let commandsScroll = UIScrollView()
         commandsScroll.showsVerticalScrollIndicator = true
         commandsScroll.showsHorizontalScrollIndicator = false
         commandsScroll.alwaysBounceVertical = true
-        commandsScroll.heightAnchor.constraint(equalToConstant: selectedCategory == "tracker" ? 30 : 76).isActive = true
+        commandsScroll.heightAnchor.constraint(equalToConstant: 76).isActive = true
 
         let commandsGrid = UIStackView()
         commandsGrid.axis = .vertical

@@ -4,27 +4,41 @@
  */
 "use strict";
 
-function parseReportText(text) {
+function parseReportTexts(text) {
   const source = String(text || "");
-  // Legacy synthetic tracker banner format remains supported.
-  const legacy = source.match(/\[\s*🟢?\s*вы не ответили на репорт\s*\]\s*[:：-]\s*\[\s*([A-Za-zА-Яа-яЁё0-9_]{2,24})\s*\]\s*\[\s*(\d{1,12})\s*\]\s*[:：-]\s*\[\s*([^\]]{2,500})\s*\]/i);
-  // Grand Mobile report feed format: Nickname[ID] : report text.
-  // Parse individual OCR lines, not arbitrary ID-only text.
-  const lines = source.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-  let match = legacy;
-  let nickname, id, body;
+  const legacy = source.match(/\[\s*🟢?\s*вы не ответили на репорт\s*\]\s*[:：-]\s*\[\s*([\p{L}\p{N}_.-]{1,32})\s*\]\s*\[\s*(\d{1,12})\s*\]\s*[:：-]\s*\[\s*([^\]]{1,500})\s*\]/iu);
   if (legacy) {
-    nickname = legacy[1].trim(); id = legacy[2]; body = legacy[3].trim();
-  } else {
-    const reportLine = /^([\p{L}\p{N}_]{2,24})\s*\[\s*(\d{1,12})\s*\]\s*[:：]\s*(.{2,500})$/u;
-    for (const line of lines) {
-      const candidate = line.match(reportLine);
-      if (candidate) { nickname = candidate[1].trim(); id = candidate[2]; body = candidate[3].trim(); break; }
-    }
+    const report = { nickname: legacy[1].trim(), id: legacy[2], text: legacy[3].trim() };
+    return Number(report.id) > 0 && report.text ? [report] : [];
   }
-  if (!nickname || !id || !body) return null;
-  if (!nickname || !/^\d{1,12}$/.test(id) || Number(id) <= 0 || !body) return null;
-  return { nickname, id, text: body };
+  const lines = source.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const fullLine = /^([\p{L}\p{N}_.-]{1,32})\s*\[\s*(\d{1,12})\s*\]\s*[:：;]\s*(.{1,500})$/u;
+  const headerOnly = /^([\p{L}\p{N}_.-]{1,32})\s*\[\s*(\d{1,12})\s*\]\s*[:：;]?$/u;
+  const found = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const match = lines[index].match(fullLine);
+    let nickname, id, body;
+    if (match) {
+      [, nickname, id, body] = match;
+    } else {
+      const header = lines[index].match(headerOnly);
+      const next = lines[index + 1];
+      if (!header || !next || headerOnly.test(next)) continue;
+      [, nickname, id] = header;
+      body = next;
+      index += 1;
+    }
+    body = String(body || "").trim();
+    if (!/^\d{1,12}$/.test(id) || Number(id) <= 0 || !body) continue;
+    const report = { nickname: nickname.trim(), id, text: body };
+    const fingerprint = [report.id, report.nickname.toLocaleLowerCase(), report.text.toLocaleLowerCase()].join("|");
+    if (!found.some(item => item.fingerprint === fingerprint)) found.push({ ...report, fingerprint });
+  }
+  return found.map(({ fingerprint, ...report }) => report);
+}
+
+function parseReportText(text) {
+  return parseReportTexts(text)[0] || null;
 }
 
 function normalizeText(value) {
@@ -73,7 +87,7 @@ function enqueueReport(queue, report) {
   if (!report || !/^\d{1,12}$/.test(String(report.id || "")) || Number(report.id) <= 0) {
     return { queue: createReportQueue(queue), added: false, reason: "invalid-id" };
   }
-  if (!report.nickname || !/^[\p{L}\p{N}_]{2,24}$/u.test(String(report.nickname))) {
+  if (!report.nickname || !/^[\p{L}\p{N}_.-]{1,32}$/u.test(String(report.nickname))) {
     return { queue: createReportQueue(queue), added: false, reason: "uncertain-nickname" };
   }
   if (!String(report.text || "").trim()) {
@@ -177,7 +191,7 @@ function upsertSevenDayHistory(history = [], dailyStats, now = Date.now()) {
 }
 
 function classifyOCRConfidence(fields, sensitivity = "high") {
-  const thresholds = { normal: 0.92, high: 0.96, maximum: 0.985 };
+  const thresholds = { normal: 0.45, high: 0.55, maximum: 0.70 };
   const threshold = thresholds[sensitivity] || thresholds.high;
   const values = [fields?.nicknameConfidence, fields?.idConfidence, fields?.textConfidence].map(Number);
   const valid = values.every(value => Number.isFinite(value) && value >= threshold);
@@ -186,7 +200,7 @@ function classifyOCRConfidence(fields, sensitivity = "high") {
 }
 
 if (typeof window !== "undefined") window.ChatTrackerCore = {
-  parseReportText, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport,
+  parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport,
   currentUnanswered, skipVisibleReport, confirmReportAnswer,
   localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
   classifyOCRConfidence
@@ -194,7 +208,7 @@ if (typeof window !== "undefined") window.ChatTrackerCore = {
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    parseReportText, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport,
+    parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport,
     currentUnanswered, skipVisibleReport, confirmReportAnswer,
     localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
     classifyOCRConfidence

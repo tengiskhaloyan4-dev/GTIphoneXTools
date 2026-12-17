@@ -11,11 +11,11 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var lastOCRAt: TimeInterval = 0
     private var lastRecognizedText = ""
     private var frameCount = 0
+    private var lastVideoFrameAt: TimeInterval = 0
     private var assetWriter: AVAssetWriter?
     private var videoInput: AVAssetWriterInput?
     private var recordingURL: URL?
     private var recordingStartedAt: TimeInterval = 0
-    private var lastVideoFrameAt: TimeInterval = 0
 
     // Resolve the same Team-ID-suffixed App Group used by the containing app.
     private var appGroupIdentifier: String {
@@ -51,21 +51,37 @@ final class SampleHandler: RPBroadcastSampleHandler {
         lastVideoFrameAt = 0
         guard let defaults = sharedDefaults() else { return }
         defaults.set("starting", forKey: "gtiBroadcastStatus")
-        defaults.set("starting", forKey: "gtiRecordingStatus")
-        defaults.set("", forKey: "gtiRecordingLastError")
-        defaults.set(true, forKey: "gtiTrackerEnabled")
+        // Tracker and Video modes are selected explicitly before the broadcast.
         defaults.set(Date().timeIntervalSince1970, forKey: "gtiBroadcastStartedAt")
         defaults.set(0, forKey: "gtiBroadcastFrameCount")
         defaults.set(0, forKey: "gtiBroadcastLastFrameAt")
         defaults.set(0, forKey: "gtiBroadcastLastVideoFrameAt")
         defaults.set("", forKey: "gtiBroadcastLatestOCRText")
         defaults.set("", forKey: "gtiBroadcastLastError")
+        defaults.set(defaults.bool(forKey: "gtiVideoRecordingEnabled") ? "starting" : "waiting", forKey: "gtiRecordingStatus")
+        defaults.set("", forKey: "gtiRecordingLastError")
         defaults.set(0.0, forKey: "gtiBroadcastLatestOCRConfidence")
         defaults.set([], forKey: "gtiBroadcastOCRHistory")
-        defaults.set("", forKey: "gtiTrackerActiveReport")
+        let existingQueue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
+        let pendingQueue = existingQueue
+            .filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }
+            .sorted {
+                let leftSkipped = ($0["skippedAt"] as? Double) ?? 0
+                let rightSkipped = ($1["skippedAt"] as? Double) ?? 0
+                if (leftSkipped > 0) != (rightSkipped > 0) { return leftSkipped == 0 }
+                return ($0["createdAt"] as? Double ?? 0) < ($1["createdAt"] as? Double ?? 0)
+            }
+        if let active = pendingQueue.first,
+           let data = try? JSONSerialization.data(withJSONObject: active),
+           let json = String(data: data, encoding: .utf8) {
+            defaults.set(json, forKey: "gtiTrackerActiveReport")
+            defaults.set(json, forKey: "trackerReport")
+        } else {
+            defaults.set("", forKey: "gtiTrackerActiveReport")
+            defaults.set("", forKey: "trackerReport")
+        }
         defaults.set(Date().timeIntervalSince1970, forKey: "gtiTrackerActiveReportUpdatedAt")
         defaults.synchronize()
-        prepareRecordingDirectory()
     }
 
     override func broadcastPaused() {
@@ -80,15 +96,16 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     override func broadcastFinished() {
         guard let defaults = sharedDefaults() else { return }
-        defaults.set("stopping", forKey: "gtiBroadcastStatus")
+        defaults.set("stopped", forKey: "gtiBroadcastStatus")
         defaults.set(false, forKey: "gtiTrackerEnabled")
+        defaults.set(false, forKey: "gtiVideoRecordingEnabled")
         defaults.set(Date().timeIntervalSince1970, forKey: "gtiBroadcastStoppedAt")
         defaults.synchronize()
-        finishRecording(defaults: defaults)
+        finishVideoRecording(defaults: defaults)
     }
 
 
-    private func prepareRecordingDirectory() {
+    private func prepareRecordingDirectory(defaults: UserDefaults) {
         guard let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) else {
             recordRecordingError("Не удалось открыть папку записей App Group.")
             return
@@ -104,16 +121,17 @@ final class SampleHandler: RPBroadcastSampleHandler {
             recordingStartedAt = Date().timeIntervalSince1970
             assetWriter = nil
             videoInput = nil
+            defaults.set("starting", forKey: "gtiRecordingStatus")
+            defaults.set("", forKey: "gtiRecordingLastError")
         } catch {
             recordRecordingError("Не удалось создать папку записей: \(error.localizedDescription)")
         }
     }
 
-    private func appendRecordingSample(_ sampleBuffer: CMSampleBuffer) {
+    private func appendRecordingSample(_ sampleBuffer: CMSampleBuffer, defaults: UserDefaults) {
         guard let url = recordingURL,
               let format = CMSampleBufferGetFormatDescription(sampleBuffer) else { return }
         let dimensions = CMVideoFormatDescriptionGetDimensions(format)
-
         if assetWriter == nil {
             do {
                 let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
@@ -139,16 +157,13 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 writer.startSession(atSourceTime: CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
                 assetWriter = writer
                 videoInput = input
-                if let defaults = sharedDefaults() {
-                    defaults.set("recording", forKey: "gtiRecordingStatus")
-                    defaults.synchronize()
-                }
+                defaults.set("recording", forKey: "gtiRecordingStatus")
+                defaults.synchronize()
             } catch {
                 recordRecordingError("Ошибка создания видео: \(error.localizedDescription)")
                 return
             }
         }
-
         guard let input = videoInput, let writer = assetWriter,
               writer.status == .writing, input.isReadyForMoreMediaData else { return }
         if !input.append(sampleBuffer) {
@@ -156,19 +171,22 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
     }
 
-    private func finishRecording(defaults: UserDefaults) {
+    private func finishVideoRecording(defaults: UserDefaults) {
         guard let writer = assetWriter, let input = videoInput, let url = recordingURL else {
             if let url = recordingURL { try? FileManager.default.removeItem(at: url) }
-            defaults.set("failed", forKey: "gtiRecordingStatus")
-            defaults.set("Запись не содержит видеокадров и не была сохранена.", forKey: "gtiRecordingLastError")
-            defaults.set("stopped", forKey: "gtiBroadcastStatus")
-            defaults.set(false, forKey: "gtiTrackerEnabled")
+            recordingURL = nil
+            assetWriter = nil
+            videoInput = nil
+            defaults.set(false, forKey: "gtiVideoRecordingEnabled")
+            if defaults.string(forKey: "gtiRecordingStatus") != "failed" {
+                defaults.set("stopped", forKey: "gtiRecordingStatus")
+            }
             defaults.synchronize()
             return
         }
         input.markAsFinished()
+        let startedAt = recordingStartedAt
         writer.finishWriting { [weak self] in
-            guard let self else { return }
             if writer.status == .completed,
                let values = try? url.resourceValues(forKeys: [.fileSizeKey]),
                let fileSize = values.fileSize,
@@ -177,8 +195,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 recordings.removeAll { ($0["fileName"] as? String) == url.lastPathComponent }
                 recordings.append([
                     "fileName": url.lastPathComponent,
-                    "createdAt": self.recordingStartedAt,
-                    "duration": max(0, Date().timeIntervalSince1970 - self.recordingStartedAt),
+                    "createdAt": startedAt,
+                    "duration": max(0, Date().timeIntervalSince1970 - startedAt),
                     "fileSize": fileSize
                 ])
                 defaults.set(recordings.sorted { ($0["createdAt"] as? Double ?? 0) > ($1["createdAt"] as? Double ?? 0) }, forKey: "gtiScreenRecordings")
@@ -191,12 +209,11 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 defaults.set(message, forKey: "gtiBroadcastLastError")
                 try? FileManager.default.removeItem(at: url)
             }
-            defaults.set("stopped", forKey: "gtiBroadcastStatus")
-            defaults.set(false, forKey: "gtiTrackerEnabled")
+            defaults.set(false, forKey: "gtiVideoRecordingEnabled")
             defaults.synchronize()
-            self.assetWriter = nil
-            self.videoInput = nil
-            self.recordingURL = nil
+            self?.assetWriter = nil
+            self?.videoInput = nil
+            self?.recordingURL = nil
         }
     }
 
@@ -211,46 +228,45 @@ final class SampleHandler: RPBroadcastSampleHandler {
         if defaults.string(forKey: "gtiBroadcastStatus") == "starting" {
             defaults.set("broadcasting", forKey: "gtiBroadcastStatus")
         }
-        appendRecordingSample(sampleBuffer)
-        // Video recording continues independently; OCR is controlled by the Tracker switch.
-        guard defaults.bool(forKey: "gtiTrackerEnabled") else { return }
+        if defaults.bool(forKey: "gtiVideoRecordingEnabled") {
+            if recordingURL == nil { prepareRecordingDirectory(defaults: defaults) }
+            appendRecordingSample(sampleBuffer, defaults: defaults)
+        } else if recordingURL != nil || assetWriter != nil {
+            finishVideoRecording(defaults: defaults)
+        }
 
+        // OCR and local video saving are independent switches.
+        guard defaults.bool(forKey: "gtiTrackerEnabled") else { return }
         let now = Date().timeIntervalSince1970
-        // OCR at most once every 0.8 seconds to limit CPU and battery use.
         guard now - lastOCRAt >= 0.8 else { return }
         lastOCRAt = now
         frameCount += 1
-
         guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else {
             recordError("Не удалось получить видеокадр.")
             return
         }
-
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.recognitionLanguages = ["ru-RU", "en-US"]
-        request.usesLanguageCorrection = true
-
+        request.usesLanguageCorrection = false
         do {
             let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: .up, options: [:])
             try handler.perform([request])
-            let observations = request.results ?? []
+            let observations = (request.results ?? []).sorted {
+                $0.boundingBox.midY > $1.boundingBox.midY
+            }
             let candidates = observations.compactMap { $0.topCandidates(1).first }
             let text = candidates.map { $0.string }.joined(separator: "\n")
             let lineConfidences = candidates.map { Double($0.confidence) }
             let averageConfidence = lineConfidences.isEmpty ? 0.0 :
                 lineConfidences.reduce(0.0, +) / Double(lineConfidences.count)
-
             defaults.set(frameCount, forKey: "gtiBroadcastFrameCount")
             defaults.set(now, forKey: "gtiBroadcastLastFrameAt")
             defaults.set(text, forKey: "gtiBroadcastLatestOCRText")
             defaults.set(averageConfidence, forKey: "gtiBroadcastLatestOCRConfidence")
             defaults.set("", forKey: "gtiBroadcastLastError")
             detectReports(in: text, defaults: defaults, capturedAt: now, confidence: averageConfidence, lineConfidences: lineConfidences)
-
             if !text.isEmpty && text != lastRecognizedText {
-                // Keep only the latest OCR frame. Pending reports live in the
-                // unanswered queue; completed report text is not retained as history.
                 let latest = [[
                     "id": UUID().uuidString,
                     "capturedAt": now,
@@ -269,16 +285,14 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private func detectReports(in frameText: String, defaults: UserDefaults, capturedAt: TimeInterval, confidence: Double, lineConfidences: [Double]) {
         guard defaults.bool(forKey: "gtiTrackerEnabled") else { return }
         let sensitivity = defaults.string(forKey: "gtiTrackerSensitivity") ?? "high"
-        let threshold: Double = sensitivity == "normal" ? 0.92 : (sensitivity == "maximum" ? 0.985 : 0.96)
+        let threshold: Double = sensitivity == "normal" ? 0.45 : (sensitivity == "maximum" ? 0.70 : 0.55)
         let rawLines = frameText.components(separatedBy: .newlines)
         let lineEntries: [(text: String, confidence: Double)] = rawLines.enumerated().compactMap { index, rawLine in
             let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !line.isEmpty, index < lineConfidences.count else { return nil }
             return (line, lineConfidences[index])
         }
-        let lines = lineEntries.map { $0.text }
-        let combined = lines.joined(separator: " ")
-        let combinedConfidence = lineEntries.map { $0.confidence }.min() ?? confidence
+        let combined = lineEntries.map { $0.text }.joined(separator: " ")
         let noActiveReport = try? NSRegularExpression(
             pattern: "нет\\s+активн(?:ых|ый|ого)\\s+репорт",
             options: [.caseInsensitive]
@@ -292,120 +306,132 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 defaults.set("", forKey: "trackerReport")
             }
             defaults.set(capturedAt, forKey: "gtiTrackerActiveReportUpdatedAt")
-            defaults.synchronize()
             return
         }
 
         let legacyPattern = try? NSRegularExpression(
-            pattern: "\\[\\s*🟢?\\s*вы не ответили на репорт\\s*\\]\\s*[:：-]\\s*\\[\\s*([A-Za-zА-Яа-яЁё0-9_]{2,24})\\s*\\]\\s*\\[\\s*(\\d{1,12})\\s*\\]\\s*[:：-]\\s*\\[\\s*(.+?)\\s*\\]",
+            pattern: "\\[\\s*🟢?\\s*вы не ответили на репорт\\s*\\]\\s*[:：-]\\s*\\[\\s*([\\p{L}\\p{N}_.-]{1,32})\\s*\\]\\s*\\[\\s*(\\d{1,12})\\s*\\]\\s*[:：;-]\\s*\\[\\s*(.{1,500}?)\\s*\\]",
             options: [.caseInsensitive]
         )
-        // Grand Mobile report-section OCR format: Nickname[ID] : report text.
         let reportLinePattern = try? NSRegularExpression(
-            pattern: "^\\s*([A-Za-zА-Яа-яЁё0-9_]{2,24})\\s*\\[\\s*(\\d{1,12})\\s*\\]\\s*[:：]\\s*(.{2,500})\\s*$",
+            pattern: "^\\s*([\\p{L}\\p{N}_.-]{1,32})\\s*\\[\\s*(\\d{1,12})\\s*\\]\\s*[:：;]\\s*(.{1,500})\\s*$",
             options: [.caseInsensitive]
         )
-        var parsedReport: [String: Any]?
-        var parsedConfidence = 0.0
-        for entry in lineEntries {
+        let headerOnlyPattern = try? NSRegularExpression(
+            pattern: "^\\s*([\\p{L}\\p{N}_.-]{1,32})\\s*\\[\\s*(\\d{1,12})\\s*\\]\\s*[:：;]?\\s*$",
+            options: [.caseInsensitive]
+        )
+
+        var parsedReports: [[String: Any]] = []
+        var index = 0
+        while index < lineEntries.count {
+            let entry = lineEntries[index]
+            index += 1
             guard entry.confidence >= threshold else { continue }
             let line = entry.text
             let range = NSRange(line.startIndex..<line.endIndex, in: line)
-            let legacyMatch = legacyPattern?.firstMatch(in: line, range: range)
-            let reportMatch = legacyMatch ?? reportLinePattern?.firstMatch(in: line, range: range)
-            guard let match = reportMatch,
-                  let nickRange = Range(match.range(at: 1), in: line),
-                  let idRange = Range(match.range(at: 2), in: line),
-                  let bodyRange = Range(match.range(at: 3), in: line) else { continue }
-            let nickname = String(line[nickRange])
-            let playerID = String(line[idRange])
-            let body = String(line[bodyRange]).trimmingCharacters(in: .whitespacesAndNewlines)
-            guard let numericPlayerID = Int(playerID), numericPlayerID > 0,
-                  !body.isEmpty else { continue }
-            parsedReport = ["nickname": nickname, "id": playerID, "text": body, "createdAt": capturedAt]
-            parsedConfidence = entry.confidence
-            break
-        }
-
-
-        guard let report = parsedReport,
-              let playerID = report["id"] as? String,
-              let body = report["text"] as? String,
-              !playerID.isEmpty, !body.isEmpty else { return }
-
-        let handledHash = reportHash(id: playerID, nickname: report["nickname"] as? String ?? "", text: body)
-        let now = Date().timeIntervalSince1970
-        var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
-        handled = handled.filter { now - ($0["timestamp"] as? Double ?? 0) < 7 * 24 * 60 * 60 }
-        defaults.set(handled, forKey: "gtiTrackerHandledFingerprints")
-        if handled.contains(where: { ($0["hash"] as? String) == handledHash }) { return }
-
-        var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
-        let reportNickname = report["nickname"] as? String ?? ""
-        let queueFingerprint = "\(playerID)|\(reportNickname.lowercased())|\(body.lowercased())"
-        let alreadyQueued = queue.contains { item in
-            let itemID = item["id"] as? String ?? ""
-            let itemNickname = (item["nickname"] as? String ?? "").lowercased()
-            let itemText = (item["text"] as? String ?? "").lowercased()
-            let itemFingerprint = "\(itemID)|\(itemNickname)|\(itemText)"
-            return itemFingerprint == queueFingerprint
-        }
-        if !alreadyQueued {
-            var queuedReport = report
-            queuedReport["confidence"] = parsedConfidence
-            queuedReport["status"] = "unanswered"
-            queue.append(queuedReport)
-            defaults.set(queue, forKey: "gtiTrackerNativeQueue")
-        }
-
-        // Publish the oldest unanswered report to the keyboard. Queue order is
-        // maintained by the app so skipped reports can remain pending behind others.
-        let activeQueue = queue
-            .filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }
-            .sorted {
-                let leftSkipped = ($0["skippedAt"] as? Double) ?? 0
-                let rightSkipped = ($1["skippedAt"] as? Double) ?? 0
-                if (leftSkipped > 0) != (rightSkipped > 0) {
-                    return leftSkipped == 0
+            let match = legacyPattern?.firstMatch(in: line, range: range)
+                ?? reportLinePattern?.firstMatch(in: line, range: range)
+            var nickname = ""
+            var playerID = ""
+            var body = ""
+            if let match,
+               let nickRange = Range(match.range(at: 1), in: line),
+               let idRange = Range(match.range(at: 2), in: line),
+               let bodyRange = Range(match.range(at: 3), in: line) {
+                nickname = String(line[nickRange])
+                playerID = String(line[idRange])
+                body = String(line[bodyRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+            } else if let header = headerOnlyPattern?.firstMatch(in: line, range: range),
+                      index < lineEntries.count,
+                      lineEntries[index].confidence >= threshold {
+                let nextLine = lineEntries[index].text.trimmingCharacters(in: .whitespacesAndNewlines)
+                let nextRange = NSRange(nextLine.startIndex..<nextLine.endIndex, in: nextLine)
+                if !nextLine.isEmpty && headerOnlyPattern?.firstMatch(in: nextLine, range: nextRange) == nil,
+                   let nickRange = Range(header.range(at: 1), in: line),
+                   let idRange = Range(header.range(at: 2), in: line) {
+                    nickname = String(line[nickRange])
+                    playerID = String(line[idRange])
+                    body = nextLine
+                    index += 1
                 }
-                return ($0["createdAt"] as? Double ?? 0) < ($1["createdAt"] as? Double ?? 0)
             }
+            guard !nickname.isEmpty, let numericPlayerID = Int(playerID), numericPlayerID > 0,
+                  !body.isEmpty else { continue }
+            parsedReports.append([
+                "nickname": nickname,
+                "id": playerID,
+                "text": body,
+                "createdAt": capturedAt + Double(parsedReports.count) * 0.0001,
+                "frameOrder": parsedReports.count,
+                "confidence": entry.confidence
+            ])
+        }
+
+        guard !parsedReports.isEmpty else { return }
+        let now = Date().timeIntervalSince1970
+        let handled = (defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? [])
+            .filter { now - ($0["timestamp"] as? Double ?? 0) < 7 * 24 * 60 * 60 }
+        var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
+        var knownHashes = Set(queue.map {
+            reportHash(
+                id: $0["id"] as? String ?? "",
+                nickname: $0["nickname"] as? String ?? "",
+                text: $0["text"] as? String ?? ""
+            )
+        })
+        var newReports: [[String: Any]] = []
+        for report in parsedReports {
+            let id = report["id"] as? String ?? ""
+            let nickname = report["nickname"] as? String ?? ""
+            let body = report["text"] as? String ?? ""
+            let hash = reportHash(id: id, nickname: nickname, text: body)
+            guard !handled.contains(where: { ($0["hash"] as? String) == hash }),
+                  knownHashes.insert(hash).inserted else { continue }
+            var item = report
+            item["status"] = "unanswered"
+            queue.append(item)
+            newReports.append(item)
+        }
+
+        queue.sort {
+            let leftSkipped = ($0["skippedAt"] as? Double) ?? 0
+            let rightSkipped = ($1["skippedAt"] as? Double) ?? 0
+            if (leftSkipped > 0) != (rightSkipped > 0) { return leftSkipped == 0 }
+            return ($0["createdAt"] as? Double ?? 0) < ($1["createdAt"] as? Double ?? 0)
+        }
+        let activeQueue = queue.filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }
         if let active = activeQueue.first,
            let data = try? JSONSerialization.data(withJSONObject: active),
            let json = String(data: data, encoding: .utf8) {
             defaults.set(json, forKey: "gtiTrackerActiveReport")
             defaults.set(json, forKey: "trackerReport")
             defaults.set(capturedAt, forKey: "gtiTrackerActiveReportUpdatedAt")
-            defaults.synchronize()
         }
+        defaults.set(queue, forKey: "gtiTrackerNativeQueue")
+        defaults.synchronize()
 
-        // Notifications are optional. Report detection and keyboard sync above
-        // continue to work even when the user has not granted notification access.
         guard defaults.bool(forKey: "gtiTrackerNotificationsEnabled") else { return }
-        let fingerprint = "\(playerID)|\(body.lowercased().folding(options: [.diacriticInsensitive], locale: Locale(identifier: "ru_RU")))"
         var recent = defaults.dictionary(forKey: "gtiTrackerNotifiedReports") as? [String: TimeInterval] ?? [:]
         recent = recent.filter { capturedAt - $0.value < 86_400 }
-        guard recent[fingerprint] == nil else { return }
-        recent[fingerprint] = capturedAt
-        defaults.set(recent, forKey: "gtiTrackerNotifiedReports")
-
-        let content = UNMutableNotificationContent()
-        let nickname = report["nickname"] as? String ?? "Игрок"
-        content.title = "Новый репорт · \(nickname) (\(playerID))"
-        content.body = String(body.prefix(220))
-        content.sound = defaults.bool(forKey: "gtiTrackerSoundEnabled") ? .default : nil
-        let request = UNNotificationRequest(
-            identifier: "gti-broadcast-\(UUID().uuidString)",
-            content: content,
-            trigger: nil
-        )
-        UNUserNotificationCenter.current().add(request) { error in
-            if let error {
-                defaults.set(error.localizedDescription, forKey: "gtiBroadcastLastError")
+        for report in newReports {
+            let id = report["id"] as? String ?? ""
+            let nickname = report["nickname"] as? String ?? "Игрок"
+            let body = report["text"] as? String ?? ""
+            let fingerprint = "\(id)|\(body.lowercased().folding(options: [.diacriticInsensitive], locale: Locale(identifier: "ru_RU")))"
+            guard recent[fingerprint] == nil else { continue }
+            recent[fingerprint] = capturedAt
+            let content = UNMutableNotificationContent()
+            content.title = "Новый репорт · \(nickname) (\(id))"
+            content.body = String(body.prefix(220))
+            content.sound = defaults.bool(forKey: "gtiTrackerSoundEnabled") ? .default : nil
+            let request = UNNotificationRequest(identifier: "gti-broadcast-\(UUID().uuidString)", content: content, trigger: nil)
+            UNUserNotificationCenter.current().add(request) { error in
+                if let error { defaults.set(error.localizedDescription, forKey: "gtiBroadcastLastError") }
             }
         }
+        defaults.set(recent, forKey: "gtiTrackerNotifiedReports")
     }
-
 
     private func reportHash(id: String, nickname: String, text: String) -> String {
         func normalize(_ value: String) -> String {
@@ -435,7 +461,10 @@ final class SampleHandler: RPBroadcastSampleHandler {
         guard let defaults = sharedDefaults() else { return }
         defaults.set("failed", forKey: "gtiRecordingStatus")
         defaults.set(message, forKey: "gtiRecordingLastError")
+        defaults.set(false, forKey: "gtiVideoRecordingEnabled")
         defaults.set(message, forKey: "gtiBroadcastLastError")
         defaults.synchronize()
     }
+
+
 }

@@ -1778,7 +1778,7 @@ input,textarea,select{background:#071417!important;border:1px solid rgba(0,240,2
  <div class="topbar"><div class="screen-title">Настройки</div></div>
  <div class="settings">
   <div class="setting"><span class="symbol">🔔</span><strong>Уведомления</strong><button id="notificationsSwitch" class="switch" onclick="toggleNotifications()"></button></div>
-  <div class="setting"><span class="symbol">🌙</span><strong>Тёмная тема</strong><button id="darkThemeSwitch" class="switch on" onclick="toggleDarkTheme()"></button></div><div class="setting"><span class="symbol">🟩</span><strong>Запись экрана + Chat Tracker</strong><button id="chatTrackerSwitch" class="switch" onclick="toggleChatTracker()"></button></div><div class="setting" onclick="openTool(&quot;chattracker&quot;)"><span class="symbol">🎯</span><strong>Настроить чат-трекер</strong><span class="setting-value">›</span></div>
+  <div class="setting"><span class="symbol">🌙</span><strong>Тёмная тема</strong><button id="darkThemeSwitch" class="switch on" onclick="toggleDarkTheme()"></button></div><div class="setting"><span class="symbol">🟩</span><strong>Chat Tracker</strong><button id="chatTrackerSwitch" class="switch" onclick="toggleChatTracker()"></button></div><div class="setting" onclick="openTool(&quot;chattracker&quot;)"><span class="symbol">🎯</span><strong>Настроить чат-трекер</strong><span class="setting-value">›</span></div>
   <div class="setting" onclick="openTool(&quot;keyboard&quot;)"><span class="symbol">🔄</span><strong>Синхронизировать клавиатуру</strong><span class="setting-value">›</span></div>
   <div class="setting" onclick="openTool(&quot;keyboardSize&quot;)"><span class="symbol">↕️</span><strong>Размер клавиатуры</strong><span class="setting-value" id="keyboardSizeValue">Средний ›</span></div>
   <div class="setting"><span class="symbol">👑</span><strong>Актуальный уровень администрации</strong><select id="adminLevelSelect" aria-label="Уровень администрации" onchange="saveAdminLevelSetting(this.value)" style="max-width:76px;padding:7px 8px"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></div>
@@ -1843,7 +1843,7 @@ const data={
  teleport:{title:'Телепорт',text:'Игровая карта. Нажми на нужную точку, чтобы выбрать место.',items:[]},
  replies:{title:'Ответы трекера',text:'Готовые ответы для обнаруженных репортов.',items:[]},
  chattracker:{title:'Трекер',text:'Обнаруженные репорты, готовые ответы и настройки отслеживания.',items:[]},
- recordings:{title:'Мои записи',text:'Сохранённые видео экрана из Chat Tracker.',items:[]},
+ recordings:{title:'Мои записи',text:'Видео, которые ты включил отдельной кнопкой на клавиатуре.',items:[]},
  keyboard:{title:'Системная клавиатура',text:'Клавиатура является частью GTIphonexTools и устанавливается вместе с приложением одним IPA-файлом.',items:[]},
  keyboardSize:{title:'Размер клавиатуры',text:'Выбери высоту клавиатуры GTIphonexTools. Настройка применяется к системной клавиатуре после её повторного открытия.',items:[]}
 };
@@ -2429,7 +2429,7 @@ function readKeyboardCommandData(){
  ['commands','admin','famwar','punishment','teleport','replies'].forEach(key=>{
   const items=Array.isArray(stored?.[key])?stored[key]:[];
   all[key]=items.filter(item=>item&&typeof item==='object'&&typeof item.template==='string')
-   .map((item,index)=>({id:String(item.id||key+'-'+index),name:String(item.name||'Кнопка '+(index+1)),template:item.template,spectate:!!item.spectate,group:typeof item.group==='string'?item.group:'',minlevel:Number.isFinite(Number(item.minlevel))?Number(item.minlevel):null}));
+   .map((item,index)=>({id:String(item.id||key+'-'+index),name:String(item.name||'Кнопка '+(index+1)),template:item.template,spectate:!!item.spectate,group:typeof item.group==='string'?item.group:'',minlevel:item.minlevel==null||!Number.isFinite(Number(item.minlevel))?null:Number(item.minlevel)}));
  });
  (Array.isArray(legacyReplies)?legacyReplies:[]).filter(x=>typeof x==='string'&&x.trim())
   .forEach((template,index)=>all.replies.push({id:'legacy-reply-'+index,name:'Ответ '+(index+1),template,spectate:false}));
@@ -2567,29 +2567,36 @@ window.addEventListener('capacitorDidLoad',scheduleKeyboardSync);
 scheduleKeyboardSync();
 
 async function saveCustomCommands(category,items){
- let all={};try{all=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')}catch(e){}
- all[category]=items;
- localStorage.setItem('gtiCustomCommands',JSON.stringify(all));
- refreshKeyboardPanel();
- // Wait for iOS to confirm the latest command list reached the shared App Group.
- const synced=await syncKeyboardCommands();
+ try{
+  let all={};try{all=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')}catch(e){}
+  all[category]=items;
+  localStorage.setItem('gtiCustomCommands',JSON.stringify(all));
+  refreshKeyboardPanel();
+ }catch(error){
+  console.error('GTIphonexTools: local command save failed',error);
+  showMessage('Не удалось сохранить кнопку в приложении: '+(error?.message||'ошибка хранилища'));
+  return false;
+ }
+ // Local data is committed first; iOS keyboard sync is a separate step.
+ const synced=await syncKeyboardCommands().catch(error=>{console.warn('Keyboard sync failed',error);return false;});
  if(!synced)scheduleKeyboardSync();
  return synced;
 }
 function renderCustomCommands(category,container){
  const section=document.createElement('div');section.className='command-section';
  const head=document.createElement('div');head.className='command-section-head';
- const title=document.createElement('strong');title.textContent=category==='replies'?'Кнопки ответов Трекера':category==='punishment'?'Готовые наказания':category==='teleport'?'Точки телепорта':category==='famwar'?'Команды Fam-War':category==='admin'?'Админ-команды':category==='commands'?'Обычные команды':'Мои кнопки';
- const add=document.createElement('button');add.className='add-command';add.textContent='＋ Создать кнопку';add.onclick=()=>openCreateCommand(category,list);
- head.append(title,add);section.appendChild(head);
- const list=document.createElement('div');list.dataset.commandCategory=category;section.appendChild(list);container.appendChild(section);
+ const title=document.createElement('strong');title.textContent=category==='replies'?'Кнопки быстрых ответов':category==='punishment'?'Готовые наказания':category==='teleport'?'Точки телепорта':category==='famwar'?'Команды Fam-War':category==='admin'?'Админ-команды':category==='commands'?'Обычные команды':'Мои кнопки';
+ const list=document.createElement('div');list.dataset.commandCategory=category;
+ const add=document.createElement('button');add.className='add-command';add.textContent='＋ Создать кнопку';
+ add.onclick=()=>openCreateCommand(category,list);
+ head.append(title,add);section.appendChild(head);section.appendChild(list);container.appendChild(section);
  drawCustomCommands(category,list);
 }
 function drawCustomCommands(category,list){
  list.innerHTML='';const items=getCustomCommands(category);
  if(!items.length){const empty=document.createElement('p');empty.style.cssText='font-size:12px;color:#a99bb8;padding:8px 2px';empty.textContent='Пока нет своих кнопок. Нажмите «Создать кнопку».';list.appendChild(empty);return;}
  let activeGroup='';
- items.forEach(item=>{
+ items.forEach((item,itemIndex)=>{
   if(category==='punishment'&&item.group&&item.group!==activeGroup){
    activeGroup=item.group;
    const heading=document.createElement('h3');heading.textContent=activeGroup;heading.style.cssText='font-size:14px;font-weight:850;margin:18px 2px 8px;color:var(--role-soft,var(--red))';list.appendChild(heading);
@@ -2600,9 +2607,9 @@ function drawCustomCommands(category,list){
   const preview=document.createElement('small');preview.textContent=item.template+(['admin','punishment','famwar'].includes(category)?' · доступно с '+(item.minlevel||1)+' уровня':'');
   main.append(name,preview);main.onclick=()=>openCommandForm(category,item);
   const edit=document.createElement('button');edit.className='command-edit';edit.textContent='✎';edit.setAttribute('aria-label','Редактировать кнопку');edit.title='Редактировать';
-  edit.onclick=()=>openEditCommand(category,item,list);
+  edit.onclick=()=>openEditCommand(category,item,list,itemIndex);
   const del=document.createElement('button');del.className='command-delete';del.textContent='×';del.setAttribute('aria-label','Удалить кнопку');
-  del.onclick=async()=>{const synced=await saveCustomCommands(category,getCustomCommands(category).filter(x=>x.id!==item.id));drawCustomCommands(category,list);if(!synced)showMessage('Изменение сохранено в приложении, но передача в клавиатуру пока не подтверждена. Повтори синхронизацию в разделе «Клавиатура».')};
+  del.onclick=async()=>{const currentItems=getCustomCommands(category);const syncTask=saveCustomCommands(category,currentItems.filter((entry,index)=>index!==itemIndex));drawCustomCommands(category,list);const synced=await syncTask;if(!synced)showMessage('Изменение сохранено в приложении, но передача в клавиатуру пока не подтверждена. Повтори синхронизацию в разделе «Клавиатура».')};
   row.append(main,edit,del);list.appendChild(row);
  });
 }
@@ -2644,13 +2651,14 @@ function openCreateCommand(category,list=null){
   const n=name.value.trim(),t=template.value.trim();
   if(!n||!t)return showMessage('Заполни название и шаблон команды.');
   const items=getCustomCommands(category);items.push({id:String(Date.now())+'-'+Math.random().toString(36).slice(2,7),name:n,template:t,spectate,...(levelSelect?{minlevel:Number(levelSelect.value)}:{})});
-  const synced=await saveCustomCommands(category,items);
+  const syncTask=saveCustomCommands(category,items);
   closeCommandModal();
   const targetList=list||document.querySelector('[data-command-category="'+category+'"]');if(targetList)drawCustomCommands(category,targetList);
-  if(!synced)showMessage('Кнопка сохранена в приложении, но передача в клавиатуру не подтверждена. Открой раздел «Клавиатура» и нажми «Синхронизировать команды».');else showMessage('✓ Кнопка сохранена и передана клавиатуре.');
+  const synced=await syncTask;
+  if(!synced)showMessage('Кнопка сохранена в приложении. Передача в клавиатуру пока не подтверждена; повтори синхронизацию в разделе «Клавиатура».');else showMessage('✓ Кнопка сохранена и передана клавиатуре.');
  }}]);
 }
-function openEditCommand(category,item,list=null){
+function openEditCommand(category,item,list=null,itemIndex=null){
  const box=showCommandModal('Редактировать кнопку','Измени название, шаблон или настройку перехода в режим наблюдения. Изменения автоматически появятся в клавиатуре.');
  const name=modalField(box,'Название кнопки','Название',item.name||'');
  const template=modalField(box,'Шаблон команды','Например: /mute {id} {time}',item.template||'',true);
@@ -2669,10 +2677,15 @@ function openEditCommand(category,item,list=null){
   {text:'Сохранить',primary:true,action:async()=>{
    const n=name.value.trim(),t=template.value.trim();
    if(!n||!t)return showMessage('Название и шаблон команды не могут быть пустыми.');
-   const updated=getCustomCommands(category).map(entry=>entry.id===item.id?{...entry,name:n,template:t,spectate,...(levelSelect?{minlevel:Number(levelSelect.value)}:{})}:entry);
-   const synced=await saveCustomCommands(category,updated);closeCommandModal();
+   const currentItems=getCustomCommands(category);
+   const targetIndex=Number.isInteger(itemIndex)?itemIndex:currentItems.findIndex(entry=>String(entry.id||'')===String(item.id||''));
+   if(targetIndex<0||targetIndex>=currentItems.length)return showMessage('Не удалось найти кнопку для изменения. Обнови раздел и повтори попытку.');
+   const updated=currentItems.map((entry,index)=>index===targetIndex?{...entry,name:n,template:t,spectate,...(levelSelect?{minlevel:Number(levelSelect.value)}:{})}:entry);
+   const syncTask=saveCustomCommands(category,updated);
+   closeCommandModal();
    const targetList=list||document.querySelector('[data-command-category="'+category+'"]');if(targetList)drawCustomCommands(category,targetList);
-   if(!synced)showMessage('Кнопка обновлена в приложении, но передача в клавиатуру не подтверждена. Открой раздел «Клавиатура» и нажми «Синхронизировать команды».');else showMessage('✓ Изменения сохранены и переданы клавиатуре.');
+   const synced=await syncTask;
+   if(!synced)showMessage('Изменения сохранены в приложении. Передача в клавиатуру пока не подтверждена; повтори синхронизацию в разделе «Клавиатура».');else showMessage('✓ Изменения сохранены и переданы клавиатуре.');
   }}
  ]);
 }
@@ -2813,10 +2826,10 @@ async function applyLevel(){
 const GTI_LANGUAGES=[['ru','Русский'],['en','English'],['de','Deutsch']];
 const GTI_TRANSLATIONS={
  en:{
-  'Главная':'Home','Профиль':'Profile','Обновления':'Updates','Настройки':'Settings','Уведомления':'Notifications','Тёмная тема':'Dark theme','Показать индикатор чат-трекера':'Show Chat Tracker indicator','Настроить чат-трекер':'Configure Chat Tracker','Синхронизировать клавиатуру':'Sync keyboard','Размер клавиатуры':'Keyboard size','Актуальный уровень администрации':'Current admin level','Язык приложения':'App language','О приложении':'About','Проверить обновления':'Check for updates','Очистить данные':'Clear data','Выйти из аккаунта':'Log out','Обычные команды':'Ordinary commands','Администрация':'Administration','Наказания':'Punishments','Телепорт':'Teleport','Трекер':'Tracker','Системная клавиатура':'System keyboard','Мои записи':'My recordings','Сохранить настройки':'Save settings','Проверить распознавание':'Test recognition','Открыть мои записи':'Open my recordings','Включить запись экрана и Chat Tracker':'Start screen recording and Chat Tracker','Запись экрана и Chat Tracker используют одну системную трансляцию ReplayKit. После подтверждения iOS видео сохраняется в приложении, а OCR анализирует кадры параллельно.':'Screen recording and Chat Tracker use one ReplayKit broadcast. After iOS confirmation, video is saved in the app while OCR analyses frames.','Язык интерфейса применён.':'Interface language applied.'
+  'Главная':'Home','Профиль':'Profile','Обновления':'Updates','Настройки':'Settings','Уведомления':'Notifications','Тёмная тема':'Dark theme','Показать индикатор чат-трекера':'Show Chat Tracker indicator','Настроить чат-трекер':'Configure Chat Tracker','Синхронизировать клавиатуру':'Sync keyboard','Размер клавиатуры':'Keyboard size','Актуальный уровень администрации':'Current admin level','Язык приложения':'App language','О приложении':'About','Проверить обновления':'Check for updates','Очистить данные':'Clear data','Выйти из аккаунта':'Log out','Обычные команды':'Ordinary commands','Администрация':'Administration','Наказания':'Punishments','Телепорт':'Teleport','Трекер':'Tracker','Системная клавиатура':'System keyboard','Сохранить настройки':'Save settings','Проверить распознавание':'Test recognition','Язык интерфейса применён.':'Interface language applied.'
  },
  de:{
-  'Главная':'Startseite','Профиль':'Profil','Обновления':'Updates','Настройки':'Einstellungen','Уведомления':'Mitteilungen','Тёмная тема':'Dunkles Design','Показать индикатор чат-трекера':'Chat-Tracker-Anzeige zeigen','Настроить чат-трекер':'Chat Tracker einstellen','Синхронизировать клавиатуру':'Tastatur synchronisieren','Размер клавиатуры':'Tastaturgröße','Актуальный уровень администрации':'Aktuelle Admin-Stufe','Язык приложения':'App-Sprache','О приложении':'Über die App','Проверить обновления':'Nach Updates suchen','Очистить данные':'Daten löschen','Выйти из аккаунта':'Abmelden','Обычные команды':'Normale Befehle','Администрация':'Administration','Наказания':'Strafen','Телепорт':'Teleport','Трекер':'Tracker','Системная клавиатура':'Systemtastatur','Мои записи':'Meine Aufnahmen','Сохранить настройки':'Einstellungen speichern','Проверить распознавание':'Erkennung testen','Открыть мои записи':'Meine Aufnahmen öffnen','Включить запись экрана и Chat Tracker':'Bildschirmaufnahme und Chat Tracker starten','Запись экрана и Chat Tracker используют одну системную трансляцию ReplayKit. После подтверждения iOS видео сохраняется в приложении, а OCR анализирует кадры параллельно.':'Bildschirmaufnahme und Chat Tracker verwenden denselben ReplayKit-Stream. Nach der iOS-Bestätigung wird das Video in der App gespeichert, während OCR die Bilder analysiert.','Язык интерфейса применён.':'App-Sprache wurde angewendet.'
+  'Главная':'Startseite','Профиль':'Profil','Обновления':'Updates','Настройки':'Einstellungen','Уведомления':'Mitteilungen','Тёмная тема':'Dunkles Design','Показать индикатор чат-трекера':'Chat-Tracker-Anzeige zeigen','Настроить чат-трекер':'Chat Tracker einstellen','Синхронизировать клавиатуру':'Tastatur synchronisieren','Размер клавиатуры':'Tastaturgröße','Актуальный уровень администрации':'Aktuelle Admin-Stufe','Язык приложения':'App-Sprache','О приложении':'Über die App','Проверить обновления':'Nach Updates suchen','Очистить данные':'Daten löschen','Выйти из аккаунта':'Abmelden','Обычные команды':'Normale Befehle','Администрация':'Administration','Наказания':'Strafen','Телепорт':'Teleport','Трекер':'Tracker','Системная клавиатура':'Systemtastatur','Сохранить настройки':'Einstellungen speichern','Проверить распознавание':'Erkennung testen','Язык интерфейса применён.':'App-Sprache wurde angewendet.'
  }
 };
 const GTI_ORIGINAL_TEXT=new WeakMap();

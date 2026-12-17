@@ -10,7 +10,7 @@
     lastEventId:"", lastAllDoneAt:0, lastCheckAt:0, nativeStatus:"waiting", connectionIssue:false, issueAcknowledged:false, hadBroadcast:false, lastWarningAt:0
   };
   let state = load();
-  state.queue=(Array.isArray(state.queue)?state.queue:[]).filter(item=>item && item.status==="unanswered");
+  state.queue=Core.createReportQueue(Array.isArray(state.queue)?state.queue:[]).filter(item=>item.status==="unanswered");
   state.history=Array.isArray(state.history)?state.history:[];
   let pollBusy = false;
   let lastNativeErrorToast = "";
@@ -35,8 +35,10 @@
   function esc(v) { return String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
   function parseReport(text) { return Core.parseReportText(text); }
   function confidenceOK(confidence) {
-    const thresholds={normal:.92,high:.96,maximum:.985};
-    return Number(confidence) >= (thresholds[state.sensitivity] || .96);
+    // Vision confidence is not a probability of a whole report being correct.
+    // The old 0.96 threshold rejected nearly every real game-chat line.
+    const thresholds={normal:.45,high:.55,maximum:.70};
+    return Number(confidence) >= (thresholds[state.sensitivity] || .55);
   }
   function beep() {
     if (!state.sound) return;
@@ -92,7 +94,10 @@
     return true;
   }
   async function poll() {
-    if(pollBusy || !state.enabled || state.paused) return;
+    // Poll ReplayKit even when the broadcast was started from the keyboard.
+    // Previously state.enabled was only set by the app's own Start button,
+    // so keyboard-started broadcasts were silently ignored by the app.
+    if(pollBusy) return;
     const p=plugin();
     if(!p?.getBroadcastStatus) return;
     pollBusy=true;
@@ -100,16 +105,37 @@
       const data=await p.getBroadcastStatus();
       const previousStatus=state.nativeStatus;
       state.nativeStatus=String(data?.status||"waiting");
-      if(state.nativeStatus==="broadcasting") state.hadBroadcast=true;
+      const nativeTrackerLive=state.nativeStatus==="broadcasting" && data?.trackerEnabled===true;
+      let trackerStateChanged=false;
+      if(nativeTrackerLive) {
+        if(!state.enabled || state.paused) {
+          state.enabled=true;
+          state.paused=false;
+          state.startedAt=state.startedAt||Date.now();
+          state.connectionIssue=false;
+          state.issueAcknowledged=false;
+          trackerStateChanged=true;
+        }
+        state.hadBroadcast=true;
+      } else if(state.nativeStatus==="broadcasting" && data?.trackerEnabled!==true && state.enabled && !state.paused) {
+        // Keep the Tracker UI and timer honest if OCR is switched off
+        // while the system broadcast remains active.
+        if(state.startedAt) state.elapsedMs+=Date.now()-state.startedAt;
+        state.startedAt=0;
+        state.enabled=false;
+        trackerStateChanged=true;
+      }
       if(state.nativeStatus==="paused") {state.connectionIssue=false;state.issueAcknowledged=false;}
-      if(previousStatus!==state.nativeStatus) renderAll();
+      if(previousStatus!==state.nativeStatus || trackerStateChanged) { save(); renderAll(); }
       if(state.enabled&&!state.paused&&state.hadBroadcast&&["finished","stopped","error","unavailable"].includes(state.nativeStatus)&&!state.connectionIssue){state.connectionIssue=true;state.issueAcknowledged=false;renderAll();}
       if(Array.isArray(data?.queue)) {
         const nativeQueue=data.queue.filter(item=>item && item.status!=="answered");
         const before=new Set(state.queue.map(item=>Core.reportFingerprint(item)));
         let queueChanged=false;
         for(const item of nativeQueue) {
-          if(item && !before.has(Core.reportFingerprint(item))) {
+          const fingerprint=item?Core.reportFingerprint(item):"";
+          if(item && !before.has(fingerprint)) {
+            before.add(fingerprint);
             state.queue=Core.createReportQueue([...state.queue,item]);
             queueChanged=true;
             ensureDay(); state.daily=Core.updateDailyStats(state.daily,"detected",Date.now());
@@ -145,7 +171,7 @@
       const d=await p.getBroadcastStatus();
       state.nativeStatus=String(d?.status||"waiting");
       const fresh=Number(d.lastFrameAt)>0 && (Date.now()/1000-Number(d.lastFrameAt))<12;
-      const ok=d.status==="broadcasting" && fresh && Number(d.frameCount)>0 && !d.lastError;
+      const ok=d.status==="broadcasting" && d.trackerEnabled===true && fresh && Number(d.frameCount)>0 && !d.lastError;
       if(state.enabled&&!state.paused&&state.hadBroadcast&&!ok&&!["waiting","paused"].includes(d.status)&&!state.connectionIssue){state.connectionIssue=true;state.issueAcknowledged=false;}
       if(ok||d.status==="paused")state.connectionIssue=false;
       state.lastCheckAt=Date.now(); save();
@@ -158,6 +184,8 @@
     if(!p?.showBroadcastPicker || !p?.setTrackerEnabled) {toast("ReplayKit ещё не доступен в этой сборке.",true);return;}
     state.enabled=true; state.paused=false; state.connectionIssue=false; state.issueAcknowledged=false; state.hadBroadcast=false; state.startedAt=Date.now(); save();
     try {
+      // Starting the Tracker must never start local video recording.
+      if(p.setVideoRecordingEnabled) await p.setVideoRecordingEnabled({enabled:false});
       await p.setTrackerEnabled({enabled:true});
       if(p.requestTrackerNotifications) {
         try {
@@ -190,10 +218,10 @@
       const d=await plugin()?.getBroadcastStatus?.();
       if(!d?.available) { toast("Модуль ReplayKit недоступен. Проверь установку приложения и расширения записи.",true); return; }
       if(d.status!=="broadcasting") {
-        toast(d.status==="paused"?"Трансляция приостановлена. Возобнови запись iOS и повтори тест.":"Сначала запусти запись экрана и подтверди трансляцию GT Screen Tracker в iOS.",true);
+        toast(d.status==="paused"?"Трансляция приостановлена. Возобнови запись iOS и повтори тест.":"Сначала запусти Chat Tracker и подтверди системную трансляцию GT Screen Tracker в iOS.",true);
         return;
       }
-      if(!d.trackerEnabled) { toast("Видео транслируется, но OCR выключен. Включи Chat Tracker.",true); return; }
+      if(!d.trackerEnabled) { toast("Трансляция активна, но распознавание Chat Tracker выключено. Включи Chat Tracker.",true); return; }
       if(Number(d.frameCount||0)<=0 || Number(d.lastFrameAt||0)<=0) {
         toast("Трансляция включена, но OCR ещё не получил кадры. Вернись в Grand Mobile и подожди пару секунд.",true);
         return;
@@ -239,7 +267,8 @@
       '<div class="gti-tracker-stats"><div><b>'+total+'</b><small>Обнаружено сегодня</small></div><div><b>'+answered+'</b><small>Успешно обработано</small></div><div><b>'+pendingCount()+'</b><small>Не обработано</small></div></div>'+
       '<div class="gti-tracker-chart-title">Личная статистика · 7 дней</div><div class="gti-tracker-chart">'+chartHTML()+'</div><div class="gti-tracker-chart-legend"><span>Обнаружено</span><span>Обработано</span><span>Не обработано</span></div>'+
       '<div class="gti-tracker-controls"><button data-action="start">▶ Запустить</button><button data-action="pause">'+(state.nativeStatus==="paused"&&!state.paused?"Пауза в iOS":state.paused?"Продолжить":"Пауза")+'</button><button data-action="stop">■ Остановить обработку</button></div>'+
-      '<div class="gti-tracker-controls secondary"><button data-action="test">Тест распознавания</button><button data-action="check">Проверить подключение</button></div><small>Для полного завершения трансляции останови её через системный красный индикатор iOS.</small>'+
+      '<div class="gti-tracker-controls secondary"><button data-action="test">Тест распознавания</button><button data-action="check">Проверить подключение</button><button data-action="recordings">Мои записи</button></div>'+
+      '<small>Видео не сохраняется автоматически. Для записи нажми отдельную кнопку «Видео REC» на клавиатуре.</small>'+
       '<label>Чувствительность распознавания<select id="gtiTrackerSensitivity"><option value="normal">Обычная</option><option value="high">Высокая</option><option value="maximum">Максимальная</option></select></label>'+
       '<label>Игровой ник администратора<input id="gtiTrackerAdminNick" value="'+esc(state.adminNick)+'" placeholder="Например, Admin_Name"></label>'+
       '<label class="gti-tracker-sound"><input type="checkbox" id="gtiTrackerSound" '+(state.sound?"checked":"")+'> Звуковой сигнал при новом репорте</label>';
@@ -254,6 +283,7 @@
       if(a==="stop")await stop();
       if(a==="test")await testRecognition();
       if(a==="check")await checkConnection(true);
+      if(a==="recordings"&&typeof window.openTool==="function")window.openTool("recordings");
       if(a==="confirm"&&current()){if(window.confirm("Ты действительно отправил ответ на этот репорт? Только после подтверждения он попадёт в личную статистику.")){confirmCurrentReport();renderAll();}}
       if(a==="skip"&&current()){
         state.queue=Core.skipVisibleReport(state.queue,Core.reportFingerprint(current()));

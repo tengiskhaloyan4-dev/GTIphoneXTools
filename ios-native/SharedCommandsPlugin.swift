@@ -57,6 +57,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "saveTrackerSensitivity", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveTrackerSoundEnabled", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setTrackerEnabled", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setVideoRecordingEnabled", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getSyncStatus", returnType: CAPPluginReturnPromise)
     ]
 
@@ -189,9 +190,6 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
                 "latestOCRConfidence": 0,
                 "lastError": "",
                 "trackerEnabled": false,
-                "recordingStatus": "unavailable",
-                "recordingLastError": "",
-                "recordings": [],
                 "events": []
             ])
             return
@@ -211,10 +209,11 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             "latestOCRConfidence": defaults.double(forKey: "gtiBroadcastLatestOCRConfidence"),
             "lastError": defaults.string(forKey: "gtiBroadcastLastError") ?? "",
             "trackerEnabled": defaults.bool(forKey: "gtiTrackerEnabled") && effectiveStatus == "broadcasting",
+            "videoRecordingEnabled": defaults.bool(forKey: "gtiVideoRecordingEnabled"),
             "recordingStatus": defaults.string(forKey: "gtiRecordingStatus") ?? "waiting",
             "recordingLastError": defaults.string(forKey: "gtiRecordingLastError") ?? "",
-            "startRequested": defaults.bool(forKey: "gtiBroadcastStartRequested"),
             "recordings": defaults.array(forKey: "gtiScreenRecordings") as? [[String: Any]] ?? [],
+            "startRequested": defaults.bool(forKey: "gtiBroadcastStartRequested"),
             "events": events,
             "queue": defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
         ])
@@ -304,6 +303,18 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         let enabled = call.getBool("enabled") ?? false
         defaults.set(enabled, forKey: "gtiTrackerEnabled")
+        defaults.synchronize()
+        call.resolve(["saved": true, "enabled": enabled])
+    }
+
+    @objc func setVideoRecordingEnabled(_ call: CAPPluginCall) {
+        guard let defaults = sharedDefaults() else {
+            call.reject("App Group is unavailable")
+            return
+        }
+        let enabled = call.getBool("enabled") ?? false
+        defaults.set(enabled, forKey: "gtiVideoRecordingEnabled")
+        defaults.set(enabled ? "starting" : "stopping", forKey: "gtiRecordingStatus")
         defaults.synchronize()
         call.resolve(["saved": true, "enabled": enabled])
     }

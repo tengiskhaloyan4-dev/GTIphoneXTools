@@ -211,7 +211,7 @@
       } else {
         toast("Кадры и текст получены, но формат репорта не найден. Ожидается: Ivan_Ivanov[512] : текст обращения.\n"+text.slice(0,320),true);
       }
-    } catch(error) { toast("Не удалось проверить OCR: "+(error?.message||"ошибка получения данных).",true); }
+    } catch(error) { toast("Не удалось проверить OCR: "+(error?.message||"ошибка получения данных"),true); }
   }
   function chartHTML() {
     const h=Core.upsertSevenDayHistory(state.history,state.daily,Date.now());

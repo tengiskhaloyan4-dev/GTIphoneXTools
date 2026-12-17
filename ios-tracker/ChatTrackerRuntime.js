@@ -118,8 +118,8 @@
         }
         state.hadBroadcast=true;
       } else if(state.nativeStatus==="broadcasting" && data?.trackerEnabled!==true && state.enabled && !state.paused) {
-        // Video may continue after the user switches OCR off. Keep the UI and
-        // timer honest while allowing the ReplayKit video writer to continue.
+        // Keep the Tracker UI and timer honest if OCR is switched off
+        // while the system broadcast remains active.
         if(state.startedAt) state.elapsedMs+=Date.now()-state.startedAt;
         state.startedAt=0;
         state.enabled=false;

@@ -21,22 +21,6 @@ final class KeyboardViewController: UIInputViewController {
         return "\(base).\(teamID)"
     }
 
-    private var broadcastExtensionIdentifier: String {
-        let bundleID = Bundle.main.bundleIdentifier ?? ""
-        let prefix = "com.gtiphonextools.app."
-        let components = bundleID.hasPrefix(prefix)
-            ? bundleID.dropFirst(prefix.count).split(separator: ".")
-            : []
-        if let teamID = components.first(where: { component in
-            component.count == 10 &&
-            component == component.uppercased() &&
-            component.allSatisfy({ $0.isLetter || $0.isNumber })
-        }) {
-            return "com.gtiphonextools.app.\(teamID).broadcast"
-        }
-        return "com.gtiphonextools.app.broadcast"
-    }
-
     private let categoryTabs: [(String, String)] = [
         ("Обычный", "commands"),
         ("Admin", "admin"),

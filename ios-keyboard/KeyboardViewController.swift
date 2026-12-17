@@ -544,23 +544,6 @@ final class KeyboardViewController: UIInputViewController {
                 card.heightAnchor.constraint(equalToConstant: 58).isActive = true
                 stack.addArrangedSubview(card)
 
-                let answer = makeKey("Вставить /ans \(playerID)", special: true) { [weak self] in
-                    guard let self else { return }
-                    self.insertTrackerCommand("/ans \(playerID)")
-                }
-                answer.titleLabel?.font = .systemFont(ofSize: 13, weight: .heavy)
-                answer.backgroundColor = UIColor(red: 0.02, green: 0.32, blue: 0.62, alpha: 1)
-                answer.layer.borderColor = UIColor(red: 0.02, green: 0.82, blue: 1, alpha: 1).cgColor
-                answer.heightAnchor.constraint(equalToConstant: 34).isActive = true
-                stack.addArrangedSubview(answer)
-
-                let note = UILabel()
-                note.text = "Ответ вставляется в чат. Отправь его вручную, затем нажми появившуюся кнопку /sp для этого ID."
-                note.textColor = UIColor(white: 0.72, alpha: 1)
-                note.font = .systemFont(ofSize: 9, weight: .medium)
-                note.textAlignment = .center
-                note.numberOfLines = 2
-                stack.addArrangedSubview(note)
             } else {
                 let empty = UILabel()
                 empty.text = "[🔴 нет активных репортов]\nОжидание нового обращения из Chat Tracker."
@@ -650,15 +633,7 @@ final class KeyboardViewController: UIInputViewController {
             addCommandButton(spec)
         }
 
-        if commandCount == 0 && selectedCategory == "tracker" && trackerReport == nil {
-            let hint = UILabel()
-            hint.text = "🔴 Нет активного репорта"
-            hint.textColor = UIColor(white: 0.80, alpha: 1)
-            hint.font = .systemFont(ofSize: 11, weight: .semibold)
-            hint.textAlignment = .center
-            hint.heightAnchor.constraint(equalToConstant: 33).isActive = true
-            commandsGrid.addArrangedSubview(hint)
-        } else if commandCount == 0 && selectedCategory != "tracker" {
+        if commandCount == 0 && selectedCategory != "tracker" {
             let hint = UILabel()
             hint.text = "Нет кнопок в этой категории"
             hint.textColor = UIColor(white: 0.68, alpha: 1)

@@ -400,7 +400,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         guard !parsedReports.isEmpty else { return }
         let now = Date().timeIntervalSince1970
         let handled = (defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? [])
-            .filter { now - ($0["timestamp"] as? Double ?? 0) < 7 * 24 * 60 * 60 }
+            .filter { now - ($0["timestamp"] as? Double ?? 0) < 30 * 24 * 60 * 60 }
         var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
         var knownHashes = Set(queue.map {
             reportHash(
@@ -430,8 +430,10 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 knownHashes.insert(hash)
                 continue
             }
-            guard !handled.contains(where: { ($0["hash"] as? String) == hash }),
-                  knownHashes.insert(hash).inserted else { continue }
+            let identity = reportIdentity(id: id, nickname: nickname)
+            guard !handled.contains(where: {
+                ($0["identity"] as? String) == identity || ($0["hash"] as? String) == hash
+            }), knownHashes.insert(hash).inserted else { continue }
             var item = report
             item["status"] = "unanswered"
             queue.append(item)
@@ -475,6 +477,18 @@ final class SampleHandler: RPBroadcastSampleHandler {
             }
         }
         defaults.set(recent, forKey: "gtiTrackerNotifiedReports")
+    }
+
+    private func reportIdentity(id: String, nickname: String) -> String {
+        func normalize(_ value: String) -> String {
+            let compatible = value.precomposedStringWithCompatibilityMapping
+                .lowercased()
+                .replacingOccurrences(of: "ё", with: "е")
+            let pattern = "[^\\p{L}\\p{N}_]+"
+            let cleaned = compatible.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
+            return cleaned.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        }
+        return "\(id.trimmingCharacters(in: .whitespacesAndNewlines))|\(normalize(nickname))"
     }
 
     private func reportHash(id: String, nickname: String, text: String) -> String {

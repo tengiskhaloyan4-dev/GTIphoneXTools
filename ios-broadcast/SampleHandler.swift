@@ -96,7 +96,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     override func broadcastFinished() {
         guard let defaults = sharedDefaults() else { return }
-        defaults.set("stopping", forKey: "gtiBroadcastStatus")
+        defaults.set("stopped", forKey: "gtiBroadcastStatus")
         defaults.set(false, forKey: "gtiTrackerEnabled")
         defaults.set(false, forKey: "gtiVideoRecordingEnabled")
         defaults.set(Date().timeIntervalSince1970, forKey: "gtiBroadcastStoppedAt")

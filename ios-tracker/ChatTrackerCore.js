@@ -16,7 +16,7 @@ function parseReportText(text) {
   if (legacy) {
     nickname = legacy[1].trim(); id = legacy[2]; body = legacy[3].trim();
   } else {
-    const reportLine = /^([\p{L}\p{N}_]{2,24})\s*\[\s*(\d{1,12})\s*\]\s*[:：]\s*(.{2,500})$/u;
+    const reportLine = /^([\p{L}\p{N}_]{2,24})\s*\[\s*(\d{1,12})\s*\]\s*[:：]\s*(.{1,500})$/u;
     const headerOnly = /^([\p{L}\p{N}_]{2,24})\s*\[\s*(\d{1,12})\s*\]\s*[:：]?$/u;
     for (let index = 0; index < lines.length; index += 1) {
       const candidate = lines[index].match(reportLine);
@@ -24,7 +24,7 @@ function parseReportText(text) {
       // Vision OCR can split the player header and the message into two lines.
       const header = lines[index].match(headerOnly);
       const next = lines[index + 1];
-      if (header && next && next.length >= 2 && !headerOnly.test(next)) {
+      if (header && next && next.length >= 1 && !headerOnly.test(next)) {
         nickname = header[1].trim(); id = header[2]; body = next.trim(); break;
       }
     }

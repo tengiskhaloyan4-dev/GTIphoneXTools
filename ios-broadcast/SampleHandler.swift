@@ -229,7 +229,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.recognitionLanguages = ["ru-RU", "en-US"]
-        request.usesLanguageCorrection = true
+        // Preserve player nicknames and numeric IDs exactly; language correction
+        // can rewrite usernames and IDs into ordinary words/numbers.
+        request.usesLanguageCorrection = false
 
         do {
             let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: .up, options: [:])
@@ -269,7 +271,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private func detectReports(in frameText: String, defaults: UserDefaults, capturedAt: TimeInterval, confidence: Double, lineConfidences: [Double]) {
         guard defaults.bool(forKey: "gtiTrackerEnabled") else { return }
         let sensitivity = defaults.string(forKey: "gtiTrackerSensitivity") ?? "high"
-        let threshold: Double = sensitivity == "normal" ? 0.92 : (sensitivity == "maximum" ? 0.985 : 0.96)
+        // The previous 0.96/0.985 cutoffs were too strict for real game UI
+        // captures and caused every report to be silently discarded.
+        let threshold: Double = sensitivity == "normal" ? 0.62 : (sensitivity == "maximum" ? 0.86 : 0.74)
         let rawLines = frameText.components(separatedBy: .newlines)
         let lineEntries: [(text: String, confidence: Double)] = rawLines.enumerated().compactMap { index, rawLine in
             let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -305,22 +309,44 @@ final class SampleHandler: RPBroadcastSampleHandler {
             pattern: "^\\s*([A-Za-zА-Яа-яЁё0-9_]{2,24})\\s*\\[\\s*(\\d{1,12})\\s*\\]\\s*[:：]\\s*(.{2,500})\\s*$",
             options: [.caseInsensitive]
         )
+        let headerOnlyPattern = try? NSRegularExpression(
+            pattern: "^\\s*([A-Za-zА-Яа-яЁё0-9_]{2,24})\\s*\\[\\s*(\\d{1,12})\\s*\\]\\s*[:：]?\\s*$",
+            options: [.caseInsensitive]
+        )
         var parsedReport: [String: Any]?
         var parsedConfidence = 0.0
-        for entry in lineEntries {
+        for (index, entry) in lineEntries.enumerated() {
             guard entry.confidence >= threshold else { continue }
             let line = entry.text
             let range = NSRange(line.startIndex..<line.endIndex, in: line)
             let legacyMatch = legacyPattern?.firstMatch(in: line, range: range)
-            let reportMatch = legacyMatch ?? reportLinePattern?.firstMatch(in: line, range: range)
-            guard let match = reportMatch,
-                  let nickRange = Range(match.range(at: 1), in: line),
-                  let idRange = Range(match.range(at: 2), in: line),
-                  let bodyRange = Range(match.range(at: 3), in: line) else { continue }
-            let nickname = String(line[nickRange])
-            let playerID = String(line[idRange])
-            let body = String(line[bodyRange]).trimmingCharacters(in: .whitespacesAndNewlines)
-            guard let numericPlayerID = Int(playerID), numericPlayerID > 0,
+            let fullMatch = reportLinePattern?.firstMatch(in: line, range: range)
+            let headerMatch = headerOnlyPattern?.firstMatch(in: line, range: range)
+            let match = legacyMatch ?? fullMatch
+            var nickname = ""
+            var playerID = ""
+            var body = ""
+            if let match,
+               let nickRange = Range(match.range(at: 1), in: line),
+               let idRange = Range(match.range(at: 2), in: line),
+               let bodyRange = Range(match.range(at: 3), in: line) {
+                nickname = String(line[nickRange])
+                playerID = String(line[idRange])
+                body = String(line[bodyRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+            } else if let headerMatch,
+                      index + 1 < lineEntries.count,
+                      lineEntries[index + 1].confidence >= threshold {
+                let nextLine = lineEntries[index + 1].text.trimmingCharacters(in: .whitespacesAndNewlines)
+                if nextLine.count >= 2 && headerOnlyPattern?.firstMatch(in: nextLine, range: NSRange(nextLine.startIndex..<nextLine.endIndex, in: nextLine)) == nil {
+                    if let nickRange = Range(headerMatch.range(at: 1), in: line),
+                       let idRange = Range(headerMatch.range(at: 2), in: line) {
+                        nickname = String(line[nickRange])
+                        playerID = String(line[idRange])
+                        body = nextLine
+                    }
+                }
+            }
+            guard !nickname.isEmpty, let numericPlayerID = Int(playerID), numericPlayerID > 0,
                   !body.isEmpty else { continue }
             parsedReport = ["nickname": nickname, "id": playerID, "text": body, "createdAt": capturedAt]
             parsedConfidence = entry.confidence

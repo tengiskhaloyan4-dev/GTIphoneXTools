@@ -146,10 +146,23 @@
       if(previousStatus!==state.nativeStatus || trackerStateChanged) { save(); renderAll(); }
       if(state.enabled&&!state.paused&&state.hadBroadcast&&["finished","stopped","error","unavailable"].includes(state.nativeStatus)&&!state.connectionIssue){state.connectionIssue=true;state.issueAcknowledged=false;renderAll();}
       if(Array.isArray(data?.queue)) {
-        const nativeQueue=data.queue.filter(item=>item && item.status!=="answered");
-        const before=new Set(state.queue.map(item=>Core.reportFingerprint(item)));
+        const nativeQueue=data.queue.filter(item=>item);
         let queueChanged=false;
-        for(const item of nativeQueue) {
+        const nativeAnswered=new Set(nativeQueue.filter(item=>item.status==="answered").map(item=>Core.reportFingerprint(item)));
+        if(nativeAnswered.size) {
+          const newlyAnswered=state.queue.filter(item=>item.status==="unanswered"&&nativeAnswered.has(Core.reportFingerprint(item)));
+          for(const item of newlyAnswered) {
+            const answeredAt=Date.now();
+            const responseMs=Math.max(0,(answeredAt/1000-(Number(item.createdAt)||answeredAt/1000))*1000);
+            state.daily=Core.updateDailyStats(state.daily,"answered",answeredAt,{responseMs});
+          }
+          if(newlyAnswered.length) {
+            state.queue=state.queue.filter(item=>!nativeAnswered.has(Core.reportFingerprint(item)));
+            queueChanged=true;
+          }
+        }
+        const before=new Set(state.queue.map(item=>Core.reportFingerprint(item)));
+        for(const item of nativeQueue.filter(item=>item.status!=="answered")) {
           const fingerprint=item?Core.reportFingerprint(item):"";
           if(item && !before.has(fingerprint)) {
             before.add(fingerprint);

@@ -7,7 +7,7 @@
   const DEFAULTS = {
     enabled:false, paused:false, sensitivity:"high", adminNick:"",
     sound:true, startedAt:0, elapsedMs:0, queue:[], daily:null, history:[],
-    lastEventId:"", lastAllDoneAt:0, lastCheckAt:0, nativeStatus:"waiting", connectionIssue:false, issueAcknowledged:false, hadBroadcast:false, lastWarningAt:0
+    lastEventId:"", lastAllDoneAt:0, lastCheckAt:0, nativeStatus:"waiting", screenCaptured:false, connectionIssue:false, issueAcknowledged:false, hadBroadcast:false, lastWarningAt:0
   };
   let state = load();
   state.queue=(Array.isArray(state.queue)?state.queue:[]).filter(item=>item && item.status==="unanswered");
@@ -105,6 +105,8 @@
       const data=await p.getBroadcastStatus();
       const previousStatus=state.nativeStatus;
       state.nativeStatus=String(data?.status||"waiting");
+      const previousScreenCaptured=state.screenCaptured;
+      state.screenCaptured=data?.screenCaptured===true;
       const nativeTrackerLive=state.nativeStatus==="broadcasting" && data?.trackerEnabled===true;
       let trackerStateChanged=false;
       if(nativeTrackerLive) {
@@ -119,7 +121,7 @@
         state.hadBroadcast=true;
       }
       if(state.nativeStatus==="paused") {state.connectionIssue=false;state.issueAcknowledged=false;}
-      if(previousStatus!==state.nativeStatus || trackerStateChanged) { save(); renderAll(); }
+      if(previousStatus!==state.nativeStatus || trackerStateChanged || previousScreenCaptured!==state.screenCaptured) { save(); renderAll(); }
       if(state.enabled&&!state.paused&&state.hadBroadcast&&["finished","stopped","error","unavailable"].includes(state.nativeStatus)&&!state.connectionIssue){state.connectionIssue=true;state.issueAcknowledged=false;renderAll();}
       if(Array.isArray(data?.queue)) {
         const nativeQueue=data.queue.filter(item=>item && item.status!=="answered");
@@ -249,8 +251,9 @@
     const r=current(), total=state.daily?.detected||0, answered=state.daily?.answered||0;
     const elapsed=Math.max(0,Math.floor((state.elapsedMs+(state.startedAt&&state.enabled?Date.now()-state.startedAt:0))/1000));
     const timer=[Math.floor(elapsed/3600),Math.floor(elapsed%3600/60),elapsed%60].map(x=>String(x).padStart(2,"0")).join(":");
-    root.innerHTML='<div class="gti-tracker-head"><b>🔵 CHAT TRACKER</b><span>'+(state.enabled?(state.paused||state.nativeStatus==="paused"?"⏸ ПАУЗА":(state.nativeStatus==="broadcasting"?"● АКТИВЕН":"◌ ОЖИДАНИЕ ТРАНСЛЯЦИИ")):"○ ОСТАНОВЛЕН")+'</span></div>'+
-      '<div class="gti-tracker-status">'+(state.enabled&&!state.paused&&state.nativeStatus==="broadcasting"?"Распознавание активно":state.paused?"Отслеживание приостановлено":state.nativeStatus==="paused"?"Трансляция приостановлена в iOS":state.enabled?"Ожидание трансляции экрана":"Ожидание запуска")+' <strong>'+timer+'</strong></div>'+
+    const captureOnly=state.screenCaptured&&state.nativeStatus!=="broadcasting";
+    root.innerHTML='<div class="gti-tracker-head"><b>🔵 CHAT TRACKER</b><span>'+(captureOnly?"● iOS REC · НУЖЕН GT TRACKER":(state.enabled?(state.paused||state.nativeStatus==="paused"?"⏸ ПАУЗА":(state.nativeStatus==="broadcasting"?"● АКТИВЕН":"◌ ОЖИДАНИЕ ТРАНСЛЯЦИИ")):"○ ОСТАНОВЛЕН"))+'</span></div>'+
+      '<div class="gti-tracker-status">'+(captureOnly?"Системная запись iPhone обнаружена, но её кадры недоступны для OCR. Нажми REC в клавиатуре и выбери GT Screen Tracker.":state.enabled&&!state.paused&&state.nativeStatus==="broadcasting"?"Распознавание активно":state.paused?"Отслеживание приостановлено":state.nativeStatus==="paused"?"Трансляция приостановлена в iOS":state.enabled?"Ожидание трансляции экрана":"Ожидание запуска")+' <strong>'+timer+'</strong></div>'+
       (state.connectionIssue?'<div class="gti-tracker-error"><b>⚠️ Chat Tracker потерял трансляцию</b><span>Проверь системную трансляцию экрана. Распознавание временно не работает.</span><div class="gti-tracker-controls"><button data-action="ack">Понятно</button><button data-action="restart">Перезапустить Tracker</button></div></div>':'')+
       (r?'<div class="gti-tracker-report"><small>ТЕКУЩИЙ НЕОТВЕЧЕННЫЙ РЕПОРТ</small><b>'+esc(r.nickname)+'</b><span>ID: '+esc(r.id)+'</span><p>'+esc(r.text)+'</p><div class="gti-tracker-actions"><button data-action="answer">Передать в клавиатуру</button><button data-action="skip">Пропустить</button><button data-action="confirm">Я отправил ответ</button></div><small>Ответ засчитывается только после твоего подтверждения.</small></div>':'<div class="gti-tracker-empty">✓ Все репорты обработаны! Ожидание новых обращений.</div>')+
       '<div class="gti-tracker-stats"><div><b>'+total+'</b><small>Обнаружено сегодня</small></div><div><b>'+answered+'</b><small>Успешно обработано</small></div><div><b>'+pendingCount()+'</b><small>Не обработано</small></div></div>'+

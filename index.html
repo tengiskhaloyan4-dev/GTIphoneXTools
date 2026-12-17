@@ -1843,7 +1843,6 @@ const data={
  teleport:{title:'Телепорт',text:'Игровая карта. Нажми на нужную точку, чтобы выбрать место.',items:[]},
  replies:{title:'Ответы трекера',text:'Готовые ответы для обнаруженных репортов.',items:[]},
  chattracker:{title:'Трекер',text:'Обнаруженные репорты, готовые ответы и настройки отслеживания.',items:[]},
- recordings:{title:'Мои записи',text:'Сохранённые видео экрана из Chat Tracker.',items:[]},
  keyboard:{title:'Системная клавиатура',text:'Клавиатура является частью GTIphonexTools и устанавливается вместе с приложением одним IPA-файлом.',items:[]},
  keyboardSize:{title:'Размер клавиатуры',text:'Выбери высоту клавиатуры GTIphonexTools. Настройка применяется к системной клавиатуре после её повторного открытия.',items:[]}
 };
@@ -2279,7 +2278,6 @@ function openTool(id){
 
 
  if(id==='chattracker'){renderChatTrackerSettings(content);renderCustomCommands('replies',content);}
- if(id==='recordings'){renderScreenRecordings(content);}
 
  if(id==='keyboardSize'){
   const panel=document.createElement('div');panel.className='keyboard-guide';panel.style.marginTop='0';

@@ -155,14 +155,17 @@ final class KeyboardViewController: UIInputViewController {
             let isBroadcastLive = broadcastStatus == "broadcasting" &&
                 Date().timeIntervalSince1970 - lastVideoFrameAt < 8
             let trackerEnabled = defaults.bool(forKey: "gtiTrackerEnabled")
+            let systemScreenCaptured = UIScreen.screens.contains(where: { $0.isCaptured })
             if isBroadcastLive && recordingStatus == "failed" {
                 self.trackerRecordingLabel?.text = "⚠ ВИДЕО НЕ СОХРАНЯЕТСЯ"
             } else if isBroadcastLive {
                 self.trackerRecordingLabel?.text = trackerEnabled
-                    ? "● ЗАПИСЬ И ТРЕКЕР АКТИВНЫ"
-                    : "● ЗАПИСЬ АКТИВНА · OCR ВЫКЛ"
+                    ? "● REC + ТРЕКЕР"
+                    : "● REC · OCR ВЫКЛ"
+            } else if systemScreenCaptured {
+                self.trackerRecordingLabel?.text = "● iOS REC · НУЖЕН GT"
             } else {
-                self.trackerRecordingLabel?.text = "REC · ЗАПУСТИТЬ ЗАПИСЬ И ТРЕКЕР"
+                self.trackerRecordingLabel?.text = "REC · ВИДЕО"
             }
 
             // Confirm to the host app that this keyboard extension read the
@@ -458,7 +461,8 @@ final class KeyboardViewController: UIInputViewController {
 
         let recordingLabel = UILabel()
         self.trackerRecordingLabel = recordingLabel
-        recordingLabel.text = isRecording ? (isTrackerEnabled ? "● REC + ТРЕКЕР" : "● REC · OCR ВЫКЛ") : "REC · ВИДЕО"
+        let systemScreenCaptured = UIScreen.screens.contains(where: { $0.isCaptured })
+        recordingLabel.text = isRecording ? (isTrackerEnabled ? "● REC + ТРЕКЕР" : "● REC · OCR ВЫКЛ") : (systemScreenCaptured ? "● iOS REC · НУЖЕН GT" : "REC · ВИДЕО")
         recordingLabel.textColor = isRecording
             ? UIColor(red: 0.45, green: 1, blue: 0.70, alpha: 1)
             : UIColor(red: 0.35, green: 0.88, blue: 1, alpha: 1)

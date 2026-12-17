@@ -2417,7 +2417,18 @@ function renderJsonImportPanel(container,kind){
 }
 
 function getCustomCommands(category){
- try{return JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')[category]||[]}catch(e){return []}
+ try{
+  const stored=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}');
+  let items=Array.isArray(stored?.[category])?stored[category]:[];
+  // Older quick replies were stored separately. Keep them editable in Tracker
+  // when no migrated reply buttons exist yet.
+  if(category==='replies'&&!items.length){
+   const legacy=JSON.parse(localStorage.getItem('gtiReplies')||'[]');
+   if(Array.isArray(legacy))items=legacy.filter(x=>typeof x==='string'&&x.trim()).map((template,index)=>({id:'legacy-reply-'+index,name:'Ответ '+(index+1),template,spectate:false}));
+  }
+  return items.filter(item=>item&&typeof item==='object'&&typeof item.template==='string')
+   .map((item,index)=>({...item,id:String(item.id||('legacy-'+category+'-'+index))}));
+ }catch(e){console.error('GTIphonexTools: cannot read saved buttons',e);return []}
 }
 function readKeyboardCommandData(){
  let stored={};let legacyReplies=[];
@@ -2565,14 +2576,24 @@ window.addEventListener('capacitorDidLoad',scheduleKeyboardSync);
 scheduleKeyboardSync();
 
 async function saveCustomCommands(category,items){
- let all={};try{all=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')}catch(e){}
- all[category]=items;
- localStorage.setItem('gtiCustomCommands',JSON.stringify(all));
- refreshKeyboardPanel();
- // Wait for iOS to confirm the latest command list reached the shared App Group.
- const synced=await syncKeyboardCommands();
- if(!synced)scheduleKeyboardSync();
- return synced;
+ try{
+  let all={};try{all=JSON.parse(localStorage.getItem('gtiCustomCommands')||'{}')}catch(e){}
+  if(!all||typeof all!=='object'||Array.isArray(all))all={};
+  all[category]=Array.isArray(items)?items:[];
+  localStorage.setItem('gtiCustomCommands',JSON.stringify(all));
+  // Once legacy Tracker replies are copied into the editable list, prevent
+  // the keyboard sync layer from appending the same replies a second time.
+  if(category==='replies')localStorage.removeItem('gtiReplies');
+  refreshKeyboardPanel();
+  // Local save succeeds independently of keyboard availability; sync is retried.
+  const synced=await syncKeyboardCommands();
+  if(!synced)scheduleKeyboardSync();
+  return synced;
+ }catch(error){
+  console.error('GTIphonexTools: button save failed',category,error);
+  showMessage('Не удалось сохранить кнопку в памяти приложения. Проверь свободное место и попробуй ещё раз.');
+  return false;
+ }
 }
 function renderCustomCommands(category,container){
  const section=document.createElement('div');section.className='command-section';
@@ -2580,14 +2601,14 @@ function renderCustomCommands(category,container){
  const title=document.createElement('strong');title.textContent=category==='replies'?'Кнопки ответов Трекера':category==='punishment'?'Готовые наказания':category==='teleport'?'Точки телепорта':category==='famwar'?'Команды Fam-War':category==='admin'?'Админ-команды':category==='commands'?'Обычные команды':'Мои кнопки';
  const add=document.createElement('button');add.className='add-command';add.textContent='＋ Создать кнопку';add.onclick=()=>openCreateCommand(category);
  head.append(title,add);section.appendChild(head);
- const list=document.createElement('div');list.id='customCommandsList';section.appendChild(list);container.appendChild(section);
+ const list=document.createElement('div');list.className='command-list';list.dataset.commandCategory=category;section.dataset.commandCategory=category;section.appendChild(list);container.appendChild(section);
  drawCustomCommands(category,list);
 }
 function drawCustomCommands(category,list){
  list.innerHTML='';const items=getCustomCommands(category);
  if(!items.length){const empty=document.createElement('p');empty.style.cssText='font-size:12px;color:#a99bb8;padding:8px 2px';empty.textContent='Пока нет своих кнопок. Нажмите «Создать кнопку».';list.appendChild(empty);return;}
  let activeGroup='';
- items.forEach(item=>{
+ items.forEach((item,itemIndex)=>{
   if(category==='punishment'&&item.group&&item.group!==activeGroup){
    activeGroup=item.group;
    const heading=document.createElement('h3');heading.textContent=activeGroup;heading.style.cssText='font-size:14px;font-weight:850;margin:18px 2px 8px;color:var(--role-soft,var(--red))';list.appendChild(heading);
@@ -2598,9 +2619,9 @@ function drawCustomCommands(category,list){
   const preview=document.createElement('small');preview.textContent=item.template+(['admin','punishment','famwar'].includes(category)?' · доступно с '+(item.minlevel||1)+' уровня':'');
   main.append(name,preview);main.onclick=()=>openCommandForm(category,item);
   const edit=document.createElement('button');edit.className='command-edit';edit.textContent='✎';edit.setAttribute('aria-label','Редактировать кнопку');edit.title='Редактировать';
-  edit.onclick=()=>openEditCommand(category,item);
+  edit.onclick=()=>openEditCommand(category,item,itemIndex);
   const del=document.createElement('button');del.className='command-delete';del.textContent='×';del.setAttribute('aria-label','Удалить кнопку');
-  del.onclick=async()=>{const synced=await saveCustomCommands(category,getCustomCommands(category).filter(x=>x.id!==item.id));drawCustomCommands(category,list);if(!synced)showMessage('Изменение сохранено в приложении, но передача в клавиатуру пока не подтверждена. Повтори синхронизацию в разделе «Клавиатура».')};
+  del.onclick=async()=>{const current=getCustomCommands(category);current.splice(itemIndex,1);const synced=await saveCustomCommands(category,current);drawCustomCommands(category,list);if(!synced)showMessage('Изменение сохранено в приложении, но передача в клавиатуру пока не подтверждена. Повтори синхронизацию в разделе «Клавиатура».')};
   row.append(main,edit,del);list.appendChild(row);
  });
 }
@@ -2644,11 +2665,11 @@ function openCreateCommand(category){
   const items=getCustomCommands(category);items.push({id:String(Date.now())+'-'+Math.random().toString(36).slice(2,7),name:n,template:t,spectate,...(levelSelect?{minlevel:Number(levelSelect.value)}:{})});
   const synced=await saveCustomCommands(category,items);
   closeCommandModal();
-  const list=document.getElementById('customCommandsList');if(list)drawCustomCommands(category,list);
+  const list=document.querySelector('.command-list[data-command-category="'+category+'"]');if(list)drawCustomCommands(category,list);
   if(!synced)showMessage('Кнопка сохранена в приложении, но передача в клавиатуру не подтверждена. Открой раздел «Клавиатура» и нажми «Синхронизировать команды».');else showMessage('✓ Кнопка сохранена и передана клавиатуре.');
  }}]);
 }
-function openEditCommand(category,item){
+function openEditCommand(category,item,itemIndex){
  const box=showCommandModal('Редактировать кнопку','Измени название, шаблон или настройку перехода в режим наблюдения. Изменения автоматически появятся в клавиатуре.');
  const name=modalField(box,'Название кнопки','Название',item.name||'');
  const template=modalField(box,'Шаблон команды','Например: /mute {id} {time}',item.template||'',true);
@@ -2667,9 +2688,12 @@ function openEditCommand(category,item){
   {text:'Сохранить',primary:true,action:async()=>{
    const n=name.value.trim(),t=template.value.trim();
    if(!n||!t)return showMessage('Название и шаблон команды не могут быть пустыми.');
-   const updated=getCustomCommands(category).map(entry=>entry.id===item.id?{...entry,name:n,template:t,spectate,...(levelSelect?{minlevel:Number(levelSelect.value)}:{})}:entry);
+   const current=getCustomCommands(category);
+   const targetIndex=Number.isInteger(itemIndex)?itemIndex:current.findIndex(entry=>entry.id===item.id);
+   if(targetIndex<0||targetIndex>=current.length)return showMessage('Не удалось найти эту кнопку. Обнови раздел и попробуй снова.');
+   const updated=current.map((entry,index)=>index===targetIndex?{...entry,name:n,template:t,spectate,...(levelSelect?{minlevel:Number(levelSelect.value)}:{})}:entry);
    const synced=await saveCustomCommands(category,updated);closeCommandModal();
-   const list=document.getElementById('customCommandsList');if(list)drawCustomCommands(category,list);
+   const list=document.querySelector('.command-list[data-command-category="'+category+'"]');if(list)drawCustomCommands(category,list);
    if(!synced)showMessage('Кнопка обновлена в приложении, но передача в клавиатуру не подтверждена. Открой раздел «Клавиатура» и нажми «Синхронизировать команды».');else showMessage('✓ Изменения сохранены и переданы клавиатуре.');
   }}
  ]);

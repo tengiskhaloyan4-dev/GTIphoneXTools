@@ -88,6 +88,10 @@ end
 
 app_target.build_configurations.each do |config|
   config.build_settings['CODE_SIGN_ENTITLEMENTS'] = expected_entitlements
+  # Explicitly bind the AppIcon asset catalog to the shipping app target.
+  # Without this setting Xcode can keep the template icon even when the
+  # generated AppIcon.appiconset contains the replacement artwork.
+  config.build_settings['ASSETCATALOG_COMPILER_APPICON_NAME'] = 'AppIcon'
 end
 
 keyboard_group = project.main_group.groups.find { |group| group.name == 'GTKeyboard' }

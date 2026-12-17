@@ -185,8 +185,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
             return
         }
         input.markAsFinished()
+        let startedAt = recordingStartedAt
         writer.finishWriting { [weak self] in
-            guard let self else { return }
             if writer.status == .completed,
                let values = try? url.resourceValues(forKeys: [.fileSizeKey]),
                let fileSize = values.fileSize,
@@ -195,7 +195,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 recordings.removeAll { ($0["fileName"] as? String) == url.lastPathComponent }
                 recordings.append([
                     "fileName": url.lastPathComponent,
-                    "createdAt": self.recordingStartedAt,
+                    "createdAt": startedAt,
                     "duration": max(0, Date().timeIntervalSince1970 - self.recordingStartedAt),
                     "fileSize": fileSize
                 ])
@@ -211,9 +211,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
             }
             defaults.set(false, forKey: "gtiVideoRecordingEnabled")
             defaults.synchronize()
-            self.assetWriter = nil
-            self.videoInput = nil
-            self.recordingURL = nil
+            self?.assetWriter = nil
+            self?.videoInput = nil
+            self?.recordingURL = nil
         }
     }
 

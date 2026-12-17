@@ -69,6 +69,7 @@ final class KeyboardViewController: UIInputViewController {
     private var trackerReport: [String: Any]?
     private weak var videoRecordingButton: UIButton?
     private weak var videoRecordingStatusLabel: UILabel?
+    private weak var broadcastPickerView: RPSystemBroadcastPickerView?
     private var selectedMapCommand: String?
     private var mapCoordinateLabel: UILabel?
     private var mapInsertButton: UIButton?
@@ -275,8 +276,27 @@ final class KeyboardViewController: UIInputViewController {
         defaults.synchronize()
         updateVideoRecordingUI(enabled: enabled, live: live)
         if enabled && !live {
-            showKeyboardNotice("Видеозапись подготовлена. Нажми значок трансляции слева и выбери GT Screen Tracker. Chat Tracker останется выключен.")
+            // This REC tap is an explicit user action: open Apple's confirmation.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+                guard let picker = self?.broadcastPickerView,
+                      self?.triggerBroadcastPicker(in: picker) == true else {
+                    self?.showKeyboardNotice("Нажми значок трансляции и выбери GT Screen Tracker.")
+                    return
+                }
+                self?.showKeyboardNotice("Подтверди запуск GT Screen Tracker в iOS. Видео будет сохраняться, Chat Tracker останется выключен.")
+            }
         }
+    }
+
+    private func triggerBroadcastPicker(in view: UIView) -> Bool {
+        if let button = view as? UIButton {
+            button.sendActions(for: .touchUpInside)
+            return true
+        }
+        for child in view.subviews {
+            if triggerBroadcastPicker(in: child) { return true }
+        }
+        return false
     }
 
     private func logSyncDiagnostic(_ message: String) {
@@ -434,6 +454,7 @@ final class KeyboardViewController: UIInputViewController {
         let broadcastPicker = RPSystemBroadcastPickerView(frame: .zero)
         broadcastPicker.preferredExtension = broadcastExtensionIdentifier
         broadcastPicker.showsMicrophoneButton = false
+        self.broadcastPickerView = broadcastPicker
         broadcastPicker.tintColor = UIColor(red: 0.02, green: 0.86, blue: 1, alpha: 1)
         broadcastPicker.backgroundColor = UIColor(red: 0.015, green: 0.20, blue: 0.42, alpha: 1)
         broadcastPicker.layer.cornerRadius = 7

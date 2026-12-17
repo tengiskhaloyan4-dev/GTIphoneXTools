@@ -559,7 +559,7 @@ final class KeyboardViewController: UIInputViewController {
                 component.allSatisfy({ $0.isLetter || $0.isNumber })
             })
             broadcastPicker.preferredExtension = teamID.map {
-                "com.gtiphonextools.app.\\($0).broadcast"
+                "com.gtiphonextools.app.\($0).broadcast"
             } ?? "com.gtiphonextools.app.broadcast"
             broadcastPicker.showsMicrophoneButton = false
             broadcastPicker.tintColor = UIColor(red: 0.02, green: 0.86, blue: 1, alpha: 1)

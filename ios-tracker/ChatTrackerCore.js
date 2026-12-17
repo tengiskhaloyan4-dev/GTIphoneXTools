@@ -177,7 +177,7 @@ function upsertSevenDayHistory(history = [], dailyStats, now = Date.now()) {
 }
 
 function classifyOCRConfidence(fields, sensitivity = "high") {
-  const thresholds = { normal: 0.92, high: 0.96, maximum: 0.985 };
+  const thresholds = { normal: 0.62, high: 0.74, maximum: 0.86 };
   const threshold = thresholds[sensitivity] || thresholds.high;
   const values = [fields?.nicknameConfidence, fields?.idConfidence, fields?.textConfidence].map(Number);
   const valid = values.every(value => Number.isFinite(value) && value >= threshold);

@@ -121,8 +121,19 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         let now = Date().timeIntervalSince1970
         var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
         handled = handled.filter { now - ($0["timestamp"] as? Double ?? 0) < 7 * 24 * 60 * 60 }
-        if !handled.contains(where: { ($0["hash"] as? String) == fingerprint }) {
+        let wasAlreadyHandled = handled.contains(where: { ($0["hash"] as? String) == fingerprint })
+        if !wasAlreadyHandled {
             handled.append(["hash": fingerprint, "timestamp": now])
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = TimeZone.current
+            formatter.dateFormat = "yyyy-MM-dd"
+            let today = formatter.string(from: Date())
+            if defaults.string(forKey: "gtiTrackerAnsweredCountDate") != today {
+                defaults.set(today, forKey: "gtiTrackerAnsweredCountDate")
+                defaults.set(0, forKey: "gtiTrackerAnsweredCount")
+            }
+            defaults.set(defaults.integer(forKey: "gtiTrackerAnsweredCount") + 1, forKey: "gtiTrackerAnsweredCount")
         }
         defaults.set(Array(handled.suffix(300)), forKey: "gtiTrackerHandledFingerprints")
         var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
@@ -139,6 +150,15 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             }
         }
         defaults.set(queue, forKey: "gtiTrackerNativeQueue")
+        let pending = queue.filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }.sorted { ($0["createdAt"] as? Double ?? 0) < ($1["createdAt"] as? Double ?? 0) }
+        if let next = pending.first, let data = try? JSONSerialization.data(withJSONObject: next), let json = String(data: data, encoding: .utf8) {
+            defaults.set(json, forKey: "gtiTrackerActiveReport")
+            defaults.set(json, forKey: "trackerReport")
+        } else {
+            defaults.set("", forKey: "gtiTrackerActiveReport")
+            defaults.set("", forKey: "trackerReport")
+        }
+        defaults.set(now, forKey: "gtiTrackerActiveReportUpdatedAt")
         defaults.synchronize()
         call.resolve(["saved": true, "updatedQueue": true])
     }

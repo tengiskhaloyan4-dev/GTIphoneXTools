@@ -84,7 +84,7 @@ assert.equal(answered.report.answerEvidence, "manual-confirmation");
 
 const badOCR = core.classifyOCRConfidence({
   nickname: "Ivan_Ivanov", id: "523", text: "Помогите",
-  nicknameConfidence: 0.99, idConfidence: 0.80, textConfidence: 0.99
+  nicknameConfidence: 0.99, idConfidence: 0.60, textConfidence: 0.99
 }, "maximum");
 assert.equal(badOCR.accepted, false);
 

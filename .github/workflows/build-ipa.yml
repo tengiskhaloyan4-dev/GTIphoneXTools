@@ -93,7 +93,10 @@ jobs:
           npx cap sync ios
 
       - name: Install app icon
-        run: node scripts/install-ios-app-icon.js
+        run: |
+          node scripts/install-ios-app-icon.js
+          node -e 'const fs=require("node:fs");const p="ios/App/App/Assets.xcassets/AppIcon.appiconset/Contents.json";const j=JSON.parse(fs.readFileSync(p,"utf8"));if(j.images.length!==18)throw new Error("Expected 18 AppIcon renditions, found "+j.images.length);for(const image of j.images){if(!fs.existsSync("ios/App/App/Assets.xcassets/AppIcon.appiconset/"+image.filename))throw new Error("Missing app icon file: "+image.filename)}console.log("Verified "+j.images.length+" generated app icon renditions");'
+          grep -q 'ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon' ios/App/App.xcodeproj/project.pbxproj
 
       - name: Install iOS CocoaPods
         run: |

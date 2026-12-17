@@ -265,16 +265,20 @@ final class KeyboardViewController: UIInputViewController {
                     if leftSkipped != rightSkipped { return !leftSkipped }
                     return ($0["createdAt"] as? Double ?? 0) < ($1["createdAt"] as? Double ?? 0)
                 }
-            guard let next = pending.first,
-                  let data = try? JSONSerialization.data(withJSONObject: next),
-                  let json = String(data: data, encoding: .utf8) else {
-                return ""
+            if let next = pending.first,
+               let data = try? JSONSerialization.data(withJSONObject: next),
+               let json = String(data: data, encoding: .utf8) {
+                return json
             }
-            return json
+            // The app may already have mirrored the active report while the
+            // native queue is temporarily empty or has not been hydrated yet.
+            // Do not let an empty-but-present queue mask that shared payload.
         }
 
         let active = defaults.string(forKey: "gtiTrackerActiveReport") ?? ""
-        if !active.isEmpty { return active }
+        if !active.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return active
+        }
         return defaults.string(forKey: "trackerReport") ?? ""
     }
 

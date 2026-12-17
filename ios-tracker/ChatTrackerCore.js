@@ -12,7 +12,7 @@ function parseReportTexts(text) {
     return Number(report.id) > 0 && report.text ? [report] : [];
   }
   const lines = source.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-  const fullLine = /^([\p{L}\p{N}_.-]{1,32})\s*\[\s*(\d{1,12})\s*\]\s*[:：]\s*(.{1,500})$/u;
+  const fullLine = /^([\p{L}\p{N}_.-]{1,32})\s*\[\s*(\d{1,12})\s*\]\s*[:：;]\s*(.{1,500})$/u;
   const headerOnly = /^([\p{L}\p{N}_.-]{1,32})\s*\[\s*(\d{1,12})\s*\]\s*[:：]?$/u;
   const found = [];
   for (let index = 0; index < lines.length; index += 1) {
@@ -191,7 +191,7 @@ function upsertSevenDayHistory(history = [], dailyStats, now = Date.now()) {
 }
 
 function classifyOCRConfidence(fields, sensitivity = "high") {
-  const thresholds = { normal: 0.62, high: 0.74, maximum: 0.86 };
+  const thresholds = { normal: 0.55, high: 0.68, maximum: 0.86 };
   const threshold = thresholds[sensitivity] || thresholds.high;
   const values = [fields?.nicknameConfidence, fields?.idConfidence, fields?.textConfidence].map(Number);
   const valid = values.every(value => Number.isFinite(value) && value >= threshold);

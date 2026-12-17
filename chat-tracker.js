@@ -142,8 +142,8 @@ function dismissTrackerReport(id){
 async function testTrackerRecognition(){
  const status=await getTrackerBroadcastStatus();
  if(status.status!=="broadcasting"){showMessage("Тест не запущен: сначала запусти Chat Tracker и подтверди системную трансляцию GT Screen Tracker в iOS.");return;}
- if(!status.trackerEnabled){showMessage("Запись экрана работает, но распознавание Chat Tracker выключено. Включи переключатель «Запись экрана + Chat Tracker».");return;}
- if(Number(status.lastVideoFrameAt||0)<=0){showMessage("Трансляция включена, но видеокадры ещё не поступили. Вернись в Grand Mobile и подожди пару секунд.");return;}
+ if(!status.trackerEnabled){showMessage("Трансляция активна, но распознавание Chat Tracker выключено. Включи переключатель Chat Tracker.");return;}
+ if(Number(status.lastVideoFrameAt||0)<=0){showMessage("Трансляция включена, но кадры ещё не поступили. Вернись в Grand Mobile и подожди пару секунд.");return;}
  const text=String(status.latestOCRText||"").trim();
  const confidence=Number(status.latestOCRConfidence||0);
  if(!text){showMessage("Кадры поступают, но текст не распознан. Открой в Grand Mobile раздел «Репорт» и покажи сообщение на экране.");return;}

@@ -1,0 +1,46 @@
+name: Chat Tracker tests
+
+on:
+  pull_request:
+    paths:
+      - 'ios-tracker/**'
+      - 'ios-broadcast/**'
+      - 'ios-native/**'
+      - 'index.html'
+      - 'package.json'
+      - '.github/workflows/chat-tracker-tests.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'ios-tracker/**'
+      - 'ios-broadcast/**'
+      - 'ios-native/**'
+      - 'index.html'
+      - 'package.json'
+      - '.github/workflows/chat-tracker-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tracker-core:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check JavaScript syntax
+        run: |
+          node --check ios-tracker/ChatTrackerCore.js
+          node --check ios-tracker/ChatTrackerRuntime.js
+      - name: Run tracker unit tests
+        run: node ios-tracker/test-ChatTrackerCore.js
+
+      - name: Validate inline app JavaScript
+        run: node scripts/check-inline-js.js
+      - name: Validate iOS project script
+        run: ruby -c scripts/add_keyboard_extension.rb

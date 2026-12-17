@@ -124,7 +124,7 @@ final class KeyboardViewController: UIInputViewController {
         sharedSettingsTimer?.invalidate()
 
         sharedSettingsTimer = Timer.scheduledTimer(
-            withTimeInterval: 1.0,
+            withTimeInterval: 0.35,
             repeats: true
         ) { [weak self] _ in
             guard let self else { return }
@@ -793,12 +793,12 @@ final class KeyboardViewController: UIInputViewController {
             countBox.text = "✓ \(answeredCount)"
             countBox.textAlignment = .center
             countBox.textColor = UIColor(red: 0.25, green: 1.0, blue: 0.68, alpha: 1)
-            countBox.font = .systemFont(ofSize: 13, weight: .heavy)
+            countBox.font = .systemFont(ofSize: 10, weight: .heavy)
             countBox.backgroundColor = UIColor(red: 0.02, green: 0.20, blue: 0.15, alpha: 1)
             countBox.layer.cornerRadius = 7
             countBox.layer.borderWidth = 1.3
             countBox.layer.borderColor = UIColor(red: 0.20, green: 0.95, blue: 0.58, alpha: 1).cgColor
-            countBox.widthAnchor.constraint(equalToConstant: 46).isActive = true
+            countBox.widthAnchor.constraint(equalToConstant: 112).isActive = true
             trackerActionRow.addArrangedSubview(countBox)
 
             if trackerReport != nil {

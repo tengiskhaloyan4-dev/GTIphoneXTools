@@ -1709,7 +1709,7 @@ input,textarea,select{background:#071417!important;border:1px solid rgba(0,240,2
  <div class="tool-row" onclick="openTool('admin')"><div class="tool-icon">🛡️</div><div class="tool-copy"><strong>Админ</strong><p>Админ-команды</p></div><div class="round-arrow">›</div></div>
  <div class="tool-row" onclick="openTool('famwar')"><div class="tool-icon">⚔️</div><div class="tool-copy"><strong>Fam-War</strong><p>Family War</p></div><div class="round-arrow">›</div></div>
  <div class="tool-row" onclick="openTool('teleport')"><div class="tool-icon">📍</div><div class="tool-copy"><strong>Телепорт</strong><p>Места и координаты</p></div><div class="round-arrow">›</div></div>
- <div class="tool-row" onclick="openTool('replies')"><div class="tool-icon">ϟ</div><div class="tool-copy"><strong>Быстрые ответы</strong><p>Готовые сообщения</p></div><div class="round-arrow">›</div></div>
+ <div class="tool-row" onclick="openTool('chattracker')"><div class="tool-icon">🎯</div><div class="tool-copy"><strong>Трекер</strong><p>Репорты и готовые ответы игрокам</p></div><div class="round-arrow">›</div></div>
  <div class="tool-row" onclick="openTool('keyboard')"><div class="tool-icon">🔤</div><div class="tool-copy"><strong>T9-клавиатура</strong><p>Отдельная клавиатура для iPhone</p></div><div class="round-arrow">›</div></div>
 </section>
 
@@ -1841,8 +1841,8 @@ const data={
  famwar:{title:'Fam-War',text:'21 готовая команда наказаний для Family War.',items:[]},
  punishment:{title:'Наказания',text:'Готовые команды бана, варна, джаила, мута и снятия наказаний. При выборе кнопки введи ID игрока.',items:[]},
  teleport:{title:'Телепорт',text:'Игровая карта. Нажми на нужную точку, чтобы выбрать место.',items:[]},
- replies:{title:'Быстрые ответы',text:'12 готовых ответов. При выборе кнопки введи ID игрока — команда /ans сформируется автоматически.',items:[]},
- chattracker:{title:'Чат-трекер',text:'Настройка индикатора репортов и отслеживаемого игрока.',items:[]},
+ replies:{title:'Ответы трекера',text:'Готовые ответы для обнаруженных репортов.',items:[]},
+ chattracker:{title:'Трекер',text:'Обнаруженные репорты, готовые ответы и настройки отслеживания.',items:[]},
  keyboard:{title:'Системная клавиатура',text:'Клавиатура является частью GTIphonexTools и устанавливается вместе с приложением одним IPA-файлом.',items:[]},
  keyboardSize:{title:'Размер клавиатуры',text:'Выбери высоту клавиатуры GTIphonexTools. Настройка применяется к системной клавиатуре после её повторного открытия.',items:[]}
 };
@@ -2277,7 +2277,7 @@ function openTool(id){
  content.appendChild(desc);
 
 
- if(id==='chattracker'){renderChatTrackerSettings(content);}
+ if(id==='chattracker'){renderChatTrackerSettings(content);renderCustomCommands('replies',content);}
 
  if(id==='keyboardSize'){
   const panel=document.createElement('div');panel.className='keyboard-guide';panel.style.marginTop='0';
@@ -2324,9 +2324,9 @@ function openTool(id){
   const hint=document.createElement('p');hint.style.cssText='font-size:12px;color:#c4b8ce;margin:10px 2px 2px';hint.textContent='Карта игры. Для точных координат каждой точки требуется калибровка карты.';map.appendChild(hint);
   content.appendChild(map);
  }
- if(['commands','admin','famwar','punishment','teleport','replies'].includes(id)){renderCustomCommands(id,content);}
+ if(['commands','admin','famwar','punishment','teleport'].includes(id)){renderCustomCommands(id,content);}
 
- if(id==='replies'){
+ if(id==='chattracker'){
   renderJsonImportPanel(content,'replies');
   const input=document.createElement('input');
   input.placeholder='Напиши свой быстрый ответ...';
@@ -2577,7 +2577,7 @@ async function saveCustomCommands(category,items){
 function renderCustomCommands(category,container){
  const section=document.createElement('div');section.className='command-section';
  const head=document.createElement('div');head.className='command-section-head';
- const title=document.createElement('strong');title.textContent=category==='replies'?'Готовые быстрые ответы':category==='punishment'?'Готовые наказания':category==='teleport'?'Точки телепорта':category==='famwar'?'Команды Fam-War':category==='admin'?'Админ-команды':category==='commands'?'Обычные команды':'Мои кнопки';
+ const title=document.createElement('strong');title.textContent=category==='replies'?'Кнопки ответов Трекера':category==='punishment'?'Готовые наказания':category==='teleport'?'Точки телепорта':category==='famwar'?'Команды Fam-War':category==='admin'?'Админ-команды':category==='commands'?'Обычные команды':'Мои кнопки';
  const add=document.createElement('button');add.className='add-command';add.textContent='＋ Создать кнопку';add.onclick=()=>openCreateCommand(category);
  head.append(title,add);section.appendChild(head);
  const list=document.createElement('div');list.id='customCommandsList';section.appendChild(list);container.appendChild(section);

@@ -105,18 +105,11 @@ function syncTrackerReportToKeyboard(){
 }
 function renderChatTrackerWidget(){
  const widget=document.getElementById("chatTrackerWidget");if(!widget)return;
- widget.classList.toggle("show",!!chatTrackerConfig.enabled && localStorage.getItem("gtiTrackerVisible")!=="0");
- widget.style.width=({small:"145px",medium:"190px",large:"230px"})[chatTrackerConfig.widget.size]||"190px";
- widget.style.opacity=String(chatTrackerConfig.widget.opacity||0.94);
- const runtime=window.GTIChatTracker;
- const active=runtime?runtime.getCurrentReport?.():trackerReportQueue.find(x=>!x.dismissed);
- const summary=runtime?.getDailyStats?.()||null;
- const reportCount=Number(summary?.detected??trackerReportQueue.filter(x=>!x.dismissed).length);
- const answeredCount=Number(summary?.answered??0);
- const pendingCount=Number(runtime?.getPendingCount?.()??trackerReportQueue.filter(x=>!x.dismissed).length);
- widget.innerHTML='<div class="tracker-head"><b>ЧАТ-ТРЕКЕР</b><span>'+(chatTrackerConfig.enabled?"● ВКЛ":"○ ВЫКЛ")+'</span></div>'+
-  '<div class="tracker-widget-note">Репортов: '+reportCount+'<br>Ответов: '+answeredCount+'<br>Ожидают: '+pendingCount+'</div>'+
-  (active?'<div class="tracker-widget-note" style="color:#8cffb5">Ожидает ответа: #'+escapeTrackerValue(active.id)+'</div>':'<div class="tracker-widget-note">Нет активных репортов</div>');
+ // Reports are intentionally private to the iOS keyboard. Keep the legacy app widget hidden.
+ widget.classList.remove("show");
+ widget.style.display="none";
+ widget.setAttribute("aria-hidden","true");
+ widget.innerHTML="";
 }
 function classifyReport(text){
  const t=text.toLocaleLowerCase("ru");
@@ -185,11 +178,10 @@ function renderChatTrackerSettings(container){
  const test=document.createElement("button");test.className="tracker-save";test.style.marginTop="8px";test.textContent="Проверить распознавание";test.onclick=()=>testTrackerRecognition();panel.appendChild(test);
  const note=document.createElement("p");note.style.cssText="font-size:11px;color:#b8c8bf;line-height:1.5;margin-top:12px";note.textContent="После нажатия «Запустить Chat Tracker» выбери GT Screen Tracker в системном окне iOS. Это временная трансляция для OCR, а не сохранение видео.";panel.appendChild(note);
  const stats=document.createElement("div");stats.style.cssText="padding:12px;margin-top:14px;border:1px solid #35d98155;border-radius:12px;line-height:1.9;font-size:13px";
- const updateStats=()=>{stats.innerHTML="<b>Статистика за сегодня</b><br>Найдено репортов: <b>"+trackerReportQueue.filter(x=>!x.dismissed).length+"</b><br>Выданных наказаний: <b>"+chatTrackerStats.punishments+"</b><br>Принятых форм: <b>"+chatTrackerStats.forms+"</b>";};updateStats();panel.appendChild(stats);
+ const updateStats=()=>{stats.innerHTML="<b>Статистика за сегодня</b><br>Выданных наказаний: <b>"+chatTrackerStats.punishments+"</b><br>Принятых форм: <b>"+chatTrackerStats.forms+"</b>";};updateStats();panel.appendChild(stats);
  const inputLabel=document.createElement("label");inputLabel.textContent="Ручная проверка текста (не заменяет проверку живого экрана)";panel.appendChild(inputLabel);
  const transcript=document.createElement("textarea");transcript.rows=4;transcript.placeholder="Ivan_Ivanov[512] : помогите";transcript.style.cssText="width:100%;padding:12px;border-radius:10px;background:#080f0c;border:1px solid #35b97888;color:white;font:inherit";panel.appendChild(transcript);
  const parse=document.createElement("button");parse.className="tracker-save";parse.textContent="Проверить формат репорта";parse.onclick=()=>{const result=processTrackerTranscript(transcript.value);updateStats();showMessage("Проверено строк: "+result.lines+". Новых репортов: "+result.added+".");};panel.appendChild(parse);
- const queue=document.createElement("div");queue.style.cssText="margin-top:12px;font-size:12px;line-height:1.6";queue.textContent="В очереди: "+trackerReportQueue.filter(x=>!x.dismissed).length+" репортов";panel.appendChild(queue);
  container.appendChild(panel);refreshChatTrackerRuntime();
 }
 loadChatTrackerConfig();

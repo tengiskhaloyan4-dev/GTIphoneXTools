@@ -124,7 +124,7 @@ final class KeyboardViewController: UIInputViewController {
         sharedSettingsTimer?.invalidate()
 
         let timer = Timer(
-            timeInterval: 0.12,
+            timeInterval: 0.05,
             repeats: true
         ) { [weak self] _ in
             guard let self else { return }

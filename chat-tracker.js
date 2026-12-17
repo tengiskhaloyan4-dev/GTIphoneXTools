@@ -27,6 +27,28 @@ function resetTrackerDayIfNeeded(){const today=trackerToday();if(chatTrackerStat
 function saveChatTrackerConfig(){try{localStorage.setItem("gtiChatTrackerConfig",JSON.stringify(chatTrackerConfig));}catch(e){}}
 function saveChatTrackerStats(){try{localStorage.setItem("gtiChatTrackerStats",JSON.stringify(chatTrackerStats));}catch(e){}}
 function saveTrackerQueue(){try{localStorage.setItem("gtiTrackerReportQueue",JSON.stringify(trackerReportQueue));}catch(e){}}
+function formatRecordingDuration(value){const seconds=Math.max(0,Math.floor(Number(value)||0));return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");}
+function formatRecordingSize(value){const bytes=Math.max(0,Number(value)||0);return bytes>=1024*1024?(bytes/1024/1024).toFixed(1)+" МБ":Math.max(1,Math.round(bytes/1024))+" КБ";}
+async function renderScreenRecordings(container){
+ container.innerHTML="";
+ const title=document.createElement("h3");title.textContent="🎬 Мои записи";title.style.cssText="margin:0 0 12px;color:#eaffff";container.appendChild(title);
+ const native=window.Capacitor?.Plugins?.SharedCommands;
+ if(!native?.getBroadcastStatus){const empty=document.createElement("p");empty.textContent="Архив записей доступен в iOS-сборке GTIphoneXTools.";container.appendChild(empty);return;}
+ const status=await getTrackerBroadcastStatus();
+ const recordings=Array.isArray(status.recordings)?status.recordings:[];
+ if(!recordings.length){const empty=document.createElement("div");empty.className="feed-empty";empty.textContent="Записей пока нет. Нажми «Видео REC» на клавиатуре и включи системную трансляцию GT Screen Tracker.";container.appendChild(empty);return;}
+ recordings.sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0));
+ recordings.forEach(record=>{
+  const card=document.createElement("div");card.className="feed-card";
+  const date=document.createElement("strong");date.textContent=new Date((Number(record.createdAt)||0)*1000).toLocaleString();card.appendChild(date);
+  const meta=document.createElement("p");meta.textContent="Длительность: "+formatRecordingDuration(record.duration)+" · Размер: "+formatRecordingSize(record.fileSize);card.appendChild(meta);
+  const actions=document.createElement("div");actions.className="feed-actions";
+  const share=document.createElement("button");share.textContent="Скачать / Поделиться";share.onclick=async()=>{try{await native.shareRecording({fileName:record.fileName});}catch(e){showMessage("Не удалось открыть видео: "+(e.message||"ошибка"));}};
+  const remove=document.createElement("button");remove.textContent="Удалить";remove.onclick=async()=>{if(!confirm("Удалить эту запись?"))return;try{await native.deleteRecording({fileName:record.fileName});renderScreenRecordings(container);}catch(e){showMessage("Не удалось удалить запись: "+(e.message||"ошибка"));}};
+  actions.append(share,remove);card.appendChild(actions);container.appendChild(card);
+ });
+}
+
 async function getTrackerBroadcastStatus(){
  const native=window.Capacitor?.Plugins?.SharedCommands;
  if(!native||typeof native.getBroadcastStatus!=="function")return {available:false,status:"unavailable",trackerEnabled:false};

@@ -214,10 +214,10 @@
       const d=await plugin()?.getBroadcastStatus?.();
       if(!d?.available) { toast("Модуль ReplayKit недоступен. Проверь установку приложения и расширения записи.",true); return; }
       if(d.status!=="broadcasting") {
-        toast(d.status==="paused"?"Трансляция приостановлена. Возобнови запись iOS и повтори тест.":"Сначала запусти запись экрана и подтверди трансляцию GT Screen Tracker в iOS.",true);
+        toast(d.status==="paused"?"Трансляция приостановлена. Возобнови запись iOS и повтори тест.":"Сначала запусти Chat Tracker и подтверди системную трансляцию GT Screen Tracker в iOS.",true);
         return;
       }
-      if(!d.trackerEnabled) { toast("Видео транслируется, но OCR выключен. Включи Chat Tracker.",true); return; }
+      if(!d.trackerEnabled) { toast("Трансляция активна, но распознавание Chat Tracker выключено. Включи Chat Tracker.",true); return; }
       if(Number(d.frameCount||0)<=0 || Number(d.lastFrameAt||0)<=0) {
         toast("Трансляция включена, но OCR ещё не получил кадры. Вернись в Grand Mobile и подожди пару секунд.",true);
         return;

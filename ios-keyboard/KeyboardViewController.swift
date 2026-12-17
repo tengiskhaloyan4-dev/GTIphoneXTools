@@ -123,8 +123,8 @@ final class KeyboardViewController: UIInputViewController {
     private func startSharedSettingsWatcher() {
         sharedSettingsTimer?.invalidate()
 
-        sharedSettingsTimer = Timer.scheduledTimer(
-            withTimeInterval: 0.35,
+        let timer = Timer(
+            timeInterval: 0.12,
             repeats: true
         ) { [weak self] _ in
             guard let self else { return }
@@ -143,11 +143,15 @@ final class KeyboardViewController: UIInputViewController {
                 )
                 return
             }
+            // Force this process to refresh its App Group snapshot before
+            // reading the report queue. The keyboard must follow the native
+            // ReplayKit queue directly instead of waiting for the app's WebView.
+            defaults.synchronize()
             let commands = defaults.string(forKey: "commands") ?? ""
             let height = defaults.integer(forKey: "keyboardHeight")
             let storedLevel = defaults.integer(forKey: "adminLevel")
             let normalizedLevel = min(max(storedLevel == 0 ? 1 : storedLevel, 1), 5)
-            let report = defaults.string(forKey: "trackerReport") ?? ""
+            let report = self.latestTrackerReportPayload(from: defaults)
             let videoRecordingEnabled = defaults.bool(forKey: "gtiVideoRecordingEnabled")
             let broadcastStatus = defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting"
             let lastVideoFrameAt = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
@@ -238,10 +242,40 @@ final class KeyboardViewController: UIInputViewController {
                 self.buildKeyboard()
             }
         }
+        // Common run-loop mode keeps synchronization active while the user
+        // interacts with the keyboard (default-mode timers can be deferred).
+        RunLoop.main.add(timer, forMode: .common)
+        sharedSettingsTimer = timer
 
         // Keep lastTrackerReport unchanged here. On the first timer tick,
         // a pre-existing App Group report must still count as a change so the
         // keyboard rebuilds and reveals its Tracker reply buttons.
+    }
+
+    private func latestTrackerReportPayload(from defaults: UserDefaults) -> String {
+        // The native ReplayKit queue is the source of truth. Derive the
+        // oldest unanswered report here so the keyboard doesn't depend on
+        // the app screen's slower WebView refresh cycle.
+        if let queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] {
+            let pending = queue
+                .filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }
+                .sorted {
+                    let leftSkipped = ($0["skippedAt"] as? Double ?? 0) > 0
+                    let rightSkipped = ($1["skippedAt"] as? Double ?? 0) > 0
+                    if leftSkipped != rightSkipped { return !leftSkipped }
+                    return ($0["createdAt"] as? Double ?? 0) < ($1["createdAt"] as? Double ?? 0)
+                }
+            guard let next = pending.first,
+                  let data = try? JSONSerialization.data(withJSONObject: next),
+                  let json = String(data: data, encoding: .utf8) else {
+                return ""
+            }
+            return json
+        }
+
+        let active = defaults.string(forKey: "gtiTrackerActiveReport") ?? ""
+        if !active.isEmpty { return active }
+        return defaults.string(forKey: "trackerReport") ?? ""
     }
 
     private func updateVideoRecordingUI(enabled: Bool, live: Bool) {

@@ -61,6 +61,23 @@
     el.style.cssText="position:fixed;z-index:9999;left:14px;right:14px;bottom:100px;padding:13px 15px;border-radius:14px;background:"+(error?"#481c25":"#092b32")+";border:1px solid "+(error?"#ff657b":"#00e5c4")+";color:#fff;font:600 13px -apple-system;text-align:center;box-shadow:0 0 18px #00d9ff44";
     clearTimeout(el._hide); el._hide=setTimeout(()=>el.remove(),3500);
   }
+  async function clearReports() {
+    if(!window.confirm("Удалить все текущие и ожидающие репорты? Счётчик отвеченных репортов останется без изменений.")) return;
+    state.queue=[];
+    save();
+    const p=plugin();
+    try {
+      if(p?.clearTrackerReports) await p.clearTrackerReports();
+      else {
+        await p?.saveTrackerQueue?.({json:"[]"});
+        await p?.saveTrackerReport?.({json:"{}"});
+      }
+    } catch(e) { toast("Не удалось очистить очередь репортов.",true); return; }
+    state.daily.unanswered=0;
+    refreshHistory();
+    renderAll();
+    toast("Очередь репортов очищена. Статистика ответов сохранена.");
+  }
   function persistQueue() {
     save();
     const p=plugin();
@@ -229,13 +246,11 @@
       const text=String(d.latestOCRText||"").trim();
       if(!text) { toast("Кадры поступают, но текст не распознан. Открой раздел «Репорт» и покажи текст на экране.",true); return; }
       const confidence=Number(d.latestOCRConfidence||0);
-      if(!confidenceOK(confidence)) {
-        toast("Текст получен, но уверенность OCR ниже выбранного порога ("+Math.round(confidence*100)+"%). Увеличь масштаб чата и проверь чёткость текста.\n"+text.slice(0,240),true);
-        return;
-      }
       const parsed=parseReport(text);
       if(parsed) {
         toast("Тест пройден: найден репорт "+(parsed.nickname||"")+" ["+(parsed.id||"")+"] — текст распознан.");
+      } else if(!confidenceOK(confidence)) {
+        toast("Текст получен, но OCR пока неуверенный ("+Math.round(confidence*100)+"%). Увеличь масштаб, если репорт не появится.\n"+text.slice(0,240),true);
       } else {
         toast("Кадры и текст получены, но формат репорта не найден. Ожидается: Ivan_Ivanov[512] : текст обращения.\n"+text.slice(0,320),true);
       }
@@ -267,7 +282,7 @@
       '<div class="gti-tracker-stats"><div><b>'+total+'</b><small>Обнаружено сегодня</small></div><div><b>'+answered+'</b><small>Успешно обработано</small></div><div><b>'+pendingCount()+'</b><small>Не обработано</small></div></div>'+
       '<div class="gti-tracker-chart-title">Личная статистика · 7 дней</div><div class="gti-tracker-chart">'+chartHTML()+'</div><div class="gti-tracker-chart-legend"><span>Обнаружено</span><span>Обработано</span><span>Не обработано</span></div>'+
       '<div class="gti-tracker-controls"><button data-action="start">▶ Запустить</button><button data-action="pause">'+(state.nativeStatus==="paused"&&!state.paused?"Пауза в iOS":state.paused?"Продолжить":"Пауза")+'</button><button data-action="stop">■ Остановить обработку</button></div>'+
-      '<div class="gti-tracker-controls secondary"><button data-action="test">Тест распознавания</button><button data-action="check">Проверить подключение</button><button data-action="recordings">Мои записи</button></div>'+
+      '<div class="gti-tracker-controls secondary"><button data-action="test">Тест распознавания</button><button data-action="check">Проверить подключение</button><button data-action="recordings">Мои записи</button><button data-action="clear">Обнулить репорты</button></div>'+
       '<small>Видео не сохраняется автоматически. Для записи нажми отдельную кнопку «Видео REC» на клавиатуре.</small>'+
       '<label>Чувствительность распознавания<select id="gtiTrackerSensitivity"><option value="normal">Обычная</option><option value="high">Высокая</option><option value="maximum">Максимальная</option></select></label>'+
       '<label>Игровой ник администратора<input id="gtiTrackerAdminNick" value="'+esc(state.adminNick)+'" placeholder="Например, Admin_Name"></label>'+
@@ -284,6 +299,7 @@
       if(a==="test")await testRecognition();
       if(a==="check")await checkConnection(true);
       if(a==="recordings"&&typeof window.openTool==="function")window.openTool("recordings");
+      if(a==="clear")await clearReports();
       if(a==="confirm"&&current()){if(window.confirm("Ты действительно отправил ответ на этот репорт? Только после подтверждения он попадёт в личную статистику.")){confirmCurrentReport();renderAll();}}
       if(a==="skip"&&current()){
         state.queue=Core.skipVisibleReport(state.queue,Core.reportFingerprint(current()));
@@ -352,6 +368,6 @@
   setInterval(async()=>{if(!state.enabled||state.paused)return;const ok=await checkConnection(false);if(!ok&&state.connectionIssue&&!state.issueAcknowledged&&Date.now()-state.lastWarningAt>20000){state.lastWarningAt=Date.now();save();toast("Chat Tracker остановил распознавание. Проверь трансляцию экрана.",true);}renderAll();},60000);
   setInterval(()=>{if(state.enabled&&state.startedAt)renderAll();},1000);
   setInterval(renderProfileStats,30000);
-  window.GTIChatTracker={start,pause,stop,checkConnection,testRecognition,parseReport,refreshProfile:renderProfileStats,getCurrentReport:()=>current(),getPendingCount:()=>pendingCount(),getDailyStats:()=>({...state.daily})};
+  window.GTIChatTracker={start,pause,stop,checkConnection,testRecognition,parseReport,clearReports,refreshProfile:renderProfileStats,getCurrentReport:()=>current(),getPendingCount:()=>pendingCount(),getDailyStats:()=>({...state.daily})};
   if(typeof window.renderChatTrackerWidget==="function") window.renderChatTrackerWidget();
 })();

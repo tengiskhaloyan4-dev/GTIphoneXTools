@@ -5,6 +5,11 @@ const core = require("./ChatTrackerCore");
 const parsed = core.parseReportText("[🟢 вы не ответили на репорт] : [Ivan_Ivanov] [523] : [Помогите!]");
 assert.deepEqual(parsed, { nickname: "Ivan_Ivanov", id: "523", text: "Помогите!" });
 assert.deepEqual(
+  core.parseReportText("Maks_Tita[142] : помогите"),
+  { nickname: "Maks_Tita", id: "142", text: "помогите" },
+  "Maks_Tita[142] : помогите must be detected immediately"
+);
+assert.deepEqual(
   core.parseReportText("Ivan_Ivanov[512] : Помогите, пожалуйста! Меня убили без причины."),
   { nickname: "Ivan_Ivanov", id: "512", text: "Помогите, пожалуйста! Меня убили без причины." },
   "Grand Mobile report feed Nickname[ID] : text format must be detected"

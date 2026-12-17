@@ -377,13 +377,18 @@ final class KeyboardViewController: UIInputViewController {
         return formatter.string(from: Date())
     }
 
+    private func trackerNormalize(_ value: String) -> String {
+        let compatible = value.precomposedStringWithCompatibilityMapping.lowercased().replacingOccurrences(of: "ё", with: "е")
+        let cleaned = compatible.replacingOccurrences(of: "[^\\p{L}\\p{N}_]+", with: " ", options: .regularExpression)
+        return cleaned.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+    }
+
+    private func trackerIdentity(id: String, nickname: String) -> String {
+        return "\(id.trimmingCharacters(in: .whitespacesAndNewlines))|\(trackerNormalize(nickname))"
+    }
+
     private func trackerFingerprint(id: String, nickname: String, text: String) -> String {
-        func normalize(_ value: String) -> String {
-            let compatible = value.precomposedStringWithCompatibilityMapping.lowercased().replacingOccurrences(of: "ё", with: "е")
-            let cleaned = compatible.replacingOccurrences(of: "[^\\p{L}\\p{N}_]+", with: " ", options: .regularExpression)
-            return cleaned.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
-        }
-        let source = "\(id.trimmingCharacters(in: .whitespacesAndNewlines))|\(normalize(nickname))|\(normalize(text))"
+        let source = "\(trackerIdentity(id: id, nickname: nickname))|\(trackerNormalize(text))"
         var hash: UInt32 = 2166136261
         for byte in source.utf8 { hash ^= UInt32(byte); hash = hash &* 16777619 }
         return String(format: "%08x", hash)
@@ -419,8 +424,9 @@ final class KeyboardViewController: UIInputViewController {
         let fingerprint = trackerFingerprint(id: id, nickname: nickname, text: text)
         let now = Date().timeIntervalSince1970
         var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
-        if !handled.contains(where: { ($0["hash"] as? String) == fingerprint }) {
-            handled.append(["hash": fingerprint, "timestamp": now])
+        let identity = trackerIdentity(id: id, nickname: nickname)
+        if !handled.contains(where: { ($0["identity"] as? String) == identity || ($0["hash"] as? String) == fingerprint }) {
+            handled.append(["hash": fingerprint, "identity": identity, "timestamp": now])
             let today = trackerTodayKey()
             if defaults.string(forKey: "gtiTrackerAnsweredCountDate") != today {
                 defaults.set(today, forKey: "gtiTrackerAnsweredCountDate")
@@ -431,7 +437,7 @@ final class KeyboardViewController: UIInputViewController {
         defaults.set(Array(handled.suffix(300)), forKey: "gtiTrackerHandledFingerprints")
         for index in queue.indices {
             let item = queue[index]
-            if trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "") == fingerprint {
+            if trackerIdentity(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "") == identity {
                 queue[index]["status"] = "answered"
                 queue[index]["answeredAt"] = now
             }

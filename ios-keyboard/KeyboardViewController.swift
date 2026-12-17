@@ -162,6 +162,10 @@ final class KeyboardViewController: UIInputViewController {
                 self.trackerRecordingLabel?.text = trackerEnabled
                     ? "● REC + ТРЕКЕР"
                     : "● REC · OCR ВЫКЛ"
+            } else if broadcastStatus == "starting" {
+                self.trackerRecordingLabel?.text = "◌ GT ЗАПУСКАЕТСЯ"
+            } else if broadcastStatus == "paused" {
+                self.trackerRecordingLabel?.text = "Ⅱ GT ПАУЗА"
             } else if systemScreenCaptured {
                 self.trackerRecordingLabel?.text = "● iOS REC · НУЖЕН GT"
             } else {

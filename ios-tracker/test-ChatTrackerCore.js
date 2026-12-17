@@ -15,7 +15,7 @@ assert.deepEqual(
   "OCR frames with multiple lines must parse a report line"
 );
 assert.deepEqual(
-  core.parseReportText("Ivan_Ivanov[512]\\nПомогите, я застрял!"),
+  core.parseReportText("Ivan_Ivanov[512]\nПомогите, я застрял!"),
   { nickname: "Ivan_Ivanov", id: "512", text: "Помогите, я застрял!" },
   "OCR may split the player header and report body into adjacent lines"
 );

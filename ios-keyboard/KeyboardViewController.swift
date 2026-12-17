@@ -264,18 +264,27 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func decodeTrackerReport(_ raw: String) -> [String: Any]? {
-        guard !raw.isEmpty,
+        guard !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               let data = raw.data(using: .utf8),
               let object = try? JSONSerialization.jsonObject(with: data)
                 as? [String: Any],
               let id = object["id"] as? String,
-              !id.isEmpty,
-              let text = object["text"] as? String,
-              !text.isEmpty else {
+              let numericID = Int(id),
+              numericID > 0,
+              let nickname = object["nickname"] as? String,
+              nickname.count >= 2,
+              nickname.count <= 24,
+              nickname.range(of: #"^[\\p{L}\\p{N}_]+$"#, options: .regularExpression) != nil,
+              let rawText = object["text"] as? String else {
             return nil
         }
 
-        return object
+        let text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+
+        // Never render placeholder reports such as "Игрок / 0".
+        // A report is actionable only when all three OCR fields are valid.
+        return ["id": String(numericID), "nickname": nickname, "text": text]
     }
 
     private func insertTrackerCommand(_ command: String) {
@@ -485,8 +494,9 @@ final class KeyboardViewController: UIInputViewController {
             if let report = trackerReport,
                let playerID = report["id"] as? String,
                let reportText = report["text"] as? String,
-               !playerID.isEmpty, !reportText.isEmpty {
-                let nickname = report["nickname"] as? String ?? "Игрок"
+               let nickname = report["nickname"] as? String,
+               Int(playerID).map({ $0 > 0 }) == true,
+               !reportText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 let card = UIView()
                 card.backgroundColor = UIColor(red: 0.015, green: 0.13, blue: 0.23, alpha: 1)
                 card.layer.cornerRadius = 10
@@ -556,8 +566,10 @@ final class KeyboardViewController: UIInputViewController {
         if selectedCategory == "replies" {
             if let report = trackerReport,
                let playerID = report["id"] as? String,
-               let reportText = report["text"] as? String {
-                let nickname = report["nickname"] as? String ?? "Игрок"
+               let reportText = report["text"] as? String,
+               let nickname = report["nickname"] as? String,
+               Int(playerID).map({ $0 > 0 }) == true,
+               !reportText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 let banner = UILabel()
                 banner.numberOfLines = 2
                 banner.text = "[🟢 активный репорт]: \(nickname) \(playerID) : \(reportText)"

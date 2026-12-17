@@ -357,7 +357,12 @@ final class KeyboardViewController: UIInputViewController {
 
     private func syncTrackerActiveReport(_ defaults: UserDefaults, queue: [[String: Any]]) {
         let pending = queue.filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }
-            .sorted { ($0["skippedAt"] as? Double ?? 0) > 0 && ($1["skippedAt"] as? Double ?? 0) == 0 ? false : ($0["createdAt"] as? Double ?? 0) < ($1["createdAt"] as? Double ?? 0) }
+            .sorted {
+                let leftSkipped = ($0["skippedAt"] as? Double ?? 0) > 0
+                let rightSkipped = ($1["skippedAt"] as? Double ?? 0) > 0
+                if leftSkipped != rightSkipped { return !leftSkipped }
+                return ($0["createdAt"] as? Double ?? 0) < ($1["createdAt"] as? Double ?? 0)
+            }
         if let next = pending.first,
            let data = try? JSONSerialization.data(withJSONObject: next),
            let json = String(data: data, encoding: .utf8) {

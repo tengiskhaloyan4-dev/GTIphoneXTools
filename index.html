@@ -2609,7 +2609,7 @@ function drawCustomCommands(category,list){
   const edit=document.createElement('button');edit.className='command-edit';edit.textContent='✎';edit.setAttribute('aria-label','Редактировать кнопку');edit.title='Редактировать';
   edit.onclick=()=>openEditCommand(category,item,list,itemIndex);
   const del=document.createElement('button');del.className='command-delete';del.textContent='×';del.setAttribute('aria-label','Удалить кнопку');
-  del.onclick=async()=>{const synced=await saveCustomCommands(category,getCustomCommands(category).filter(x=>x.id!==item.id));drawCustomCommands(category,list);if(!synced)showMessage('Изменение сохранено в приложении, но передача в клавиатуру пока не подтверждена. Повтори синхронизацию в разделе «Клавиатура».')};
+  del.onclick=async()=>{const syncTask=saveCustomCommands(category,getCustomCommands(category).filter(x=>x.id!==item.id));drawCustomCommands(category,list);const synced=await syncTask;if(!synced)showMessage('Изменение сохранено в приложении, но передача в клавиатуру пока не подтверждена. Повтори синхронизацию в разделе «Клавиатура».')};
   row.append(main,edit,del);list.appendChild(row);
  });
 }

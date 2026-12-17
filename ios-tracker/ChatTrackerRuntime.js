@@ -257,7 +257,7 @@
         return;
       }
       const text=String(d.latestOCRText||"").trim();
-      if(!text) { toast("Кадры поступают, но текст не распознан. Открой раздел «Репорт» и покажи текст на экране.",true); return; }
+      if(!text) { toast("Кадры поступают. Пока нет читаемого текста репорта — открой Grand Mobile → «Репорт» и дождись нового обращения."); return; }
       const confidence=Number(d.latestOCRConfidence||0);
       const parsed=parseReport(text);
       if(parsed) {
@@ -377,7 +377,7 @@
   renderProfileStats();
   document.addEventListener("DOMContentLoaded",()=>{install();renderProfileStats();});
   window.addEventListener("gtiSharedCommandsReady",install);
-  setInterval(poll,1200);
+  setInterval(poll,400);
   setInterval(async()=>{if(!state.enabled||state.paused)return;const ok=await checkConnection(false);if(!ok&&state.connectionIssue&&!state.issueAcknowledged&&Date.now()-state.lastWarningAt>20000){state.lastWarningAt=Date.now();save();toast("Chat Tracker остановил распознавание. Проверь трансляцию экрана.",true);}renderAll();},60000);
   setInterval(()=>{if(state.enabled&&state.startedAt)renderAll();},1000);
   setInterval(renderProfileStats,30000);

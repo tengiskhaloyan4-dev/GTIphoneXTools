@@ -149,13 +149,20 @@ final class KeyboardViewController: UIInputViewController {
             let normalizedLevel = min(max(storedLevel == 0 ? 1 : storedLevel, 1), 5)
             let report = defaults.string(forKey: "trackerReport") ?? ""
             let broadcastStatus = defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting"
+            let recordingStatus = defaults.string(forKey: "gtiRecordingStatus") ?? "waiting"
             let lastVideoFrameAt = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
             let isBroadcastLive = broadcastStatus == "broadcasting" &&
                 Date().timeIntervalSince1970 - lastVideoFrameAt < 8
             let trackerEnabled = defaults.bool(forKey: "gtiTrackerEnabled")
-            self.trackerRecordingLabel?.text = isBroadcastLive
-                ? (trackerEnabled ? "● ЗАПИСЬ И ТРЕКЕР АКТИВНЫ" : "● ЗАПИСЬ АКТИВНА · OCR ВЫКЛ")
-                : "REC · ЗАПУСТИТЬ ЗАПИСЬ И ТРЕКЕР"
+            if isBroadcastLive && recordingStatus == "failed" {
+                self.trackerRecordingLabel?.text = "⚠ ВИДЕО НЕ СОХРАНЯЕТСЯ"
+            } else if isBroadcastLive {
+                self.trackerRecordingLabel?.text = trackerEnabled
+                    ? "● ЗАПИСЬ И ТРЕКЕР АКТИВНЫ"
+                    : "● ЗАПИСЬ АКТИВНА · OCR ВЫКЛ"
+            } else {
+                self.trackerRecordingLabel?.text = "REC · ЗАПУСТИТЬ ЗАПИСЬ И ТРЕКЕР"
+            }
 
             // Confirm to the host app that this keyboard extension read the
             // latest shared payload and settings from the App Group.
@@ -537,8 +544,9 @@ final class KeyboardViewController: UIInputViewController {
 
             let recordingDefaults = UserDefaults(suiteName: appGroup)
             let liveStatus = recordingDefaults?.string(forKey: "gtiBroadcastStatus") ?? "waiting"
+            let recordingStatus = recordingDefaults?.string(forKey: "gtiRecordingStatus") ?? "waiting"
             let lastVideoFrame = recordingDefaults?.double(forKey: "gtiBroadcastLastVideoFrameAt") ?? 0
-            let isRecording = liveStatus == "broadcasting" && Date().timeIntervalSince1970 - lastVideoFrame < 8
+            let isRecording = liveStatus == "broadcasting" && recordingStatus == "recording" && Date().timeIntervalSince1970 - lastVideoFrame < 8
             let isTrackerEnabled = recordingDefaults?.bool(forKey: "gtiTrackerEnabled") ?? false
 
             // ReplayKit's own system picker is embedded directly in the keyboard.

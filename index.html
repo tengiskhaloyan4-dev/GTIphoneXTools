@@ -2427,7 +2427,7 @@ function readKeyboardCommandData(){
  ['commands','admin','famwar','punishment','teleport','replies'].forEach(key=>{
   const items=Array.isArray(stored?.[key])?stored[key]:[];
   all[key]=items.filter(item=>item&&typeof item==='object'&&typeof item.template==='string')
-   .map((item,index)=>({id:String(item.id||key+'-'+index),name:String(item.name||'Кнопка '+(index+1)),template:item.template,spectate:!!item.spectate,group:typeof item.group==='string'?item.group:'',minlevel:Number.isFinite(Number(item.minlevel))?Number(item.minlevel):null}));
+   .map((item,index)=>({id:String(item.id||key+'-'+index),name:String(item.name||'Кнопка '+(index+1)),template:item.template,spectate:!!item.spectate,group:typeof item.group==='string'?item.group:'',minlevel:item.minlevel==null||!Number.isFinite(Number(item.minlevel))?null:Number(item.minlevel)}));
  });
  (Array.isArray(legacyReplies)?legacyReplies:[]).filter(x=>typeof x==='string'&&x.trim())
   .forEach((template,index)=>all.replies.push({id:'legacy-reply-'+index,name:'Ответ '+(index+1),template,spectate:false}));

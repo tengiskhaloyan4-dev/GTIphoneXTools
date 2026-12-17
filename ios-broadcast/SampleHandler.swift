@@ -238,7 +238,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         // OCR and local video saving are independent switches.
         guard defaults.bool(forKey: "gtiTrackerEnabled") else { return }
         let now = Date().timeIntervalSince1970
-        guard now - lastOCRAt >= 0.8 else { return }
+        guard now - lastOCRAt >= 0.45 else { return }
         lastOCRAt = now
         frameCount += 1
         guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else {
@@ -285,7 +285,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private func detectReports(in frameText: String, defaults: UserDefaults, capturedAt: TimeInterval, confidence: Double, lineConfidences: [Double]) {
         guard defaults.bool(forKey: "gtiTrackerEnabled") else { return }
         let sensitivity = defaults.string(forKey: "gtiTrackerSensitivity") ?? "high"
-        let threshold: Double = sensitivity == "normal" ? 0.45 : (sensitivity == "maximum" ? 0.70 : 0.55)
+        let threshold: Double = sensitivity == "normal" ? 0.35 : (sensitivity == "maximum" ? 0.55 : 0.40)
         let rawLines = frameText.components(separatedBy: .newlines)
         let lineEntries: [(text: String, confidence: Double)] = rawLines.enumerated().compactMap { index, rawLine in
             let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -327,7 +327,6 @@ final class SampleHandler: RPBroadcastSampleHandler {
         while index < lineEntries.count {
             let entry = lineEntries[index]
             index += 1
-            guard entry.confidence >= threshold else { continue }
             let line = entry.text
             let range = NSRange(line.startIndex..<line.endIndex, in: line)
             let match = legacyPattern?.firstMatch(in: line, range: range)
@@ -335,7 +334,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             var nickname = ""
             var playerID = ""
             var body = ""
-            if let match,
+            if let match, entry.confidence >= 0.28,
                let nickRange = Range(match.range(at: 1), in: line),
                let idRange = Range(match.range(at: 2), in: line),
                let bodyRange = Range(match.range(at: 3), in: line) {
@@ -344,7 +343,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 body = String(line[bodyRange]).trimmingCharacters(in: .whitespacesAndNewlines)
             } else if let header = headerOnlyPattern?.firstMatch(in: line, range: range),
                       index < lineEntries.count,
-                      lineEntries[index].confidence >= threshold {
+                      lineEntries[index].confidence >= max(0.35, threshold * 0.75) {
                 let nextLine = lineEntries[index].text.trimmingCharacters(in: .whitespacesAndNewlines)
                 let nextRange = NSRange(nextLine.startIndex..<nextLine.endIndex, in: nextLine)
                 if !nextLine.isEmpty && headerOnlyPattern?.firstMatch(in: nextLine, range: nextRange) == nil,

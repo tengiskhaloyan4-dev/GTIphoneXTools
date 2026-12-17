@@ -44,6 +44,10 @@ assert.equal(core.parseReportText("репорт 523: помогите"), null, "
 assert.equal(core.parseReportText("Fake_Player[0] : тестовый репорт"), null, "zero player IDs must be rejected");
 assert.equal(core.enqueueReport([], { id: "0", nickname: "Fake_Player", text: "тест" }).added, false,
   "zero player IDs must never enter the unanswered queue");
+assert.equal(core.enqueueReport([], { id: "255", nickname: "djdgsusfaksb", text: "Помогите" }).added, true,
+  "arbitrary valid player nicknames must enter the queue");
+assert.equal(core.enqueueReport([], { id: "256", nickname: "Player-03", text: "Помогите" }).added, true,
+  "nicknames containing game separators must enter the queue");
 assert.equal(core.reportHash(parsed), core.reportHash({ ...parsed, text: "ПОМОГИТЕ!" }), "report hash normalizes case and punctuation");
 assert.notEqual(core.reportHash(parsed), core.reportHash({ ...parsed, text: "Другая просьба" }));
 

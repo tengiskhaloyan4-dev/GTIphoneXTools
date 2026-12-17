@@ -477,11 +477,11 @@ final class KeyboardViewController: UIInputViewController {
         let tabsScroll = UIScrollView()
         tabsScroll.showsHorizontalScrollIndicator = false
         // UIStackView fills arranged subviews horizontally by default.
-        // Do not activate a cross-view constraint before tabsScroll is
-        // attached to stack: on iOS this can throw during extension startup.
+        // Attach the scroll view before constraining its content guides.
         tabsScroll.heightAnchor.constraint(
             equalToConstant: 25
         ).isActive = true
+        rootStack.addArrangedSubview(tabsScroll)
 
         let tabs = UIStackView()
         tabs.axis = .horizontal
@@ -587,8 +587,6 @@ final class KeyboardViewController: UIInputViewController {
 
             tabs.addArrangedSubview(button)
         }
-
-        rootStack.addArrangedSubview(tabsScroll)
 
         let bodyScroll = UIScrollView()
         bodyScroll.showsVerticalScrollIndicator = true

@@ -35,8 +35,10 @@
   function esc(v) { return String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
   function parseReport(text) { return Core.parseReportText(text); }
   function confidenceOK(confidence) {
-    const thresholds={normal:.92,high:.96,maximum:.985};
-    return Number(confidence) >= (thresholds[state.sensitivity] || .96);
+    // Vision confidence is not a probability of a whole report being correct.
+    // The old 0.96 threshold rejected nearly every real game-chat line.
+    const thresholds={normal:.62,high:.74,maximum:.86};
+    return Number(confidence) >= (thresholds[state.sensitivity] || .74);
   }
   function beep() {
     if (!state.sound) return;
@@ -92,7 +94,10 @@
     return true;
   }
   async function poll() {
-    if(pollBusy || !state.enabled || state.paused) return;
+    // Poll ReplayKit even when the broadcast was started from the keyboard.
+    // Previously state.enabled was only set by the app's own Start button,
+    // so keyboard-started broadcasts were silently ignored by the app.
+    if(pollBusy) return;
     const p=plugin();
     if(!p?.getBroadcastStatus) return;
     pollBusy=true;
@@ -100,9 +105,19 @@
       const data=await p.getBroadcastStatus();
       const previousStatus=state.nativeStatus;
       state.nativeStatus=String(data?.status||"waiting");
-      if(state.nativeStatus==="broadcasting") state.hadBroadcast=true;
+      const nativeTrackerLive=state.nativeStatus==="broadcasting" && data?.trackerEnabled===true;
+      if(nativeTrackerLive) {
+        if(!state.enabled || state.paused) {
+          state.enabled=true;
+          state.paused=false;
+          state.startedAt=state.startedAt||Date.now();
+          state.connectionIssue=false;
+          state.issueAcknowledged=false;
+        }
+        state.hadBroadcast=true;
+      }
       if(state.nativeStatus==="paused") {state.connectionIssue=false;state.issueAcknowledged=false;}
-      if(previousStatus!==state.nativeStatus) renderAll();
+      if(previousStatus!==state.nativeStatus || nativeTrackerLive) { save(); renderAll(); }
       if(state.enabled&&!state.paused&&state.hadBroadcast&&["finished","stopped","error","unavailable"].includes(state.nativeStatus)&&!state.connectionIssue){state.connectionIssue=true;state.issueAcknowledged=false;renderAll();}
       if(Array.isArray(data?.queue)) {
         const nativeQueue=data.queue.filter(item=>item && item.status!=="answered");
@@ -145,7 +160,7 @@
       const d=await p.getBroadcastStatus();
       state.nativeStatus=String(d?.status||"waiting");
       const fresh=Number(d.lastFrameAt)>0 && (Date.now()/1000-Number(d.lastFrameAt))<12;
-      const ok=d.status==="broadcasting" && fresh && Number(d.frameCount)>0 && !d.lastError;
+      const ok=d.status==="broadcasting" && d.trackerEnabled===true && fresh && Number(d.frameCount)>0 && !d.lastError;
       if(state.enabled&&!state.paused&&state.hadBroadcast&&!ok&&!["waiting","paused"].includes(d.status)&&!state.connectionIssue){state.connectionIssue=true;state.issueAcknowledged=false;}
       if(ok||d.status==="paused")state.connectionIssue=false;
       state.lastCheckAt=Date.now(); save();

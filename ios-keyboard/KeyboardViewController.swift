@@ -274,7 +274,7 @@ final class KeyboardViewController: UIInputViewController {
               let nickname = object["nickname"] as? String,
               nickname.count >= 2,
               nickname.count <= 24,
-              nickname.range(of: #"^[\\p{L}\\p{N}_]+$"#, options: .regularExpression) != nil,
+              nickname.range(of: #"^[\p{L}\p{N}_]+$"#, options: .regularExpression) != nil,
               let rawText = object["text"] as? String else {
             return nil
         }

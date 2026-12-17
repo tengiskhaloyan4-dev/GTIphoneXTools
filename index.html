@@ -2581,6 +2581,9 @@ async function saveCustomCommands(category,items){
   if(!all||typeof all!=='object'||Array.isArray(all))all={};
   all[category]=Array.isArray(items)?items:[];
   localStorage.setItem('gtiCustomCommands',JSON.stringify(all));
+  // Once legacy Tracker replies are copied into the editable list, prevent
+  // the keyboard sync layer from appending the same replies a second time.
+  if(category==='replies')localStorage.removeItem('gtiReplies');
   refreshKeyboardPanel();
   // Local save succeeds independently of keyboard availability; sync is retried.
   const synced=await syncKeyboardCommands();

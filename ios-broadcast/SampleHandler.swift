@@ -455,6 +455,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
             defaults.set(capturedAt, forKey: "gtiTrackerActiveReportUpdatedAt")
         }
         defaults.set(queue, forKey: "gtiTrackerNativeQueue")
+        // ReplayKit writes directly to App Group, so it advances the same
+        // version/ack handshake used by app-saved keyboard commands and Level.
+        defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
         defaults.synchronize()
 
         guard defaults.bool(forKey: "gtiTrackerNotificationsEnabled") else { return }

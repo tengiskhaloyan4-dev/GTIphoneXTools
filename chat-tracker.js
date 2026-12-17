@@ -34,6 +34,11 @@ async function getTrackerBroadcastStatus(){
 }
 async function refreshChatTrackerRuntime(){
  const status=await getTrackerBroadcastStatus();
+ if(status.startRequested && status.status!=="broadcasting" && document.visibilityState==="visible" && !window.gtiStartPickerPending){
+  window.gtiStartPickerPending=true;
+  const native=window.Capacitor?.Plugins?.SharedCommands;
+  if(native?.showBroadcastPicker){native.showBroadcastPicker().catch(error=>console.warn("Could not present screen broadcast picker",error)).finally(()=>{window.gtiStartPickerPending=false;});}
+ }
  const live=status.status==="broadcasting";
  chatTrackerConfig.enabled=!!(live&&status.trackerEnabled);
  const toggle=document.getElementById("chatTrackerSwitch");

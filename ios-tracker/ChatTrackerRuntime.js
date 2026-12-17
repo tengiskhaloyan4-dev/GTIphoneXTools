@@ -188,12 +188,30 @@
   async function testRecognition() {
     try {
       const d=await plugin()?.getBroadcastStatus?.();
-      const e=(d?.events||[]).slice(-1)[0];
-      if(!e){toast("Нет кадров OCR для теста.",true);return;}
-      const parsed=parseReport(e.text);
-      const ok=!!parsed && confidenceOK(e.confidence);
-      toast(ok?"Тест распознавания пройден: ник, ID и текст найдены.":"Тест не пройден: данные отсутствуют или распознаны неуверенно.",!ok);
-    } catch(_) {toast("Не удалось получить данные OCR.",true);}
+      if(!d?.available) { toast("Модуль ReplayKit недоступен. Проверь установку приложения и расширения записи.",true); return; }
+      if(d.status!=="broadcasting") {
+        toast(d.status==="paused"?"Трансляция приостановлена. Возобнови запись iOS и повтори тест.":"Сначала запусти запись экрана и подтверди трансляцию GT Screen Tracker в iOS.",true);
+        return;
+      }
+      if(!d.trackerEnabled) { toast("Видео транслируется, но OCR выключен. Включи Chat Tracker.",true); return; }
+      if(Number(d.frameCount||0)<=0 || Number(d.lastFrameAt||0)<=0) {
+        toast("Трансляция включена, но OCR ещё не получил кадры. Вернись в Grand Mobile и подожди пару секунд.",true);
+        return;
+      }
+      const text=String(d.latestOCRText||"").trim();
+      if(!text) { toast("Кадры поступают, но текст не распознан. Открой раздел «Репорт» и покажи текст на экране.",true); return; }
+      const confidence=Number(d.latestOCRConfidence||0);
+      if(!confidenceOK(confidence)) {
+        toast("Текст получен, но уверенность OCR ниже выбранного порога ("+Math.round(confidence*100)+"%). Увеличь масштаб чата и проверь чёткость текста.\n"+text.slice(0,240),true);
+        return;
+      }
+      const parsed=parseReport(text);
+      if(parsed) {
+        toast("Тест пройден: найден репорт "+(parsed.nickname||"")+" ["+(parsed.id||"")+"] — текст распознан.");
+      } else {
+        toast("Кадры и текст получены, но формат репорта не найден. Ожидается: Ivan_Ivanov[512] : текст обращения.\n"+text.slice(0,320),true);
+      }
+    } catch(error) { toast("Не удалось проверить OCR: "+(error?.message||"ошибка получения данных).",true); }
   }
   function chartHTML() {
     const h=Core.upsertSevenDayHistory(state.history,state.daily,Date.now());

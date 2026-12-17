@@ -575,6 +575,7 @@ final class KeyboardViewController: UIInputViewController {
                 broadcastPicker.heightAnchor.constraint(equalToConstant: 34)
             ])
             let recordingLabel = UILabel()
+            self.trackerRecordingLabel = recordingLabel
             recordingLabel.text = isRecording ? "● ЗАПИСЬ + ТРЕКЕР АКТИВНЫ" : "REC · ЗАПУСТИТЬ ЗАПИСЬ И ТРЕКЕР"
             recordingLabel.textColor = isRecording
                 ? UIColor(red: 0.45, green: 1, blue: 0.70, alpha: 1)

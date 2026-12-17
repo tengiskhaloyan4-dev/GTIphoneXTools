@@ -379,32 +379,27 @@ final class KeyboardViewController: UIInputViewController {
             $0.removeFromSuperview()
         }
 
-        let stack = UIStackView()
-        stack.axis = .vertical
-        stack.spacing = 2
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
+        // Keep the brand/REC control and category tabs fixed in place.
+        // The content below scrolls inside the 225 px keyboard so Tracker and
+        // Teleport controls are not clipped by their taller panels.
+        let rootStack = UIStackView()
+        rootStack.axis = .vertical
+        rootStack.spacing = 2
+        rootStack.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(rootStack)
 
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(
-                equalTo: view.leadingAnchor, constant: 0
-            ),
-            stack.trailingAnchor.constraint(
-                equalTo: view.trailingAnchor, constant: 0
-            ),
-            stack.topAnchor.constraint(
-                equalTo: view.topAnchor, constant: 0
-            ),
-            stack.bottomAnchor.constraint(
-                equalTo: view.bottomAnchor, constant: -3
-            )
+            rootStack.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            rootStack.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            rootStack.topAnchor.constraint(equalTo: view.topAnchor),
+            rootStack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -3)
         ])
 
         // Keep the custom keyboard UI below the host app's input bar.
         // This top breathing space matches the user's marked red boundary.
         let topSpacer = UIView()
         topSpacer.heightAnchor.constraint(equalToConstant: 0).isActive = true
-        stack.addArrangedSubview(topSpacer)
+        rootStack.addArrangedSubview(topSpacer)
 
         // Always-visible REC control: it is not buried inside the Tracker tab.
         let headerRow = UIStackView()
@@ -477,7 +472,7 @@ final class KeyboardViewController: UIInputViewController {
         recordingLabel.adjustsFontSizeToFitWidth = true
         recordingLabel.minimumScaleFactor = 0.70
         headerRow.addArrangedSubview(recordingLabel)
-        stack.addArrangedSubview(headerRow)
+        rootStack.addArrangedSubview(headerRow)
 
         let tabsScroll = UIScrollView()
         tabsScroll.showsHorizontalScrollIndicator = false
@@ -593,7 +588,29 @@ final class KeyboardViewController: UIInputViewController {
             tabs.addArrangedSubview(button)
         }
 
-        stack.addArrangedSubview(tabsScroll)
+        rootStack.addArrangedSubview(tabsScroll)
+
+        let bodyScroll = UIScrollView()
+        bodyScroll.showsVerticalScrollIndicator = true
+        bodyScroll.showsHorizontalScrollIndicator = false
+        bodyScroll.alwaysBounceVertical = false
+        bodyScroll.delaysContentTouches = false
+        bodyScroll.translatesAutoresizingMaskIntoConstraints = false
+        rootStack.addArrangedSubview(bodyScroll)
+
+        let stack = UIStackView()
+        stack.axis = .vertical
+        stack.spacing = 2
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        bodyScroll.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: bodyScroll.contentLayoutGuide.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: bodyScroll.contentLayoutGuide.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: bodyScroll.contentLayoutGuide.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: bodyScroll.contentLayoutGuide.bottomAnchor),
+            stack.widthAnchor.constraint(equalTo: bodyScroll.frameLayoutGuide.widthAnchor),
+            stack.heightAnchor.constraint(greaterThanOrEqualTo: bodyScroll.frameLayoutGuide.heightAnchor)
+        ])
 
         if selectedCategory == "teleport" {
             buildTeleportMap(in: stack)

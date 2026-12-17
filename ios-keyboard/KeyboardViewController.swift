@@ -466,7 +466,9 @@ final class KeyboardViewController: UIInputViewController {
         let recordingLabel = UILabel()
         self.trackerRecordingLabel = recordingLabel
         let systemScreenCaptured = UIScreen.screens.contains(where: { $0.isCaptured })
-        recordingLabel.text = isRecording ? (isTrackerEnabled ? "● REC + ТРЕКЕР" : "● REC · OCR ВЫКЛ") : (systemScreenCaptured ? "● iOS REC · НУЖЕН GT" : "REC · ВИДЕО")
+        recordingLabel.text = isRecording
+            ? (isTrackerEnabled ? "● REC + ТРЕКЕР" : "● REC · OCR ВЫКЛ")
+            : (liveStatus == "starting" ? "◌ GT ЗАПУСКАЕТСЯ" : liveStatus == "paused" ? "Ⅱ GT ПАУЗА" : systemScreenCaptured ? "● iOS REC · НУЖЕН GT" : "REC · ВИДЕО")
         recordingLabel.textColor = isRecording
             ? UIColor(red: 0.45, green: 1, blue: 0.70, alpha: 1)
             : UIColor(red: 0.35, green: 0.88, blue: 1, alpha: 1)

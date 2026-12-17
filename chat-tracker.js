@@ -67,7 +67,7 @@ async function toggleChatTracker(){
   }
   await native.showBroadcastPicker();
   showMessage("Подтверди системную трансляцию GT Screen Tracker в iOS. Кадры будут использоваться только для OCR, видео не сохраняется.");
- }catch(error){showMessage("Не удалось управлять записью: "+(error?.message||"ошибка"));}
+ }catch(error){showMessage("Не удалось управлять Chat Tracker: "+(error?.message||"ошибка"));}
 }
 function escapeTrackerValue(value){return String(value||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function syncTrackerReportToKeyboard(){

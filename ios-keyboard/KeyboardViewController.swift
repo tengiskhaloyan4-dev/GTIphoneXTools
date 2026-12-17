@@ -1374,7 +1374,7 @@ final class KeyboardViewController: UIInputViewController {
 
         textDocumentProxy.insertText(output)
 
-        if (smartCommand?["spectate"] as? Bool ?? false),
+        if (selectedCategory == "tracker" || (smartCommand?["spectate"] as? Bool ?? false)),
            let id = smartValues.first(
                where: { $0.key.lowercased() == "id" }
            )?.value,

@@ -2669,7 +2669,7 @@ function openEditCommand(category,item,list=null){
    if(!n||!t)return showMessage('Название и шаблон команды не могут быть пустыми.');
    const updated=getCustomCommands(category).map(entry=>entry.id===item.id?{...entry,name:n,template:t,spectate,...(levelSelect?{minlevel:Number(levelSelect.value)}:{})}:entry);
    const synced=await saveCustomCommands(category,updated);closeCommandModal();
-   const list=document.getElementById('customCommandsList');if(list)drawCustomCommands(category,list);
+   const targetList=list||document.querySelector('[data-command-category="'+category+'"]');if(targetList)drawCustomCommands(category,targetList);
    if(!synced)showMessage('Кнопка обновлена в приложении, но передача в клавиатуру не подтверждена. Открой раздел «Клавиатура» и нажми «Синхронизировать команды».');else showMessage('✓ Изменения сохранены и переданы клавиатуре.');
   }}
  ]);

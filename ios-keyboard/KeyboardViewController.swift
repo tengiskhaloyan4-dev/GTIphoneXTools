@@ -790,7 +790,7 @@ final class KeyboardViewController: UIInputViewController {
             let today = trackerTodayKey()
             let answeredCount = sharedDefaults?.string(forKey: "gtiTrackerAnsweredCountDate") == today
                 ? (sharedDefaults?.integer(forKey: "gtiTrackerAnsweredCount") ?? 0) : 0
-            countBox.text = "✓ \(answeredCount)"
+            countBox.text = "[📊 репорт: \(answeredCount)]"
             countBox.textAlignment = .center
             countBox.textColor = UIColor(red: 0.25, green: 1.0, blue: 0.68, alpha: 1)
             countBox.font = .systemFont(ofSize: 10, weight: .heavy)

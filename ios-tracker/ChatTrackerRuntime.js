@@ -7,7 +7,7 @@
   const DEFAULTS = {
     enabled:false, paused:false, sensitivity:"high", adminNick:"",
     sound:true, startedAt:0, elapsedMs:0, queue:[], daily:null, history:[],
-    lastEventId:"", lastAllDoneAt:0, lastCheckAt:0, nativeStatus:"waiting", screenCaptured:false, connectionIssue:false, issueAcknowledged:false, hadBroadcast:false, lastWarningAt:0
+    lastEventId:"", lastAllDoneAt:0, lastCheckAt:0, nativeStatus:"waiting", connectionIssue:false, issueAcknowledged:false, hadBroadcast:false, lastWarningAt:0
   };
   let state = load();
   state.queue=(Array.isArray(state.queue)?state.queue:[]).filter(item=>item && item.status==="unanswered");
@@ -105,8 +105,6 @@
       const data=await p.getBroadcastStatus();
       const previousStatus=state.nativeStatus;
       state.nativeStatus=String(data?.status||"waiting");
-      const previousScreenCaptured=state.screenCaptured;
-      state.screenCaptured=data?.screenCaptured===true;
       const nativeTrackerLive=state.nativeStatus==="broadcasting" && data?.trackerEnabled===true;
       let trackerStateChanged=false;
       if(nativeTrackerLive) {
@@ -128,7 +126,7 @@
         trackerStateChanged=true;
       }
       if(state.nativeStatus==="paused") {state.connectionIssue=false;state.issueAcknowledged=false;}
-      if(previousStatus!==state.nativeStatus || trackerStateChanged || previousScreenCaptured!==state.screenCaptured) { save(); renderAll(); }
+      if(previousStatus!==state.nativeStatus || trackerStateChanged) { save(); renderAll(); }
       if(state.enabled&&!state.paused&&state.hadBroadcast&&["finished","stopped","error","unavailable"].includes(state.nativeStatus)&&!state.connectionIssue){state.connectionIssue=true;state.issueAcknowledged=false;renderAll();}
       if(Array.isArray(data?.queue)) {
         const nativeQueue=data.queue.filter(item=>item && item.status!=="answered");
@@ -258,17 +256,15 @@
     const r=current(), total=state.daily?.detected||0, answered=state.daily?.answered||0;
     const elapsed=Math.max(0,Math.floor((state.elapsedMs+(state.startedAt&&state.enabled?Date.now()-state.startedAt:0))/1000));
     const timer=[Math.floor(elapsed/3600),Math.floor(elapsed%3600/60),elapsed%60].map(x=>String(x).padStart(2,"0")).join(":");
-    const captureOnly=state.screenCaptured&&state.nativeStatus!=="broadcasting";
-    const recordingOnly=state.nativeStatus==="broadcasting"&&!state.enabled;
-    root.innerHTML='<div class="gti-tracker-head"><b>🔵 CHAT TRACKER</b><span>'+(captureOnly?"● iOS REC · НУЖЕН GT TRACKER":recordingOnly?"● ЗАПИСЬ · OCR ВЫКЛ":(state.enabled?(state.paused||state.nativeStatus==="paused"?"⏸ ПАУЗА":(state.nativeStatus==="broadcasting"?"● АКТИВЕН":"◌ ОЖИДАНИЕ ТРАНСЛЯЦИИ")):"○ ОСТАНОВЛЕН"))+'</span></div>'+
-      '<div class="gti-tracker-status">'+(captureOnly?"Системная запись iPhone обнаружена, но её кадры недоступны для OCR. Нажми REC в клавиатуре и выбери GT Screen Tracker.":recordingOnly?"Видео продолжает записываться, но Chat Tracker не распознаёт репорты.":state.enabled&&!state.paused&&state.nativeStatus==="broadcasting"?"Распознавание активно":state.paused?"Отслеживание приостановлено":state.nativeStatus==="paused"?"Трансляция приостановлена в iOS":state.enabled?"Ожидание трансляции экрана":"Ожидание запуска")+' <strong>'+timer+'</strong></div>'+
+    root.innerHTML='<div class="gti-tracker-head"><b>🔵 CHAT TRACKER</b><span>'+(state.enabled?(state.paused||state.nativeStatus==="paused"?"⏸ ПАУЗА":(state.nativeStatus==="broadcasting"?"● АКТИВЕН":"◌ ОЖИДАНИЕ ТРАНСЛЯЦИИ")):"○ ОСТАНОВЛЕН")+'</span></div>'+
+      '<div class="gti-tracker-status">'+(state.enabled&&!state.paused&&state.nativeStatus==="broadcasting"?"Распознавание активно":state.paused?"Отслеживание приостановлено":state.nativeStatus==="paused"?"Трансляция приостановлена в iOS":state.enabled?"Ожидание трансляции экрана":"Ожидание запуска")+' <strong>'+timer+'</strong></div>'+
       (state.connectionIssue?'<div class="gti-tracker-error"><b>⚠️ Chat Tracker потерял трансляцию</b><span>Проверь системную трансляцию экрана. Распознавание временно не работает.</span><div class="gti-tracker-controls"><button data-action="ack">Понятно</button><button data-action="restart">Перезапустить Tracker</button></div></div>':'')+
       (r?'<div class="gti-tracker-report"><small>ТЕКУЩИЙ НЕОТВЕЧЕННЫЙ РЕПОРТ</small><b>'+esc(r.nickname)+'</b><span>ID: '+esc(r.id)+'</span><p>'+esc(r.text)+'</p><div class="gti-tracker-actions"><button data-action="answer">Передать в клавиатуру</button><button data-action="skip">Пропустить</button><button data-action="confirm">Я отправил ответ</button></div><small>Ответ засчитывается только после твоего подтверждения.</small></div>':'<div class="gti-tracker-empty">✓ Все репорты обработаны! Ожидание новых обращений.</div>')+
       '<div class="gti-tracker-stats"><div><b>'+total+'</b><small>Обнаружено сегодня</small></div><div><b>'+answered+'</b><small>Успешно обработано</small></div><div><b>'+pendingCount()+'</b><small>Не обработано</small></div></div>'+
       '<div class="gti-tracker-chart-title">Личная статистика · 7 дней</div><div class="gti-tracker-chart">'+chartHTML()+'</div><div class="gti-tracker-chart-legend"><span>Обнаружено</span><span>Обработано</span><span>Не обработано</span></div>'+
       '<div class="gti-tracker-controls"><button data-action="start">▶ Запустить</button><button data-action="pause">'+(state.nativeStatus==="paused"&&!state.paused?"Пауза в iOS":state.paused?"Продолжить":"Пауза")+'</button><button data-action="stop">■ Остановить обработку</button></div>'+
       '<div class="gti-tracker-controls secondary"><button data-action="test">Тест распознавания</button><button data-action="check">Проверить подключение</button></div>'+
-      '<div class="gti-tracker-controls secondary"><button data-action="recordings">🎬 Мои записи</button></div><small>Для полного завершения трансляции останови её через системный красный индикатор iOS.</small>'+
+      '<small>Трансляция используется только для распознавания текста и не сохраняет видео.</small>'+
       '<label>Чувствительность распознавания<select id="gtiTrackerSensitivity"><option value="normal">Обычная</option><option value="high">Высокая</option><option value="maximum">Максимальная</option></select></label>'+
       '<label>Игровой ник администратора<input id="gtiTrackerAdminNick" value="'+esc(state.adminNick)+'" placeholder="Например, Admin_Name"></label>'+
       '<label class="gti-tracker-sound"><input type="checkbox" id="gtiTrackerSound" '+(state.sound?"checked":"")+'> Звуковой сигнал при новом репорте</label>';
@@ -283,7 +279,6 @@
       if(a==="stop")await stop();
       if(a==="test")await testRecognition();
       if(a==="check")await checkConnection(true);
-      if(a==="recordings" && typeof window.openTool==="function")window.openTool("recordings");
       if(a==="confirm"&&current()){if(window.confirm("Ты действительно отправил ответ на этот репорт? Только после подтверждения он попадёт в личную статистику.")){confirmCurrentReport();renderAll();}}
       if(a==="skip"&&current()){
         state.queue=Core.skipVisibleReport(state.queue,Core.reportFingerprint(current()));

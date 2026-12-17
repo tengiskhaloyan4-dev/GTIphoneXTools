@@ -351,7 +351,7 @@ final class KeyboardViewController: UIInputViewController {
         }
         let source = "\(id.trimmingCharacters(in: .whitespacesAndNewlines))|\(normalize(nickname))|\(normalize(text))"
         var hash: UInt32 = 2166136261
-        for byte in source.utf8 { hash ^= byte; hash = hash &* 16777619 }
+        for byte in source.utf8 { hash ^= UInt32(byte); hash = hash &* 16777619 }
         return String(format: "%08x", hash)
     }
 

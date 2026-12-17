@@ -10,7 +10,7 @@
     lastEventId:"", lastAllDoneAt:0, lastCheckAt:0, nativeStatus:"waiting", connectionIssue:false, issueAcknowledged:false, hadBroadcast:false, lastWarningAt:0
   };
   let state = load();
-  state.queue=(Array.isArray(state.queue)?state.queue:[]).filter(item=>item && item.status==="unanswered");
+  state.queue=Core.createReportQueue(Array.isArray(state.queue)?state.queue:[]).filter(item=>item.status==="unanswered");
   state.history=Array.isArray(state.history)?state.history:[];
   let pollBusy = false;
   let lastNativeErrorToast = "";
@@ -133,7 +133,9 @@
         const before=new Set(state.queue.map(item=>Core.reportFingerprint(item)));
         let queueChanged=false;
         for(const item of nativeQueue) {
-          if(item && !before.has(Core.reportFingerprint(item))) {
+          const fingerprint=item?Core.reportFingerprint(item):"";
+          if(item && !before.has(fingerprint)) {
+            before.add(fingerprint);
             state.queue=Core.createReportQueue([...state.queue,item]);
             queueChanged=true;
             ensureDay(); state.daily=Core.updateDailyStats(state.daily,"detected",Date.now());

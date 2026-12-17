@@ -5,11 +5,24 @@
 "use strict";
 
 function parseReportText(text) {
-  const match = String(text || "").match(/\[\s*🟢?\s*вы не ответили на репорт\s*\]\s*[:：-]\s*\[\s*([A-Za-zА-Яа-яЁё0-9_]{2,24})\s*\]\s*\[\s*(\d{1,12})\s*\]\s*[:：-]\s*\[\s*([^\]]{2,500})\s*\]/i);
-  if (!match) return null;
-  const nickname = match[1].trim();
-  const id = match[2];
-  const body = match[3].trim();
+  const source = String(text || "");
+  // Legacy synthetic tracker banner format remains supported.
+  const legacy = source.match(/\[\s*🟢?\s*вы не ответили на репорт\s*\]\s*[:：-]\s*\[\s*([A-Za-zА-Яа-яЁё0-9_]{2,24})\s*\]\s*\[\s*(\d{1,12})\s*\]\s*[:：-]\s*\[\s*([^\]]{2,500})\s*\]/i);
+  // Grand Mobile report feed format: Nickname[ID] : report text.
+  // Parse individual OCR lines, not arbitrary ID-only text.
+  const lines = source.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  let match = legacy;
+  let nickname, id, body;
+  if (legacy) {
+    nickname = legacy[1].trim(); id = legacy[2]; body = legacy[3].trim();
+  } else {
+    const reportLine = /^([\p{L}\p{N}_]{2,24})\s*\[\s*(\d{1,12})\s*\]\s*[:：]\s*(.{2,500})$/u;
+    for (const line of lines) {
+      const candidate = line.match(reportLine);
+      if (candidate) { nickname = candidate[1].trim(); id = candidate[2]; body = candidate[3].trim(); break; }
+    }
+  }
+  if (!nickname || !id || !body) return null;
   if (!nickname || !/^\d{1,12}$/.test(id) || !body) return null;
   return { nickname, id, text: body };
 }

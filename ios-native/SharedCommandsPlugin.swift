@@ -192,6 +192,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
                 "recordingStatus": "unavailable",
                 "recordingLastError": "",
                 "recordings": [],
+                "screenCaptured": UIScreen.screens.contains(where: { $0.isCaptured }),
                 "events": []
             ])
             return
@@ -201,6 +202,9 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         let lastVideoFrameAt = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
         let frameIsFresh = lastVideoFrameAt > 0 && Date().timeIntervalSince1970 - lastVideoFrameAt < 8
         let effectiveStatus = storedStatus == "broadcasting" && !frameIsFresh ? "stale" : storedStatus
+        // Detect the iOS Control Center recorder for status only. iOS does not
+        // expose those frames to third-party apps; OCR requires our ReplayKit broadcast.
+        let screenCaptured = UIScreen.screens.contains(where: { $0.isCaptured })
         call.resolve([
             "available": true,
             "status": effectiveStatus,
@@ -215,6 +219,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             "recordingLastError": defaults.string(forKey: "gtiRecordingLastError") ?? "",
             "startRequested": defaults.bool(forKey: "gtiBroadcastStartRequested"),
             "recordings": defaults.array(forKey: "gtiScreenRecordings") as? [[String: Any]] ?? [],
+            "screenCaptured": screenCaptured,
             "events": events,
             "queue": defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
         ])

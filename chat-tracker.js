@@ -45,8 +45,9 @@ async function refreshChatTrackerRuntime(){
  if(toggle)toggle.classList.toggle("on",chatTrackerConfig.enabled);
  const label=document.getElementById("trackerRuntimeStatus");
  if(label){
-  const messages={broadcasting:status.trackerEnabled?"● ЗАПИСЬ И ТРЕКЕР РАБОТАЮТ":"● ЗАПИСЬ РАБОТАЕТ · OCR ВЫКЛЮЧЕН",paused:"Ⅱ ТРАНСЛЯЦИЯ ПРИОСТАНОВЛЕНА",stopped:"○ ВЫКЛЮЧЕНО",stale:"○ ТРАНСЛЯЦИЯ НЕАКТИВНА",starting:"◌ ЗАПУСК",stopping:"◌ ОСТАНОВКА",unavailable:"Модуль недоступен"};
+  const messages={broadcasting:status.recordingStatus==="failed"?"⚠ ТРЕКЕР РАБОТАЕТ · ВИДЕО НЕ СОХРАНЯЕТСЯ":(status.trackerEnabled?(status.recordingStatus==="recording"?"● ЗАПИСЬ И ТРЕКЕР РАБОТАЮТ":"◌ ТРЕКЕР РАБОТАЕТ · ЗАПИСЬ ЗАПУСКАЕТСЯ"):"● ЗАПИСЬ РАБОТАЕТ · OCR ВЫКЛЮЧЕН"),paused:"Ⅱ ТРАНСЛЯЦИЯ ПРИОСТАНОВЛЕНА",stopped:"○ ВЫКЛЮЧЕНО",stale:"○ ТРАНСЛЯЦИЯ НЕАКТИВНА",starting:"◌ ЗАПУСК",stopping:"◌ ОСТАНОВКА",error:"⚠ ОШИБКА",unavailable:"Модуль недоступен"};
   label.textContent=messages[status.status]||"○ ОЖИДАНИЕ ЗАПУСКА";
+  if(status.recordingStatus==="failed"&&status.recordingLastError)label.title=status.recordingLastError;
   label.dataset.state=status.status||"unknown";
  }
  renderChatTrackerWidget();
@@ -168,6 +169,7 @@ async function testTrackerRecognition(){
  const text=String(status.latestOCRText||"").trim();
  const confidence=Number(status.latestOCRConfidence||0);
  if(!text){showMessage("Кадры поступают, но текст не распознан. Открой в Grand Mobile раздел «Репорт» и покажи сообщение на экране.");return;}
+ if(status.recordingStatus==="failed"&&status.recordingLastError){showMessage("OCR получает экран, но сохранение видео не работает: "+status.recordingLastError);return;}
  if(confidence<0.45){showMessage("Текст получен, но уверенность распознавания низкая ("+Math.round(confidence*100)+"%). Проверь чёткость текста и масштаб чата.\n\n"+text.slice(0,500));return;}
  const hasReport=/[A-Za-zА-Яа-яЁё0-9_]{2,24}\s*\[\s*\d{1,12}\s*\]\s*[:：]/.test(text);
  showMessage((hasReport?"Тест пройден: найден формат репорта.":"Тест пройден: экран и текст распознаются. Для проверки репортов открой реальное сообщение в разделе «Репорт».")+"\nУверенность: "+Math.round(confidence*100)+"%\n\n"+text.slice(0,700));

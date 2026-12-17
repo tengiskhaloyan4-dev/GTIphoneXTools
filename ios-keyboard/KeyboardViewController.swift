@@ -44,6 +44,7 @@ final class KeyboardViewController: UIInputViewController {
         ("🔨 Наказания", "punishment"),
         ("Fam-War", "famwar"),
         ("Teleport", "teleport"),
+        ("Ответы", "replies"),
         ("Трекер", "tracker")
     ]
 
@@ -350,11 +351,8 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func savedCommands() -> [[String: Any]] {
-        // Quick replies now live inside Tracker and are only shown when
-        // there is a real unanswered report. Keep the shared JSON key
-        // "replies" for backward compatibility with saved user data.
-        let storageKey = selectedCategory == "tracker" ? "replies" : selectedCategory
-        let items = savedObject()[storageKey] ?? []
+        // Quick Replies stays a separate tab; Tracker is a separate status panel.
+        let items = savedObject()[selectedCategory] ?? []
         guard ["admin", "punishment", "famwar"].contains(selectedCategory) else {
             return items
         }
@@ -401,6 +399,14 @@ final class KeyboardViewController: UIInputViewController {
         topSpacer.heightAnchor.constraint(equalToConstant: 0).isActive = true
         stack.addArrangedSubview(topSpacer)
 
+        // Always-visible REC control: it is not buried inside the Tracker tab.
+        let headerRow = UIStackView()
+        headerRow.axis = .horizontal
+        headerRow.alignment = .center
+        headerRow.spacing = 6
+        headerRow.distribution = .fill
+        headerRow.heightAnchor.constraint(equalToConstant: 30).isActive = true
+
         let brandTitle = "[👑 GTIphoneXTools ур. \(adminLevel)]"
         let brand = makeKey(brandTitle, special: true) { }
         brand.titleLabel?.font = .systemFont(ofSize: 11, weight: .heavy)
@@ -409,8 +415,59 @@ final class KeyboardViewController: UIInputViewController {
         brand.layer.cornerRadius = 12
         brand.layer.borderWidth = 2
         brand.layer.borderColor = UIColor(red: 0.07, green: 0.81, blue: 1.0, alpha: 1).cgColor
-        brand.heightAnchor.constraint(equalToConstant: 21).isActive = true
-        stack.addArrangedSubview(brand)
+        brand.heightAnchor.constraint(equalToConstant: 26).isActive = true
+        headerRow.addArrangedSubview(brand)
+
+        let recordingDefaults = UserDefaults(suiteName: appGroup)
+        let liveStatus = recordingDefaults?.string(forKey: "gtiBroadcastStatus") ?? "waiting"
+        let recordingStatus = recordingDefaults?.string(forKey: "gtiRecordingStatus") ?? "waiting"
+        let lastVideoFrame = recordingDefaults?.double(forKey: "gtiBroadcastLastVideoFrameAt") ?? 0
+        let isRecording = liveStatus == "broadcasting" && recordingStatus == "recording" && Date().timeIntervalSince1970 - lastVideoFrame < 8
+        let isTrackerEnabled = recordingDefaults?.bool(forKey: "gtiTrackerEnabled") ?? false
+
+        let broadcastPicker = RPSystemBroadcastPickerView(frame: .zero)
+        let keyboardBundleID = Bundle.main.bundleIdentifier ?? ""
+        let appPrefix = "com.gtiphonextools.app."
+        let bundleParts = keyboardBundleID.hasPrefix(appPrefix)
+            ? keyboardBundleID.dropFirst(appPrefix.count).split(separator: ".")
+            : []
+        let teamID = bundleParts.first(where: { component in
+            component.count == 10 &&
+            component == component.uppercased() &&
+            component.allSatisfy({ $0.isLetter || $0.isNumber })
+        })
+        broadcastPicker.preferredExtension = teamID.map {
+            "com.gtiphonextools.app.\($0).broadcast"
+        } ?? "com.gtiphonextools.app.broadcast"
+        broadcastPicker.showsMicrophoneButton = false
+        broadcastPicker.tintColor = UIColor(red: 0.02, green: 0.90, blue: 1, alpha: 1)
+        broadcastPicker.backgroundColor = UIColor(red: 0.015, green: 0.20, blue: 0.42, alpha: 1)
+        broadcastPicker.layer.cornerRadius = 9
+        broadcastPicker.layer.borderWidth = 1.5
+        broadcastPicker.layer.borderColor = UIColor(red: 0.02, green: 0.86, blue: 1, alpha: 1).cgColor
+        broadcastPicker.layer.shadowColor = UIColor(red: 0.02, green: 0.65, blue: 1, alpha: 1).cgColor
+        broadcastPicker.layer.shadowRadius = 5
+        broadcastPicker.layer.shadowOpacity = 0.75
+        broadcastPicker.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            broadcastPicker.widthAnchor.constraint(equalToConstant: 44),
+            broadcastPicker.heightAnchor.constraint(equalToConstant: 27)
+        ])
+        broadcastPicker.accessibilityLabel = "Включить видеозапись и Chat Tracker"
+        headerRow.addArrangedSubview(broadcastPicker)
+
+        let recordingLabel = UILabel()
+        self.trackerRecordingLabel = recordingLabel
+        recordingLabel.text = isRecording ? (isTrackerEnabled ? "● REC + ТРЕКЕР" : "● REC · OCR ВЫКЛ") : "REC · ВИДЕО"
+        recordingLabel.textColor = isRecording
+            ? UIColor(red: 0.45, green: 1, blue: 0.70, alpha: 1)
+            : UIColor(red: 0.35, green: 0.88, blue: 1, alpha: 1)
+        recordingLabel.font = .systemFont(ofSize: 10, weight: .heavy)
+        recordingLabel.numberOfLines = 1
+        recordingLabel.adjustsFontSizeToFitWidth = true
+        recordingLabel.minimumScaleFactor = 0.70
+        headerRow.addArrangedSubview(recordingLabel)
+        stack.addArrangedSubview(headerRow)
 
         let tabsScroll = UIScrollView()
         tabsScroll.showsHorizontalScrollIndicator = false
@@ -484,6 +541,8 @@ final class KeyboardViewController: UIInputViewController {
                 symbolName = "location.north.circle.fill"
             case "tracker":
                 symbolName = "dot.radiowaves.left.and.right"
+            case "replies":
+                symbolName = "bubble.left.and.bubble.right.fill"
             default:
                 symbolName = "bubble.left.and.bubble.right.fill"
             }
@@ -506,6 +565,8 @@ final class KeyboardViewController: UIInputViewController {
                 tabColor = UIColor(red: 0.68, green: 0.38, blue: 1.0, alpha: 1) // violet
             case "tracker":
                 tabColor = UIColor(red: 0.02, green: 0.72, blue: 1.0, alpha: 1) // neon cyan
+            case "replies":
+                tabColor = UIColor(red: 0.08, green: 0.86, blue: 0.52, alpha: 1) // green
             default:
                 tabColor = UIColor(red: 0.08, green: 0.86, blue: 0.52, alpha: 1) // green
             }
@@ -542,62 +603,7 @@ final class KeyboardViewController: UIInputViewController {
             heading.heightAnchor.constraint(equalToConstant: 24).isActive = true
             stack.addArrangedSubview(heading)
 
-            let recordingDefaults = UserDefaults(suiteName: appGroup)
-            let liveStatus = recordingDefaults?.string(forKey: "gtiBroadcastStatus") ?? "waiting"
-            let recordingStatus = recordingDefaults?.string(forKey: "gtiRecordingStatus") ?? "waiting"
-            let lastVideoFrame = recordingDefaults?.double(forKey: "gtiBroadcastLastVideoFrameAt") ?? 0
-            let isRecording = liveStatus == "broadcasting" && recordingStatus == "recording" && Date().timeIntervalSince1970 - lastVideoFrame < 8
-            let isTrackerEnabled = recordingDefaults?.bool(forKey: "gtiTrackerEnabled") ?? false
 
-            // ReplayKit's own system picker is embedded directly in the keyboard.
-            // iOS still requires the user to tap it and confirm the broadcast.
-            let recordingRow = UIStackView()
-            recordingRow.axis = .horizontal
-            recordingRow.alignment = .center
-            recordingRow.spacing = 10
-            recordingRow.distribution = .fill
-            let broadcastPicker = RPSystemBroadcastPickerView(frame: .zero)
-            let keyboardBundleID = Bundle.main.bundleIdentifier ?? ""
-            let appPrefix = "com.gtiphonextools.app."
-            let bundleParts = keyboardBundleID.hasPrefix(appPrefix)
-                ? keyboardBundleID.dropFirst(appPrefix.count).split(separator: ".")
-                : []
-            let teamID = bundleParts.first(where: { component in
-                component.count == 10 &&
-                component == component.uppercased() &&
-                component.allSatisfy({ $0.isLetter || $0.isNumber })
-            })
-            broadcastPicker.preferredExtension = teamID.map {
-                "com.gtiphonextools.app.\($0).broadcast"
-            } ?? "com.gtiphonextools.app.broadcast"
-            broadcastPicker.showsMicrophoneButton = false
-            broadcastPicker.tintColor = UIColor(red: 0.02, green: 0.86, blue: 1, alpha: 1)
-            broadcastPicker.backgroundColor = UIColor(red: 0.015, green: 0.20, blue: 0.42, alpha: 1)
-            broadcastPicker.layer.cornerRadius = 9
-            broadcastPicker.layer.borderWidth = 1.5
-            broadcastPicker.layer.borderColor = UIColor(red: 0.02, green: 0.86, blue: 1, alpha: 1).cgColor
-            broadcastPicker.layer.shadowColor = UIColor(red: 0.02, green: 0.65, blue: 1, alpha: 1).cgColor
-            broadcastPicker.layer.shadowRadius = 5
-            broadcastPicker.layer.shadowOpacity = 0.75
-            broadcastPicker.translatesAutoresizingMaskIntoConstraints = false
-            NSLayoutConstraint.activate([
-                broadcastPicker.widthAnchor.constraint(equalToConstant: 46),
-                broadcastPicker.heightAnchor.constraint(equalToConstant: 34)
-            ])
-            let recordingLabel = UILabel()
-            self.trackerRecordingLabel = recordingLabel
-            recordingLabel.text = isRecording ? (isTrackerEnabled ? "● ЗАПИСЬ И ТРЕКЕР АКТИВНЫ" : "● ЗАПИСЬ АКТИВНА · OCR ВЫКЛ") : "REC · ЗАПУСТИТЬ ЗАПИСЬ И ТРЕКЕР"
-            recordingLabel.textColor = isRecording
-                ? UIColor(red: 0.45, green: 1, blue: 0.70, alpha: 1)
-                : UIColor(red: 0.35, green: 0.88, blue: 1, alpha: 1)
-            recordingLabel.font = .systemFont(ofSize: 11, weight: .heavy)
-            recordingLabel.numberOfLines = 1
-            recordingLabel.adjustsFontSizeToFitWidth = true
-            recordingLabel.minimumScaleFactor = 0.75
-            recordingRow.addArrangedSubview(broadcastPicker)
-            recordingRow.addArrangedSubview(recordingLabel)
-            recordingRow.heightAnchor.constraint(equalToConstant: 36).isActive = true
-            stack.addArrangedSubview(recordingRow)
 
             if let report = trackerReport,
                let playerID = report["id"] as? String,
@@ -707,7 +713,7 @@ final class KeyboardViewController: UIInputViewController {
 
         // Quick-reply buttons must remain hidden until a report is detected.
         // Other keyboard categories continue to show their saved commands.
-        if selectedCategory != "tracker" || trackerReport != nil {
+        if (selectedCategory != "tracker" && selectedCategory != "replies") || trackerReport != nil {
             for item in savedCommands() {
                 let name = item["name"] as? String ?? "Кнопка"
                 let button = makeKey(name, special: true) { [weak self] in
@@ -734,7 +740,15 @@ final class KeyboardViewController: UIInputViewController {
             addCommandButton(spec)
         }
 
-        if commandCount == 0 && selectedCategory != "tracker" {
+        if commandCount == 0 && selectedCategory == "replies" && trackerReport == nil {
+            let hint = UILabel()
+            hint.text = "🔴 Нет активного репорта"
+            hint.textColor = UIColor(white: 0.80, alpha: 1)
+            hint.font = .systemFont(ofSize: 11, weight: .semibold)
+            hint.textAlignment = .center
+            hint.heightAnchor.constraint(equalToConstant: 33).isActive = true
+            commandsGrid.addArrangedSubview(hint)
+        } else if commandCount == 0 && selectedCategory != "tracker" {
             let hint = UILabel()
             hint.text = "Нет кнопок в этой категории"
             hint.textColor = UIColor(white: 0.68, alpha: 1)
@@ -1271,7 +1285,7 @@ final class KeyboardViewController: UIInputViewController {
                 || ["inicial", "initial"].contains(lower)
 
             if lower == "id",
-               selectedCategory == "tracker",
+               (selectedCategory == "tracker" || selectedCategory == "replies"),
                let reportID = trackerReport?["id"] as? String,
                Int(reportID).map({ $0 > 0 }) == true {
                 // In Tracker, bind the detected report ID automatically so
@@ -1291,7 +1305,7 @@ final class KeyboardViewController: UIInputViewController {
         // After any Tracker reply is inserted, expose the /sp button for
         // that same report ID. iOS does not let a keyboard extension press
         // the game's Send button, so the admin sends the reply, then taps /sp.
-        let wantsSpec = selectedCategory == "tracker" || (item["spectate"] as? Bool ?? false)
+        let wantsSpec = selectedCategory == "replies" || (item["spectate"] as? Bool ?? false)
 
         if wantsSpec && !smartFields.contains(
             where: { $0.key.lowercased() == "id" }
@@ -1385,7 +1399,7 @@ final class KeyboardViewController: UIInputViewController {
 
         textDocumentProxy.insertText(output)
 
-        if (selectedCategory == "tracker" || (smartCommand?["spectate"] as? Bool ?? false)),
+        if (selectedCategory == "replies" || (smartCommand?["spectate"] as? Bool ?? false)),
            let id = smartValues.first(
                where: { $0.key.lowercased() == "id" }
            )?.value,

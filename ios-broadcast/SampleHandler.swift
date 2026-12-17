@@ -62,7 +62,24 @@ final class SampleHandler: RPBroadcastSampleHandler {
         defaults.set("", forKey: "gtiRecordingLastError")
         defaults.set(0.0, forKey: "gtiBroadcastLatestOCRConfidence")
         defaults.set([], forKey: "gtiBroadcastOCRHistory")
-        defaults.set("", forKey: "gtiTrackerActiveReport")
+        let existingQueue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
+        let pendingQueue = existingQueue
+            .filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }
+            .sorted {
+                let leftSkipped = ($0["skippedAt"] as? Double) ?? 0
+                let rightSkipped = ($1["skippedAt"] as? Double) ?? 0
+                if (leftSkipped > 0) != (rightSkipped > 0) { return leftSkipped == 0 }
+                return ($0["createdAt"] as? Double ?? 0) < ($1["createdAt"] as? Double ?? 0)
+            }
+        if let active = pendingQueue.first,
+           let data = try? JSONSerialization.data(withJSONObject: active),
+           let json = String(data: data, encoding: .utf8) {
+            defaults.set(json, forKey: "gtiTrackerActiveReport")
+            defaults.set(json, forKey: "trackerReport")
+        } else {
+            defaults.set("", forKey: "gtiTrackerActiveReport")
+            defaults.set("", forKey: "trackerReport")
+        }
         defaults.set(Date().timeIntervalSince1970, forKey: "gtiTrackerActiveReportUpdatedAt")
         defaults.synchronize()
     }
@@ -346,7 +363,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 "id": playerID,
                 "text": body,
                 "createdAt": capturedAt + Double(parsedReports.count) * 0.0001,
-                "frameOrder": parsedReports.count
+                "frameOrder": parsedReports.count,
+                "confidence": entry.confidence
             ])
         }
 
@@ -371,7 +389,6 @@ final class SampleHandler: RPBroadcastSampleHandler {
             guard !handled.contains(where: { ($0["hash"] as? String) == hash }),
                   knownHashes.insert(hash).inserted else { continue }
             var item = report
-            item["confidence"] = confidence
             item["status"] = "unanswered"
             queue.append(item)
             newReports.append(item)

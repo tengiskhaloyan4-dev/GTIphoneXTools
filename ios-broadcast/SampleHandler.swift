@@ -48,12 +48,14 @@ final class SampleHandler: RPBroadcastSampleHandler {
         lastOCRAt = 0
         lastRecognizedText = ""
         frameCount = 0
+        lastVideoFrameAt = 0
         guard let defaults = sharedDefaults() else { return }
         defaults.set("starting", forKey: "gtiBroadcastStatus")
         defaults.set(true, forKey: "gtiTrackerEnabled")
         defaults.set(Date().timeIntervalSince1970, forKey: "gtiBroadcastStartedAt")
         defaults.set(0, forKey: "gtiBroadcastFrameCount")
         defaults.set(0, forKey: "gtiBroadcastLastFrameAt")
+        defaults.set(0, forKey: "gtiBroadcastLastVideoFrameAt")
         defaults.set("", forKey: "gtiBroadcastLatestOCRText")
         defaults.set("", forKey: "gtiBroadcastLastError")
         defaults.set(0.0, forKey: "gtiBroadcastLatestOCRConfidence")
@@ -93,7 +95,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: "en_US_POSIX")
             formatter.dateFormat = "yyyyMMdd-HHmmss"
-            let filename = "GTI-\\(formatter.string(from: Date())).mp4"
+            let filename = "GTI-\\(formatter.string(from: Date()))-\\(UUID().uuidString.prefix(8)).mp4"
             recordingURL = directory.appendingPathComponent(filename)
             recordingStartedAt = Date().timeIntervalSince1970
             assetWriter = nil

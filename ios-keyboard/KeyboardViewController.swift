@@ -569,42 +569,6 @@ final class KeyboardViewController: UIInputViewController {
         // The Ordinary tab is a clean typing layout: only the standard
         // letter/number keys remain, with no custom fields or command buttons.
         if selectedCategory != "commands" {
-        let fields = UIStackView()
-        fields.axis = .horizontal
-        fields.spacing = 5
-        fields.distribution = .fillEqually
-
-        for (key, title) in [
-            ("id", "ID"),
-            ("time", "Time"),
-            ("inicial", "Inicial")
-        ] {
-            let value = quickValues[key] ?? ""
-            let caption = value.isEmpty
-                ? title + ":"
-                : title + ": " + value
-
-            let button = makeKey(
-                caption,
-                special: activeQuickField == key
-            ) { [weak self] in
-                self?.activeQuickField = key
-                self?.buildKeyboard()
-            }
-
-            button.titleLabel?.font = .systemFont(
-                ofSize: 12, weight: .semibold
-            )
-            button.titleLabel?.adjustsFontSizeToFitWidth = true
-            button.titleLabel?.minimumScaleFactor = 0.8
-            button.heightAnchor.constraint(equalToConstant: 22).isActive = true
-            button.contentEdgeInsets = UIEdgeInsets(top: 5, left: 8, bottom: 5, right: 8)
-
-            fields.addArrangedSubview(button)
-        }
-
-        stack.addArrangedSubview(fields)
-
         // Render saved commands in a three-column grid on every category.
         // The vertical scroll view keeps every button reachable when a category
         // contains more than the two visible rows.

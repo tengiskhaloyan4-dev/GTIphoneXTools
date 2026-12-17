@@ -2595,7 +2595,7 @@ function drawCustomCommands(category,list){
   const row=document.createElement('div');row.className='command-item';
   const main=document.createElement('button');main.className='command-item-main';
   const name=document.createElement('strong');name.textContent=item.name;
-  const preview=document.createElement('small');preview.textContent=item.template;
+  const preview=document.createElement('small');preview.textContent=item.template+(['admin','punishment','famwar'].includes(category)?' · доступно с '+(item.minlevel||1)+' уровня':'');
   main.append(name,preview);main.onclick=()=>openCommandForm(category,item);
   const edit=document.createElement('button');edit.className='command-edit';edit.textContent='✎';edit.setAttribute('aria-label','Редактировать кнопку');edit.title='Редактировать';
   edit.onclick=()=>openEditCommand(category,item);
@@ -2629,7 +2629,7 @@ function openCreateCommand(category){
  const name=modalField(box,'Название кнопки','Например: Выдать мут');
  const template=modalField(box,'Шаблон команды','/mute {id} {time} 2.1 ОП | {inicial}','',true);
  const levelSelect=['admin','punishment','famwar'].includes(category)?modalLevelField(box,1):null;
- const note=document.createElement('p');note.className='hint';note.style.marginTop='10px';note.textContent='Поддерживаются {id}, {time} и любые другие переменные. {inicial} необязателен: оставь поле пустым, чтобы не добавлять инициалы.';box.appendChild(note);
+ const note=document.createElement('p');note.className='hint';note.style.marginTop='10px';note.textContent='Поддерживаются {id}, {time} и любые другие переменные. {inicial} необязателен. Для Admin, Наказаний и Fam-War уровень доступа задаётся отдельно для каждой кнопки.';box.appendChild(note);
  const specLabel=document.createElement('label');specLabel.textContent='Зайти в спек после ответа?';box.appendChild(specLabel);
  const specChoice=document.createElement('div');specChoice.className='modal-buttons';
  let spectate=false;

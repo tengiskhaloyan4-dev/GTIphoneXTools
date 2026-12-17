@@ -46,7 +46,7 @@ async function refreshChatTrackerRuntime(){
  const label=document.getElementById("trackerRuntimeStatus");
  if(label){
   const messages={broadcasting:status.recordingStatus==="failed"?"⚠ ТРЕКЕР РАБОТАЕТ · ВИДЕО НЕ СОХРАНЯЕТСЯ":(status.trackerEnabled?(status.recordingStatus==="recording"?"● ЗАПИСЬ И ТРЕКЕР РАБОТАЮТ":"◌ ТРЕКЕР РАБОТАЕТ · ЗАПИСЬ ЗАПУСКАЕТСЯ"):"● ЗАПИСЬ РАБОТАЕТ · OCR ВЫКЛЮЧЕН"),paused:"Ⅱ ТРАНСЛЯЦИЯ ПРИОСТАНОВЛЕНА",stopped:"○ ВЫКЛЮЧЕНО",stale:"○ ТРАНСЛЯЦИЯ НЕАКТИВНА",starting:"◌ ЗАПУСК",stopping:"◌ ОСТАНОВКА",error:"⚠ ОШИБКА",unavailable:"Модуль недоступен"};
-  label.textContent=messages[status.status]||"○ ОЖИДАНИЕ ЗАПУСКА";
+  label.textContent=(status.screenCaptured&&!live)?"● СИСТЕМНАЯ ЗАПИСЬ iOS ОБНАРУЖЕНА · ДЛЯ OCR НАЖМИ REC В КЛАВИАТУРЕ":(messages[status.status]||"○ ОЖИДАНИЕ ЗАПУСКА");
   if(status.recordingStatus==="failed"&&status.recordingLastError)label.title=status.recordingLastError;
   label.dataset.state=status.status||"unknown";
  }
@@ -163,7 +163,7 @@ async function renderScreenRecordings(container){
 }
 async function testTrackerRecognition(){
  const status=await getTrackerBroadcastStatus();
- if(status.status!=="broadcasting"){showMessage("Тест не запущен: сначала включи запись экрана и подтверди трансляцию iOS.");return;}
+ if(status.status!=="broadcasting"){showMessage(status.screenCaptured?"Обычная запись экрана iPhone обнаружена, но iOS не передаёт её кадры сторонним приложениям. Нажми REC на клавиатуре и выбери GT Screen Tracker — тогда заработают OCR и запись в приложении.":"Тест не запущен: нажми REC на клавиатуре и подтверди трансляцию GT Screen Tracker в iOS.");return;}
  if(!status.trackerEnabled){showMessage("Запись экрана работает, но распознавание Chat Tracker выключено. Включи переключатель «Запись экрана + Chat Tracker».");return;}
  if(Number(status.lastVideoFrameAt||0)<=0){showMessage("Трансляция включена, но видеокадры ещё не поступили. Вернись в Grand Mobile и подожди пару секунд.");return;}
  const text=String(status.latestOCRText||"").trim();
@@ -176,12 +176,12 @@ async function testTrackerRecognition(){
 }
 function renderChatTrackerSettings(container){
  const panel=document.createElement("div");panel.className="tracker-setting-panel";
- const intro=document.createElement("p");intro.style.cssText="font-size:12px;color:#cdebd9;line-height:1.5";intro.textContent="Запись экрана и Chat Tracker используют одну системную трансляцию ReplayKit. После подтверждения iOS видео сохраняется в приложении, а OCR анализирует кадры параллельно.";panel.appendChild(intro);
+ const intro=document.createElement("p");intro.style.cssText="font-size:12px;color:#cdebd9;line-height:1.5";intro.textContent="Кнопка REC на клавиатуре запускает GT Screen Tracker: iOS подтверждает трансляцию, приложение сохраняет видео, а OCR одновременно читает игровой чат. Обычная кнопка «Запись экрана» в Пункте управления iOS может быть обнаружена, но не передаёт кадры стороннему приложению — для распознавания нужен именно GT Screen Tracker.";panel.appendChild(intro);
  const statusBox=document.createElement("div");statusBox.id="trackerRuntimeStatus";statusBox.style.cssText="padding:12px;border:1px solid #35d98188;border-radius:12px;margin:10px 0;color:#9dffca;font-weight:800;text-align:center";statusBox.textContent="Проверяем состояние трансляции…";panel.appendChild(statusBox);
  const start=document.createElement("button");start.className="tracker-save";start.textContent="● Включить запись экрана и Chat Tracker";start.onclick=()=>toggleChatTracker();panel.appendChild(start);
  const test=document.createElement("button");test.className="tracker-save";test.style.marginTop="8px";test.textContent="Проверить распознавание";test.onclick=()=>testTrackerRecognition();panel.appendChild(test);
  const library=document.createElement("button");library.className="tracker-save";library.style.marginTop="8px";library.textContent="🎬 Открыть мои записи";library.onclick=()=>openTool("recordings");panel.appendChild(library);
- const note=document.createElement("p");note.style.cssText="font-size:11px;color:#b8c8bf;line-height:1.5;margin-top:12px";note.textContent="Для начала iOS попросит подтвердить трансляцию. Пока трансляция работает, видео записывается, а Chat Tracker распознаёт игровой чат. Останови трансляцию через системный индикатор iOS — видео появится в разделе «Мои записи».";panel.appendChild(note);
+ const note=document.createElement("p");note.style.cssText="font-size:11px;color:#b8c8bf;line-height:1.5;margin-top:12px";note.textContent="Запуск: нажми REC в верхней строке клавиатуры → выбери GT Screen Tracker → подтверди в iOS. Видео и OCR работают в одной трансляции. Обычная системная запись iPhone не даёт приложению доступ к кадрам. Останови GT Screen Tracker через системный индикатор iOS — готовый ролик появится в «Мои записи».";panel.appendChild(note);
  const stats=document.createElement("div");stats.style.cssText="padding:12px;margin-top:14px;border:1px solid #35d98155;border-radius:12px;line-height:1.9;font-size:13px";
  const updateStats=()=>{stats.innerHTML="<b>Статистика за сегодня</b><br>Найдено репортов: <b>"+trackerReportQueue.filter(x=>!x.dismissed).length+"</b><br>Выданных наказаний: <b>"+chatTrackerStats.punishments+"</b><br>Принятых форм: <b>"+chatTrackerStats.forms+"</b>";};updateStats();panel.appendChild(stats);
  const inputLabel=document.createElement("label");inputLabel.textContent="Ручная проверка текста (не заменяет проверку живого экрана)";panel.appendChild(inputLabel);

@@ -315,8 +315,9 @@ final class KeyboardViewController: UIInputViewController {
         // Commands without a configured minimum level remain available from
         // level 1 for compatibility; new buttons always save an explicit level.
         return items.filter { item in
-            let minimumLevel = item["minlevel"] as? Int ?? 1
-            return minimumLevel >= 1 && minimumLevel <= adminLevel
+            let storedMinimumLevel = item["minlevel"] as? Int ?? 1
+            let minimumLevel = (1...5).contains(storedMinimumLevel) ? storedMinimumLevel : 1
+            return minimumLevel <= adminLevel
         }
     }
 

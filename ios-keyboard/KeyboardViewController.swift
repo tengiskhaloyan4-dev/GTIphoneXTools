@@ -152,9 +152,10 @@ final class KeyboardViewController: UIInputViewController {
             let lastVideoFrameAt = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
             let isBroadcastLive = broadcastStatus == "broadcasting" &&
                 Date().timeIntervalSince1970 - lastVideoFrameAt < 8
+            let trackerEnabled = defaults.bool(forKey: "gtiTrackerEnabled")
             self.trackerRecordingLabel?.text = isBroadcastLive
-                ? "● ЗАПИСЬ И ТРЕКЕР АКТИВНЫ"
-                : "● ЗАПИСЬ ЭКРАНА + ТРЕКЕР"
+                ? (trackerEnabled ? "● ЗАПИСЬ И ТРЕКЕР АКТИВНЫ" : "● ЗАПИСЬ АКТИВНА · OCR ВЫКЛ")
+                : "REC · ЗАПУСТИТЬ ЗАПИСЬ И ТРЕКЕР"
 
             // Confirm to the host app that this keyboard extension read the
             // latest shared payload and settings from the App Group.
@@ -538,6 +539,7 @@ final class KeyboardViewController: UIInputViewController {
             let liveStatus = recordingDefaults?.string(forKey: "gtiBroadcastStatus") ?? "waiting"
             let lastVideoFrame = recordingDefaults?.double(forKey: "gtiBroadcastLastVideoFrameAt") ?? 0
             let isRecording = liveStatus == "broadcasting" && Date().timeIntervalSince1970 - lastVideoFrame < 8
+            let isTrackerEnabled = recordingDefaults?.bool(forKey: "gtiTrackerEnabled") ?? false
 
             // ReplayKit's own system picker is embedded directly in the keyboard.
             // iOS still requires the user to tap it and confirm the broadcast.
@@ -576,7 +578,7 @@ final class KeyboardViewController: UIInputViewController {
             ])
             let recordingLabel = UILabel()
             self.trackerRecordingLabel = recordingLabel
-            recordingLabel.text = isRecording ? "● ЗАПИСЬ + ТРЕКЕР АКТИВНЫ" : "REC · ЗАПУСТИТЬ ЗАПИСЬ И ТРЕКЕР"
+            recordingLabel.text = isRecording ? (isTrackerEnabled ? "● ЗАПИСЬ И ТРЕКЕР АКТИВНЫ" : "● ЗАПИСЬ АКТИВНА · OCR ВЫКЛ") : "REC · ЗАПУСТИТЬ ЗАПИСЬ И ТРЕКЕР"
             recordingLabel.textColor = isRecording
                 ? UIColor(red: 0.45, green: 1, blue: 0.70, alpha: 1)
                 : UIColor(red: 0.35, green: 0.88, blue: 1, alpha: 1)

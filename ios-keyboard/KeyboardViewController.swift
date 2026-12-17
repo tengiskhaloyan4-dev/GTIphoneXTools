@@ -69,6 +69,7 @@ final class KeyboardViewController: UIInputViewController {
     private var lastSharedCommands = ""
     private var lastTrackerReport = ""
     private var trackerReport: [String: Any]?
+    private weak var trackerRecordingLabel: UILabel?
     private var selectedMapCommand: String?
     private var mapCoordinateLabel: UILabel?
     private var mapInsertButton: UIButton?
@@ -147,6 +148,13 @@ final class KeyboardViewController: UIInputViewController {
             let storedLevel = defaults.integer(forKey: "adminLevel")
             let normalizedLevel = min(max(storedLevel == 0 ? 1 : storedLevel, 1), 5)
             let report = defaults.string(forKey: "trackerReport") ?? ""
+            let broadcastStatus = defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting"
+            let lastVideoFrameAt = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
+            let isBroadcastLive = broadcastStatus == "broadcasting" &&
+                Date().timeIntervalSince1970 - lastVideoFrameAt < 8
+            self.trackerRecordingLabel?.text = isBroadcastLive
+                ? "● ЗАПИСЬ И ТРЕКЕР АКТИВНЫ"
+                : "● ЗАПИСЬ ЭКРАНА + ТРЕКЕР"
 
             // Confirm to the host app that this keyboard extension read the
             // latest shared payload and settings from the App Group.
@@ -543,6 +551,7 @@ final class KeyboardViewController: UIInputViewController {
             recordLabel.font = .systemFont(ofSize: 10, weight: .heavy)
             recordLabel.adjustsFontSizeToFitWidth = true
             recordLabel.minimumScaleFactor = 0.75
+            trackerRecordingLabel = recordLabel
             recordRow.addArrangedSubview(recordLabel)
 
             let recordingPicker = RPSystemBroadcastPickerView(frame: .zero)

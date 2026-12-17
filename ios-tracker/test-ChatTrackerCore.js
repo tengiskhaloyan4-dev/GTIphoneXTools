@@ -19,6 +19,11 @@ assert.deepEqual(
   { nickname: "Ivan_Ivanov", id: "512", text: "Помогите, я застрял!" },
   "OCR may split the player header and report body into adjacent lines"
 );
+assert.deepEqual(
+  core.parseReportText("Ivan_Ivanov[512] : …"),
+  { nickname: "Ivan_Ivanov", id: "512", text: "…" },
+  "a short but non-empty report body must not be discarded"
+);
 assert.equal(core.parseReportText("репорт 523: помогите"), null, "loose ID-only text must be rejected");
 assert.equal(core.parseReportText("Fake_Player[0] : тестовый репорт"), null, "zero player IDs must be rejected");
 assert.equal(core.enqueueReport([], { id: "0", nickname: "Fake_Player", text: "тест" }).added, false,

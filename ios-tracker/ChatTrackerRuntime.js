@@ -119,6 +119,13 @@
           trackerStateChanged=true;
         }
         state.hadBroadcast=true;
+      } else if(state.nativeStatus==="broadcasting" && data?.trackerEnabled!==true && state.enabled && !state.paused) {
+        // Video may continue after the user switches OCR off. Keep the UI and
+        // timer honest while allowing the ReplayKit video writer to continue.
+        if(state.startedAt) state.elapsedMs+=Date.now()-state.startedAt;
+        state.startedAt=0;
+        state.enabled=false;
+        trackerStateChanged=true;
       }
       if(state.nativeStatus==="paused") {state.connectionIssue=false;state.issueAcknowledged=false;}
       if(previousStatus!==state.nativeStatus || trackerStateChanged || previousScreenCaptured!==state.screenCaptured) { save(); renderAll(); }

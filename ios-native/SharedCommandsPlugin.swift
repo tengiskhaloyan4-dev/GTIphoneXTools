@@ -45,6 +45,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "saveTrackerReport", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveTrackerQueue", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "markTrackerReportHandled", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clearTrackerReports", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveTrackerQuickReplies", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "showBroadcastPicker", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getBroadcastStatus", returnType: CAPPluginReturnPromise),
@@ -96,6 +97,19 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         call.resolve(["saved": true, "count": saved.count])
+    }
+
+    @objc func clearTrackerReports(_ call: CAPPluginCall) {
+        guard let defaults = sharedDefaults() else {
+            call.reject("App Group is unavailable")
+            return
+        }
+        defaults.set([], forKey: "gtiTrackerNativeQueue")
+        defaults.set("", forKey: "gtiTrackerActiveReport")
+        defaults.set("", forKey: "trackerReport")
+        defaults.set(Date().timeIntervalSince1970, forKey: "gtiTrackerActiveReportUpdatedAt")
+        defaults.synchronize()
+        call.resolve(["cleared": true])
     }
 
     @objc func markTrackerReportHandled(_ call: CAPPluginCall) {

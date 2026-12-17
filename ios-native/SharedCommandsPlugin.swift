@@ -25,6 +25,12 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         return "\(base).\(teamID)"
     }
 
+    // Tracker uses the same App Group version/ack handshake as commands and Level.
+    private func bumpTrackerSyncVersion(_ defaults: UserDefaults) {
+        defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
+        defaults.synchronize()
+    }
+
     public let identifier = "SharedCommandsPlugin"
     public let jsName = "SharedCommands"
 
@@ -74,7 +80,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         defaults.set(object["id"] == nil ? "" : json, forKey: "trackerReport")
-        defaults.synchronize()
+        bumpTrackerSyncVersion(defaults)
         call.resolve(["saved": true, "hasReport": object["id"] != nil])
     }
 
@@ -90,7 +96,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         defaults.set(queue, forKey: "gtiTrackerNativeQueue")
-        defaults.synchronize()
+        bumpTrackerSyncVersion(defaults)
         let saved = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
         guard saved.count == queue.count else {
             call.reject("Tracker queue was not confirmed in the shared App Group")
@@ -108,7 +114,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         defaults.set("", forKey: "gtiTrackerActiveReport")
         defaults.set("", forKey: "trackerReport")
         defaults.set(Date().timeIntervalSince1970, forKey: "gtiTrackerActiveReportUpdatedAt")
-        defaults.synchronize()
+        bumpTrackerSyncVersion(defaults)
         call.resolve(["cleared": true])
     }
 
@@ -159,7 +165,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             defaults.set("", forKey: "trackerReport")
         }
         defaults.set(now, forKey: "gtiTrackerActiveReportUpdatedAt")
-        defaults.synchronize()
+        bumpTrackerSyncVersion(defaults)
         call.resolve(["saved": true, "updatedQueue": true])
     }
 

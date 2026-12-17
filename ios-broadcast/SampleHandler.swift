@@ -95,13 +95,13 @@ final class SampleHandler: RPBroadcastSampleHandler {
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: "en_US_POSIX")
             formatter.dateFormat = "yyyyMMdd-HHmmss"
-            let filename = "GTI-\\(formatter.string(from: Date()))-\\(UUID().uuidString.prefix(8)).mp4"
+            let filename = "GTI-\(formatter.string(from: Date()))-\(UUID().uuidString.prefix(8)).mp4"
             recordingURL = directory.appendingPathComponent(filename)
             recordingStartedAt = Date().timeIntervalSince1970
             assetWriter = nil
             videoInput = nil
         } catch {
-            recordError("Не удалось создать папку записей: \\(error.localizedDescription)")
+            recordError("Не удалось создать папку записей: \(error.localizedDescription)")
         }
     }
 
@@ -129,7 +129,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 }
                 writer.add(input)
                 guard writer.startWriting() else {
-                    recordError("Не удалось начать запись видео: \\(writer.error?.localizedDescription ?? "ошибка")")
+                    recordError("Не удалось начать запись видео: \(writer.error?.localizedDescription ?? "ошибка")")
                     return
                 }
                 writer.startSession(atSourceTime: CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
@@ -140,7 +140,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                     defaults.synchronize()
                 }
             } catch {
-                recordError("Ошибка создания видео: \\(error.localizedDescription)")
+                recordError("Ошибка создания видео: \(error.localizedDescription)")
                 return
             }
         }
@@ -148,7 +148,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         guard let input = videoInput, let writer = assetWriter,
               writer.status == .writing, input.isReadyForMoreMediaData else { return }
         if !input.append(sampleBuffer) {
-            recordError("Не удалось записать видеокадр: \\(writer.error?.localizedDescription ?? "ошибка")")
+            recordError("Не удалось записать видеокадр: \(writer.error?.localizedDescription ?? "ошибка")")
         }
     }
 

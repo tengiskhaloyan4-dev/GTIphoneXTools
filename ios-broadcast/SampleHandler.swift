@@ -418,14 +418,12 @@ final class SampleHandler: RPBroadcastSampleHandler {
             // If an earlier OCR frame slipped through with a shorter prefix,
             // upgrade that same player's queued report instead of creating a
             // second, truncated ticket.
-            if let existingIndex = queue.firstIndex(where: {
-                ($0["status"] as? String ?? "unanswered") == "unanswered" &&
-                ($0["id"] as? String ?? "") == id &&
-                ($0["nickname"] as? String ?? "").caseInsensitiveCompare(nickname) == .orderedSame &&
-                {
-                    let oldText = ($0["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                    return body.count > oldText.count && body.hasPrefix(oldText)
-                }()
+            if let existingIndex = queue.firstIndex(where: { item in
+                let oldText = (item["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                return (item["status"] as? String ?? "unanswered") == "unanswered" &&
+                    (item["id"] as? String ?? "") == id &&
+                    (item["nickname"] as? String ?? "").caseInsensitiveCompare(nickname) == .orderedSame &&
+                    body.count > oldText.count && body.hasPrefix(oldText)
             }) {
                 queue[existingIndex]["text"] = body
                 queue[existingIndex]["confidence"] = report["confidence"]

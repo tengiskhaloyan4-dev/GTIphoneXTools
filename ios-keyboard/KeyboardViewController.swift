@@ -44,7 +44,7 @@ final class KeyboardViewController: UIInputViewController {
         ("🔨 Наказания", "punishment"),
         ("Fam-War", "famwar"),
         ("Teleport", "teleport"),
-        ("Ответы", "replies"),
+        ("Быстрые ответы", "replies"),
         ("Трекер", "tracker")
     ]
 
@@ -524,7 +524,7 @@ final class KeyboardViewController: UIInputViewController {
             }
 
             button.titleLabel?.font = .systemFont(
-                ofSize: 12, weight: .bold
+                ofSize: key == "replies" ? 9 : 12, weight: .bold
             )
             button.titleLabel?.numberOfLines = 2
             button.titleLabel?.lineBreakMode = .byWordWrapping

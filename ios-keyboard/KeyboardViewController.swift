@@ -286,6 +286,12 @@ final class KeyboardViewController: UIInputViewController {
         return ["id": String(numericID), "nickname": nickname, "text": text]
     }
 
+    private func showKeyboardNotice(_ message: String) {
+        let alert = UIAlertController(title: "GTIphoneXTools", message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Понятно", style: .default))
+        present(alert, animated: true)
+    }
+
     private func insertTrackerCommand(_ command: String) {
         textDocumentProxy.insertText(command)
     }
@@ -502,6 +508,31 @@ final class KeyboardViewController: UIInputViewController {
             heading.textAlignment = .center
             heading.heightAnchor.constraint(equalToConstant: 24).isActive = true
             stack.addArrangedSubview(heading)
+
+            let recordingDefaults = UserDefaults(suiteName: appGroup)
+            let liveStatus = recordingDefaults?.string(forKey: "gtiBroadcastStatus") ?? "waiting"
+            let lastVideoFrame = recordingDefaults?.double(forKey: "gtiBroadcastLastVideoFrameAt") ?? 0
+            let isRecording = liveStatus == "broadcasting" && Date().timeIntervalSince1970 - lastVideoFrame < 8
+            let recordButton = makeKey(isRecording ? "● ЗАПИСЬ АКТИВНА" : "● REC · ЗАПУСТИТЬ", special: true) {
+                guard let defaults = UserDefaults(suiteName: self.appGroup) else { return }
+                if isRecording {
+                    defaults.set(true, forKey: "gtiTrackerEnabled")
+                } else {
+                    defaults.set(true, forKey: "gtiBroadcastStartRequested")
+                }
+                defaults.synchronize()
+                let feedback = UINotificationFeedbackGenerator()
+                feedback.notificationOccurred(.success)
+                if !isRecording {
+                    self.showKeyboardNotice("Запрос отправлен. Открой GTIphoneXTools — приложение предложит запустить запись и Chat Tracker.")
+                }
+            }
+            recordButton.titleLabel?.font = .systemFont(ofSize: 11, weight: .heavy)
+            recordButton.backgroundColor = UIColor(red: 0.48, green: 0.04, blue: 0.10, alpha: 1)
+            recordButton.layer.borderColor = UIColor(red: 1, green: 0.18, blue: 0.30, alpha: 1).cgColor
+            recordButton.layer.borderWidth = 1.5
+            recordButton.heightAnchor.constraint(equalToConstant: 30).isActive = true
+            stack.addArrangedSubview(recordButton)
 
             if let report = trackerReport,
                let playerID = report["id"] as? String,

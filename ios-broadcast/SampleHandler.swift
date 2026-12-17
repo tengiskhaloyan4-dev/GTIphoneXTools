@@ -161,33 +161,34 @@ final class SampleHandler: RPBroadcastSampleHandler {
             return
         }
 
-        let bracketedPattern = try? NSRegularExpression(
+        let legacyPattern = try? NSRegularExpression(
             pattern: "\\[\\s*🟢?\\s*вы не ответили на репорт\\s*\\]\\s*[:：-]\\s*\\[\\s*([A-Za-zА-Яа-яЁё0-9_]{2,24})\\s*\\]\\s*\\[\\s*(\\d{1,12})\\s*\\]\\s*[:：-]\\s*\\[\\s*(.+?)\\s*\\]",
+            options: [.caseInsensitive]
+        )
+        // Grand Mobile report-section OCR format: Nickname[ID] : report text.
+        let reportLinePattern = try? NSRegularExpression(
+            pattern: "^\\s*([A-Za-zА-Яа-яЁё0-9_]{2,24})\\s*\\[\\s*(\\d{1,12})\\s*\\]\\s*[:：]\\s*(.{2,500})\\s*$",
             options: [.caseInsensitive]
         )
         var parsedReport: [String: Any]?
         var parsedConfidence = 0.0
-        let reportCandidates = lineEntries.map { ($0.text, $0.confidence) } + (combined.isEmpty ? [] : [(combined, combinedConfidence)])
-        for (line, lineConfidence) in reportCandidates {
-            guard lineConfidence >= threshold else { continue }
+        for entry in lineEntries {
+            guard entry.confidence >= threshold else { continue }
+            let line = entry.text
             let range = NSRange(line.startIndex..<line.endIndex, in: line)
-            if let regex = bracketedPattern,
-               let match = regex.firstMatch(in: line, range: range),
-               let nickRange = Range(match.range(at: 1), in: line),
-               let idRange = Range(match.range(at: 2), in: line),
-               let bodyRange = Range(match.range(at: 3), in: line) {
-                let nickname = String(line[nickRange])
-                let playerID = String(line[idRange])
-                let body = String(line[bodyRange]).trimmingCharacters(in: .whitespacesAndNewlines)
-                if !body.isEmpty {
-                    parsedReport = ["nickname": nickname, "id": playerID, "text": body, "createdAt": capturedAt]
-                    parsedConfidence = lineConfidence
-                    break
-                }
-            }
-
-            if parsedReport != nil { break }
-
+            let legacyMatch = legacyPattern?.firstMatch(in: line, range: range)
+            let reportMatch = legacyMatch ?? reportLinePattern?.firstMatch(in: line, range: range)
+            guard let match = reportMatch,
+                  let nickRange = Range(match.range(at: 1), in: line),
+                  let idRange = Range(match.range(at: 2), in: line),
+                  let bodyRange = Range(match.range(at: 3), in: line) else { continue }
+            let nickname = String(line[nickRange])
+            let playerID = String(line[idRange])
+            let body = String(line[bodyRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !body.isEmpty else { continue }
+            parsedReport = ["nickname": nickname, "id": playerID, "text": body, "createdAt": capturedAt]
+            parsedConfidence = entry.confidence
+            break
         }
 
 

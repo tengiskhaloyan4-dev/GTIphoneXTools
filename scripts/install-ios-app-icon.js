@@ -76,4 +76,16 @@ fs.writeFileSync(
   `${JSON.stringify({ images, info: { author: "xcode", version: 1 } }, null, 2)}\n`
 );
 
-console.log(`Installed ${images.length} iOS app icon sizes from ${source}`);
+
+const requiredIcon = path.join(appIconSet, `${generatedPrefix}ios-marketing-1024x1024-1x.png`);
+if (!fs.existsSync(requiredIcon) || fs.statSync(requiredIcon).size === 0) {
+  throw new Error("The 1024px App Store icon was not generated.");
+}
+const manifestPath = path.join(appIconSet, "Contents.json");
+const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+if (manifest.images.length !== iconSizes.length ||
+    !manifest.images.some((image) => image.filename === path.basename(requiredIcon))) {
+  throw new Error("The iOS AppIcon manifest is incomplete.");
+}
+
+console.log(`Installed and verified ${images.length} iOS app icon sizes from ${source}`);

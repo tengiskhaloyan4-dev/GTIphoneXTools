@@ -1,5 +1,6 @@
 
 import UIKit
+import ReplayKit
 
 final class KeyboardViewController: UIInputViewController {
     // BariStore provisions App Groups with the Apple Team ID appended.
@@ -21,14 +22,29 @@ final class KeyboardViewController: UIInputViewController {
         return "\(base).\(teamID)"
     }
 
+    private var broadcastExtensionIdentifier: String {
+        let bundleID = Bundle.main.bundleIdentifier ?? ""
+        let prefix = "com.gtiphonextools.app."
+        let components = bundleID.hasPrefix(prefix)
+            ? bundleID.dropFirst(prefix.count).split(separator: ".")
+            : []
+        if let teamID = components.first(where: { component in
+            component.count == 10 &&
+            component == component.uppercased() &&
+            component.allSatisfy({ $0.isLetter || $0.isNumber })
+        }) {
+            return "com.gtiphonextools.app.\(teamID).broadcast"
+        }
+        return "com.gtiphonextools.app.broadcast"
+    }
+
     private let categoryTabs: [(String, String)] = [
         ("Обычный", "commands"),
         ("Admin", "admin"),
-        ("Наказания", "punishment"),
+        ("🔨 Наказания", "punishment"),
         ("Fam-War", "famwar"),
         ("Teleport", "teleport"),
-        ("Трекер", "tracker"),
-        ("Быстрый ответ", "replies")
+        ("Трекер", "tracker")
     ]
 
     private var selectedCategory = "commands"
@@ -53,6 +69,7 @@ final class KeyboardViewController: UIInputViewController {
     private var lastSharedCommands = ""
     private var lastTrackerReport = ""
     private var trackerReport: [String: Any]?
+    private weak var trackerRecordingLabel: UILabel?
     private var selectedMapCommand: String?
     private var mapCoordinateLabel: UILabel?
     private var mapInsertButton: UIButton?
@@ -131,6 +148,21 @@ final class KeyboardViewController: UIInputViewController {
             let storedLevel = defaults.integer(forKey: "adminLevel")
             let normalizedLevel = min(max(storedLevel == 0 ? 1 : storedLevel, 1), 5)
             let report = defaults.string(forKey: "trackerReport") ?? ""
+            let broadcastStatus = defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting"
+            let recordingStatus = defaults.string(forKey: "gtiRecordingStatus") ?? "waiting"
+            let lastVideoFrameAt = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
+            let isBroadcastLive = broadcastStatus == "broadcasting" &&
+                Date().timeIntervalSince1970 - lastVideoFrameAt < 8
+            let trackerEnabled = defaults.bool(forKey: "gtiTrackerEnabled")
+            if isBroadcastLive && recordingStatus == "failed" {
+                self.trackerRecordingLabel?.text = "⚠ ВИДЕО НЕ СОХРАНЯЕТСЯ"
+            } else if isBroadcastLive {
+                self.trackerRecordingLabel?.text = trackerEnabled
+                    ? "● ЗАПИСЬ И ТРЕКЕР АКТИВНЫ"
+                    : "● ЗАПИСЬ АКТИВНА · OCR ВЫКЛ"
+            } else {
+                self.trackerRecordingLabel?.text = "REC · ЗАПУСТИТЬ ЗАПИСЬ И ТРЕКЕР"
+            }
 
             // Confirm to the host app that this keyboard extension read the
             // latest shared payload and settings from the App Group.
@@ -287,6 +319,12 @@ final class KeyboardViewController: UIInputViewController {
         return ["id": String(numericID), "nickname": nickname, "text": text]
     }
 
+    private func showKeyboardNotice(_ message: String) {
+        let alert = UIAlertController(title: "GTIphoneXTools", message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Понятно", style: .default))
+        present(alert, animated: true)
+    }
+
     private func insertTrackerCommand(_ command: String) {
         textDocumentProxy.insertText(command)
     }
@@ -312,7 +350,20 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func savedCommands() -> [[String: Any]] {
-        return savedObject()[selectedCategory] ?? []
+        // Quick replies now live inside Tracker and are only shown when
+        // there is a real unanswered report. Keep the shared JSON key
+        // "replies" for backward compatibility with saved user data.
+        let storageKey = selectedCategory == "tracker" ? "replies" : selectedCategory
+        let items = savedObject()[storageKey] ?? []
+        guard ["admin", "punishment", "famwar"].contains(selectedCategory) else {
+            return items
+        }
+        // Commands without a configured minimum level remain available from
+        // level 1 for compatibility; new buttons always save an explicit level.
+        return items.filter { item in
+            let minimumLevel = item["minlevel"] as? Int ?? 1
+            return minimumLevel >= 1 && minimumLevel <= adminLevel
+        }
     }
 
     private func buildKeyboard() {
@@ -426,7 +477,7 @@ final class KeyboardViewController: UIInputViewController {
             case "admin":
                 symbolName = "shield.lefthalf.filled"
             case "punishment":
-                symbolName = "gavel.fill"
+                symbolName = "hammer.fill"
             case "famwar":
                 symbolName = "flame.fill"
             case "teleport":
@@ -491,6 +542,63 @@ final class KeyboardViewController: UIInputViewController {
             heading.heightAnchor.constraint(equalToConstant: 24).isActive = true
             stack.addArrangedSubview(heading)
 
+            let recordingDefaults = UserDefaults(suiteName: appGroup)
+            let liveStatus = recordingDefaults?.string(forKey: "gtiBroadcastStatus") ?? "waiting"
+            let recordingStatus = recordingDefaults?.string(forKey: "gtiRecordingStatus") ?? "waiting"
+            let lastVideoFrame = recordingDefaults?.double(forKey: "gtiBroadcastLastVideoFrameAt") ?? 0
+            let isRecording = liveStatus == "broadcasting" && recordingStatus == "recording" && Date().timeIntervalSince1970 - lastVideoFrame < 8
+            let isTrackerEnabled = recordingDefaults?.bool(forKey: "gtiTrackerEnabled") ?? false
+
+            // ReplayKit's own system picker is embedded directly in the keyboard.
+            // iOS still requires the user to tap it and confirm the broadcast.
+            let recordingRow = UIStackView()
+            recordingRow.axis = .horizontal
+            recordingRow.alignment = .center
+            recordingRow.spacing = 10
+            recordingRow.distribution = .fill
+            let broadcastPicker = RPSystemBroadcastPickerView(frame: .zero)
+            let keyboardBundleID = Bundle.main.bundleIdentifier ?? ""
+            let appPrefix = "com.gtiphonextools.app."
+            let bundleParts = keyboardBundleID.hasPrefix(appPrefix)
+                ? keyboardBundleID.dropFirst(appPrefix.count).split(separator: ".")
+                : []
+            let teamID = bundleParts.first(where: { component in
+                component.count == 10 &&
+                component == component.uppercased() &&
+                component.allSatisfy({ $0.isLetter || $0.isNumber })
+            })
+            broadcastPicker.preferredExtension = teamID.map {
+                "com.gtiphonextools.app.\($0).broadcast"
+            } ?? "com.gtiphonextools.app.broadcast"
+            broadcastPicker.showsMicrophoneButton = false
+            broadcastPicker.tintColor = UIColor(red: 0.02, green: 0.86, blue: 1, alpha: 1)
+            broadcastPicker.backgroundColor = UIColor(red: 0.015, green: 0.20, blue: 0.42, alpha: 1)
+            broadcastPicker.layer.cornerRadius = 9
+            broadcastPicker.layer.borderWidth = 1.5
+            broadcastPicker.layer.borderColor = UIColor(red: 0.02, green: 0.86, blue: 1, alpha: 1).cgColor
+            broadcastPicker.layer.shadowColor = UIColor(red: 0.02, green: 0.65, blue: 1, alpha: 1).cgColor
+            broadcastPicker.layer.shadowRadius = 5
+            broadcastPicker.layer.shadowOpacity = 0.75
+            broadcastPicker.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                broadcastPicker.widthAnchor.constraint(equalToConstant: 46),
+                broadcastPicker.heightAnchor.constraint(equalToConstant: 34)
+            ])
+            let recordingLabel = UILabel()
+            self.trackerRecordingLabel = recordingLabel
+            recordingLabel.text = isRecording ? (isTrackerEnabled ? "● ЗАПИСЬ И ТРЕКЕР АКТИВНЫ" : "● ЗАПИСЬ АКТИВНА · OCR ВЫКЛ") : "REC · ЗАПУСТИТЬ ЗАПИСЬ И ТРЕКЕР"
+            recordingLabel.textColor = isRecording
+                ? UIColor(red: 0.45, green: 1, blue: 0.70, alpha: 1)
+                : UIColor(red: 0.35, green: 0.88, blue: 1, alpha: 1)
+            recordingLabel.font = .systemFont(ofSize: 11, weight: .heavy)
+            recordingLabel.numberOfLines = 1
+            recordingLabel.adjustsFontSizeToFitWidth = true
+            recordingLabel.minimumScaleFactor = 0.75
+            recordingRow.addArrangedSubview(broadcastPicker)
+            recordingRow.addArrangedSubview(recordingLabel)
+            recordingRow.heightAnchor.constraint(equalToConstant: 36).isActive = true
+            stack.addArrangedSubview(recordingRow)
+
             if let report = trackerReport,
                let playerID = report["id"] as? String,
                let reportText = report["text"] as? String,
@@ -530,17 +638,8 @@ final class KeyboardViewController: UIInputViewController {
                 answer.heightAnchor.constraint(equalToConstant: 34).isActive = true
                 stack.addArrangedSubview(answer)
 
-                let replies = makeKey("Открыть быстрые ответы →", special: true) { [weak self] in
-                    guard let self else { return }
-                    self.selectedCategory = "replies"
-                    self.buildKeyboard()
-                }
-                replies.titleLabel?.font = .systemFont(ofSize: 11, weight: .bold)
-                replies.heightAnchor.constraint(equalToConstant: 29).isActive = true
-                stack.addArrangedSubview(replies)
-
                 let note = UILabel()
-                note.text = "Команда только вставляется в поле чата. Отправь её вручную."
+                note.text = "Ответ вставляется в чат. Отправь его вручную, затем нажми появившуюся кнопку /sp для этого ID."
                 note.textColor = UIColor(white: 0.72, alpha: 1)
                 note.font = .systemFont(ofSize: 9, weight: .medium)
                 note.textAlignment = .center
@@ -563,75 +662,9 @@ final class KeyboardViewController: UIInputViewController {
             // Tracker tab remains a usable keyboard, not just a report panel.
         }
 
-        if selectedCategory == "replies" {
-            if let report = trackerReport,
-               let playerID = report["id"] as? String,
-               let reportText = report["text"] as? String,
-               let nickname = report["nickname"] as? String,
-               Int(playerID).map({ $0 > 0 }) == true,
-               !reportText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                let banner = UILabel()
-                banner.numberOfLines = 2
-                banner.text = "[🟢 активный репорт]: \(nickname) \(playerID) : \(reportText)"
-                banner.textColor = .white
-                banner.font = .systemFont(ofSize: 11, weight: .semibold)
-                banner.backgroundColor = UIColor(red: 0.08, green: 0.48, blue: 0.25, alpha: 1)
-                banner.layer.cornerRadius = 7
-                banner.clipsToBounds = true
-                banner.textAlignment = .center
-                stack.addArrangedSubview(banner)
-
-                // Do not render preset answer text or a static /sp command here.
-                // The report itself remains visible; replies are chosen from saved buttons below.
-            } else {
-                let empty = UILabel()
-                empty.text = "[🔴 нет активных репортов]"
-                empty.textColor = .white
-                empty.font = .systemFont(ofSize: 11, weight: .bold)
-                empty.textAlignment = .center
-                empty.backgroundColor = UIColor(red: 0.48, green: 0.08, blue: 0.12, alpha: 1)
-                empty.layer.cornerRadius = 7
-                empty.clipsToBounds = true
-                stack.addArrangedSubview(empty)
-            }
-        }
-
-        let fields = UIStackView()
-        fields.axis = .horizontal
-        fields.spacing = 5
-        fields.distribution = .fillEqually
-
-        for (key, title) in [
-            ("id", "ID"),
-            ("time", "Time"),
-            ("inicial", "Inicial")
-        ] {
-            let value = quickValues[key] ?? ""
-            let caption = value.isEmpty
-                ? title + ":"
-                : title + ": " + value
-
-            let button = makeKey(
-                caption,
-                special: activeQuickField == key
-            ) { [weak self] in
-                self?.activeQuickField = key
-                self?.buildKeyboard()
-            }
-
-            button.titleLabel?.font = .systemFont(
-                ofSize: 12, weight: .semibold
-            )
-            button.titleLabel?.adjustsFontSizeToFitWidth = true
-            button.titleLabel?.minimumScaleFactor = 0.8
-            button.heightAnchor.constraint(equalToConstant: 22).isActive = true
-            button.contentEdgeInsets = UIEdgeInsets(top: 5, left: 8, bottom: 5, right: 8)
-
-            fields.addArrangedSubview(button)
-        }
-
-        stack.addArrangedSubview(fields)
-
+        // The Ordinary tab is a clean typing layout: only the standard
+        // letter/number keys remain, with no custom fields or command buttons.
+        if selectedCategory != "commands" {
         // Render saved commands in a three-column grid on every category.
         // The vertical scroll view keeps every button reachable when a category
         // contains more than the two visible rows.
@@ -674,7 +707,7 @@ final class KeyboardViewController: UIInputViewController {
 
         // Quick-reply buttons must remain hidden until a report is detected.
         // Other keyboard categories continue to show their saved commands.
-        if selectedCategory != "replies" && selectedCategory != "tracker" || (selectedCategory == "replies" && trackerReport != nil) {
+        if selectedCategory != "tracker" || trackerReport != nil {
             for item in savedCommands() {
                 let name = item["name"] as? String ?? "Кнопка"
                 let button = makeKey(name, special: true) { [weak self] in
@@ -690,7 +723,7 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
 
-        if (selectedCategory != "replies" && selectedCategory != "tracker" || (selectedCategory == "replies" && trackerReport != nil)),
+        if (selectedCategory != "tracker" || trackerReport != nil),
            let playerID = pendingSpectateID {
             let spec = makeKey("/sp \(playerID)", special: true) { [weak self] in
                 guard let self else { return }
@@ -701,7 +734,7 @@ final class KeyboardViewController: UIInputViewController {
             addCommandButton(spec)
         }
 
-        if commandCount == 0 && selectedCategory != "replies" && selectedCategory != "tracker" {
+        if commandCount == 0 && selectedCategory != "tracker" {
             let hint = UILabel()
             hint.text = "Нет кнопок в этой категории"
             hint.textColor = UIColor(white: 0.68, alpha: 1)
@@ -718,6 +751,8 @@ final class KeyboardViewController: UIInputViewController {
         }
 
         stack.addArrangedSubview(commandsScroll)
+        }
+
 
         if smartMode, smartFieldIndex < smartFields.count {
             let field = smartFields[smartFieldIndex]
@@ -1235,7 +1270,14 @@ final class KeyboardViewController: UIInputViewController {
                 match.range(at: 2).location != NSNotFound
                 || ["inicial", "initial"].contains(lower)
 
-            if let value = quickValues[quickKey], !value.isEmpty {
+            if lower == "id",
+               selectedCategory == "tracker",
+               let reportID = trackerReport?["id"] as? String,
+               Int(reportID).map({ $0 > 0 }) == true {
+                // In Tracker, bind the detected report ID automatically so
+                // choosing a reply inserts /ans <detected ID> plus its text.
+                smartValues[key] = reportID
+            } else if let value = quickValues[quickKey], !value.isEmpty {
                 smartValues[key] = value
             }
 
@@ -1246,7 +1288,10 @@ final class KeyboardViewController: UIInputViewController {
             )
         }
 
-        let wantsSpec = item["spectate"] as? Bool ?? false
+        // After any Tracker reply is inserted, expose the /sp button for
+        // that same report ID. iOS does not let a keyboard extension press
+        // the game's Send button, so the admin sends the reply, then taps /sp.
+        let wantsSpec = selectedCategory == "tracker" || (item["spectate"] as? Bool ?? false)
 
         if wantsSpec && !smartFields.contains(
             where: { $0.key.lowercased() == "id" }
@@ -1340,7 +1385,7 @@ final class KeyboardViewController: UIInputViewController {
 
         textDocumentProxy.insertText(output)
 
-        if (smartCommand?["spectate"] as? Bool ?? false),
+        if (selectedCategory == "tracker" || (smartCommand?["spectate"] as? Bool ?? false)),
            let id = smartValues.first(
                where: { $0.key.lowercased() == "id" }
            )?.value,

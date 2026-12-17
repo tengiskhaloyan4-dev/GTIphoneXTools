@@ -48,6 +48,8 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "saveTrackerQuickReplies", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "showBroadcastPicker", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getBroadcastStatus", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "shareRecording", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "deleteRecording", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestTrackerNotifications", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestAppNotifications", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "notifyTrackerReport", returnType: CAPPluginReturnPromise),
@@ -161,6 +163,8 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
 
 
     @objc func showBroadcastPicker(_ call: CAPPluginCall) {
+        sharedDefaults()?.set(false, forKey: "gtiBroadcastStartRequested")
+        sharedDefaults()?.synchronize()
         DispatchQueue.main.async { [weak self] in
             guard let presenter = self?.bridge?.viewController else {
                 call.reject("Не удалось открыть окно трансляции экрана")
@@ -182,22 +186,87 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
                 "frameCount": 0,
                 "lastFrameAt": 0,
                 "latestOCRText": "",
+                "latestOCRConfidence": 0,
                 "lastError": "",
+                "trackerEnabled": false,
+                "recordingStatus": "unavailable",
+                "recordingLastError": "",
+                "recordings": [],
                 "events": []
             ])
             return
         }
         let events = defaults.array(forKey: "gtiBroadcastOCRHistory") as? [[String: Any]] ?? []
+        let storedStatus = defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting"
+        let lastVideoFrameAt = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
+        let frameIsFresh = lastVideoFrameAt > 0 && Date().timeIntervalSince1970 - lastVideoFrameAt < 8
+        let effectiveStatus = storedStatus == "broadcasting" && !frameIsFresh ? "stale" : storedStatus
         call.resolve([
             "available": true,
-            "status": defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting",
+            "status": effectiveStatus,
             "frameCount": defaults.integer(forKey: "gtiBroadcastFrameCount"),
             "lastFrameAt": defaults.double(forKey: "gtiBroadcastLastFrameAt"),
+            "lastVideoFrameAt": lastVideoFrameAt,
             "latestOCRText": defaults.string(forKey: "gtiBroadcastLatestOCRText") ?? "",
+            "latestOCRConfidence": defaults.double(forKey: "gtiBroadcastLatestOCRConfidence"),
             "lastError": defaults.string(forKey: "gtiBroadcastLastError") ?? "",
+            "trackerEnabled": defaults.bool(forKey: "gtiTrackerEnabled") && effectiveStatus == "broadcasting",
+            "recordingStatus": defaults.string(forKey: "gtiRecordingStatus") ?? "waiting",
+            "recordingLastError": defaults.string(forKey: "gtiRecordingLastError") ?? "",
+            "startRequested": defaults.bool(forKey: "gtiBroadcastStartRequested"),
+            "recordings": defaults.array(forKey: "gtiScreenRecordings") as? [[String: Any]] ?? [],
             "events": events,
             "queue": defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
         ])
+    }
+
+    @objc func shareRecording(_ call: CAPPluginCall) {
+        guard let fileName = call.getString("fileName"), !fileName.isEmpty,
+              fileName == URL(fileURLWithPath: fileName).lastPathComponent,
+              let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) else {
+            call.reject("Некорректное имя или недоступна папка записей")
+            return
+        }
+        let fileURL = container.appendingPathComponent("Recordings", isDirectory: true).appendingPathComponent(fileName)
+        guard FileManager.default.fileExists(atPath: fileURL.path) else {
+            call.reject("Запись не найдена")
+            return
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let presenter = self?.bridge?.viewController else {
+                call.reject("Не удалось открыть меню сохранения")
+                return
+            }
+            let activity = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
+            if let popover = activity.popoverPresentationController {
+                popover.sourceView = presenter.view
+                popover.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
+            }
+            presenter.present(activity, animated: true) { call.resolve(["presented": true]) }
+        }
+    }
+
+    @objc func deleteRecording(_ call: CAPPluginCall) {
+        guard let fileName = call.getString("fileName"), !fileName.isEmpty,
+              fileName == URL(fileURLWithPath: fileName).lastPathComponent,
+              let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier),
+              let defaults = sharedDefaults() else {
+            call.reject("Некорректная запись или недоступна папка")
+            return
+        }
+        let fileURL = container.appendingPathComponent("Recordings", isDirectory: true).appendingPathComponent(fileName)
+        do {
+            if FileManager.default.fileExists(atPath: fileURL.path) {
+                try FileManager.default.removeItem(at: fileURL)
+            }
+            var recordings = defaults.array(forKey: "gtiScreenRecordings") as? [[String: Any]] ?? []
+            recordings.removeAll { ($0["fileName"] as? String) == fileName }
+            defaults.set(recordings, forKey: "gtiScreenRecordings")
+            defaults.synchronize()
+            call.resolve(["deleted": true, "count": recordings.count])
+        } catch {
+            call.reject("Не удалось удалить запись: \(error.localizedDescription)")
+        }
     }
 
     @objc func requestTrackerNotifications(_ call: CAPPluginCall) {

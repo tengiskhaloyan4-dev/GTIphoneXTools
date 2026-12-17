@@ -3,6 +3,7 @@ import ReplayKit
 import Vision
 import CoreMedia
 import CoreVideo
+import AVFoundation
 import UserNotifications
 
 final class SampleHandler: RPBroadcastSampleHandler {
@@ -10,6 +11,11 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var lastOCRAt: TimeInterval = 0
     private var lastRecognizedText = ""
     private var frameCount = 0
+    private var assetWriter: AVAssetWriter?
+    private var videoInput: AVAssetWriterInput?
+    private var recordingURL: URL?
+    private var recordingStartedAt: TimeInterval = 0
+    private var lastVideoFrameAt: TimeInterval = 0
 
     // Resolve the same Team-ID-suffixed App Group used by the containing app.
     private var appGroupIdentifier: String {
@@ -42,38 +48,172 @@ final class SampleHandler: RPBroadcastSampleHandler {
         lastOCRAt = 0
         lastRecognizedText = ""
         frameCount = 0
+        lastVideoFrameAt = 0
         guard let defaults = sharedDefaults() else { return }
-        defaults.set("broadcasting", forKey: "gtiBroadcastStatus")
+        defaults.set("starting", forKey: "gtiBroadcastStatus")
+        defaults.set("starting", forKey: "gtiRecordingStatus")
+        defaults.set("", forKey: "gtiRecordingLastError")
+        defaults.set(true, forKey: "gtiTrackerEnabled")
         defaults.set(Date().timeIntervalSince1970, forKey: "gtiBroadcastStartedAt")
         defaults.set(0, forKey: "gtiBroadcastFrameCount")
         defaults.set(0, forKey: "gtiBroadcastLastFrameAt")
+        defaults.set(0, forKey: "gtiBroadcastLastVideoFrameAt")
         defaults.set("", forKey: "gtiBroadcastLatestOCRText")
         defaults.set("", forKey: "gtiBroadcastLastError")
+        defaults.set(0.0, forKey: "gtiBroadcastLatestOCRConfidence")
         defaults.set([], forKey: "gtiBroadcastOCRHistory")
         defaults.set("", forKey: "gtiTrackerActiveReport")
         defaults.set(Date().timeIntervalSince1970, forKey: "gtiTrackerActiveReportUpdatedAt")
         defaults.synchronize()
+        prepareRecordingDirectory()
     }
 
     override func broadcastPaused() {
         sharedDefaults()?.set("paused", forKey: "gtiBroadcastStatus")
+        sharedDefaults()?.synchronize()
     }
 
     override func broadcastResumed() {
         sharedDefaults()?.set("broadcasting", forKey: "gtiBroadcastStatus")
+        sharedDefaults()?.synchronize()
     }
 
     override func broadcastFinished() {
         guard let defaults = sharedDefaults() else { return }
-        defaults.set("stopped", forKey: "gtiBroadcastStatus")
+        defaults.set("stopping", forKey: "gtiBroadcastStatus")
+        defaults.set(false, forKey: "gtiTrackerEnabled")
         defaults.set(Date().timeIntervalSince1970, forKey: "gtiBroadcastStoppedAt")
         defaults.synchronize()
+        finishRecording(defaults: defaults)
+    }
+
+
+    private func prepareRecordingDirectory() {
+        guard let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) else {
+            recordRecordingError("Не удалось открыть папку записей App Group.")
+            return
+        }
+        let directory = container.appendingPathComponent("Recordings", isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.dateFormat = "yyyyMMdd-HHmmss"
+            let filename = "GTI-\(formatter.string(from: Date()))-\(UUID().uuidString.prefix(8)).mp4"
+            recordingURL = directory.appendingPathComponent(filename)
+            recordingStartedAt = Date().timeIntervalSince1970
+            assetWriter = nil
+            videoInput = nil
+        } catch {
+            recordRecordingError("Не удалось создать папку записей: \(error.localizedDescription)")
+        }
+    }
+
+    private func appendRecordingSample(_ sampleBuffer: CMSampleBuffer) {
+        guard let url = recordingURL,
+              let format = CMSampleBufferGetFormatDescription(sampleBuffer) else { return }
+        let dimensions = CMVideoFormatDescriptionGetDimensions(format)
+
+        if assetWriter == nil {
+            do {
+                let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
+                let input = AVAssetWriterInput(
+                    mediaType: .video,
+                    outputSettings: [
+                        AVVideoCodecKey: AVVideoCodecType.h264,
+                        AVVideoWidthKey: Int(dimensions.width),
+                        AVVideoHeightKey: Int(dimensions.height)
+                    ],
+                    sourceFormatHint: format
+                )
+                input.expectsMediaDataInRealTime = true
+                guard writer.canAdd(input) else {
+                    recordRecordingError("Не удалось подготовить видеокодек для записи.")
+                    return
+                }
+                writer.add(input)
+                guard writer.startWriting() else {
+                    recordRecordingError("Не удалось начать запись видео: \(writer.error?.localizedDescription ?? "ошибка")")
+                    return
+                }
+                writer.startSession(atSourceTime: CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
+                assetWriter = writer
+                videoInput = input
+                if let defaults = sharedDefaults() {
+                    defaults.set("recording", forKey: "gtiRecordingStatus")
+                    defaults.synchronize()
+                }
+            } catch {
+                recordRecordingError("Ошибка создания видео: \(error.localizedDescription)")
+                return
+            }
+        }
+
+        guard let input = videoInput, let writer = assetWriter,
+              writer.status == .writing, input.isReadyForMoreMediaData else { return }
+        if !input.append(sampleBuffer) {
+            recordRecordingError("Не удалось записать видеокадр: \(writer.error?.localizedDescription ?? "ошибка")")
+        }
+    }
+
+    private func finishRecording(defaults: UserDefaults) {
+        guard let writer = assetWriter, let input = videoInput, let url = recordingURL else {
+            if let url = recordingURL { try? FileManager.default.removeItem(at: url) }
+            defaults.set("failed", forKey: "gtiRecordingStatus")
+            defaults.set("Запись не содержит видеокадров и не была сохранена.", forKey: "gtiRecordingLastError")
+            defaults.set("stopped", forKey: "gtiBroadcastStatus")
+            defaults.set(false, forKey: "gtiTrackerEnabled")
+            defaults.synchronize()
+            return
+        }
+        input.markAsFinished()
+        writer.finishWriting { [weak self] in
+            guard let self else { return }
+            if writer.status == .completed,
+               let values = try? url.resourceValues(forKeys: [.fileSizeKey]),
+               let fileSize = values.fileSize,
+               fileSize > 0 {
+                var recordings = defaults.array(forKey: "gtiScreenRecordings") as? [[String: Any]] ?? []
+                recordings.removeAll { ($0["fileName"] as? String) == url.lastPathComponent }
+                recordings.append([
+                    "fileName": url.lastPathComponent,
+                    "createdAt": self.recordingStartedAt,
+                    "duration": max(0, Date().timeIntervalSince1970 - self.recordingStartedAt),
+                    "fileSize": fileSize
+                ])
+                defaults.set(recordings.sorted { ($0["createdAt"] as? Double ?? 0) > ($1["createdAt"] as? Double ?? 0) }, forKey: "gtiScreenRecordings")
+                defaults.set("saved", forKey: "gtiRecordingStatus")
+                defaults.set("", forKey: "gtiRecordingLastError")
+            } else {
+                let message = writer.error?.localizedDescription ?? "Видео не удалось завершить или файл пустой."
+                defaults.set(message, forKey: "gtiRecordingLastError")
+                defaults.set("failed", forKey: "gtiRecordingStatus")
+                defaults.set(message, forKey: "gtiBroadcastLastError")
+                try? FileManager.default.removeItem(at: url)
+            }
+            defaults.set("stopped", forKey: "gtiBroadcastStatus")
+            defaults.set(false, forKey: "gtiTrackerEnabled")
+            defaults.synchronize()
+            self.assetWriter = nil
+            self.videoInput = nil
+            self.recordingURL = nil
+        }
     }
 
     override func processSampleBuffer(_ sampleBuffer: CMSampleBuffer, with sampleBufferType: RPSampleBufferType) {
         guard sampleBufferType == .video else { return }
-        // Do not run OCR while the user has paused or stopped tracking.
-        guard sharedDefaults()?.bool(forKey: "gtiTrackerEnabled") == true else { return }
+        guard let defaults = sharedDefaults() else { return }
+        let videoNow = Date().timeIntervalSince1970
+        if videoNow - lastVideoFrameAt >= 1 {
+            defaults.set(videoNow, forKey: "gtiBroadcastLastVideoFrameAt")
+            lastVideoFrameAt = videoNow
+        }
+        if defaults.string(forKey: "gtiBroadcastStatus") == "starting" {
+            defaults.set("broadcasting", forKey: "gtiBroadcastStatus")
+        }
+        appendRecordingSample(sampleBuffer)
+        // Video recording continues independently; OCR is controlled by the Tracker switch.
+        guard defaults.bool(forKey: "gtiTrackerEnabled") else { return }
 
         let now = Date().timeIntervalSince1970
         // OCR at most once every 0.8 seconds to limit CPU and battery use.
@@ -101,15 +241,10 @@ final class SampleHandler: RPBroadcastSampleHandler {
             let averageConfidence = lineConfidences.isEmpty ? 0.0 :
                 lineConfidences.reduce(0.0, +) / Double(lineConfidences.count)
 
-            guard let defaults = sharedDefaults() else {
-                recordError("Нет доступа к общей папке приложения (App Group).")
-                return
-            }
-
-            defaults.set("broadcasting", forKey: "gtiBroadcastStatus")
             defaults.set(frameCount, forKey: "gtiBroadcastFrameCount")
             defaults.set(now, forKey: "gtiBroadcastLastFrameAt")
             defaults.set(text, forKey: "gtiBroadcastLatestOCRText")
+            defaults.set(averageConfidence, forKey: "gtiBroadcastLatestOCRConfidence")
             defaults.set("", forKey: "gtiBroadcastLastError")
             detectReports(in: text, defaults: defaults, capturedAt: now, confidence: averageConfidence, lineConfidences: lineConfidences)
 
@@ -292,7 +427,14 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     private func recordError(_ message: String) {
         guard let defaults = sharedDefaults() else { return }
-        defaults.set("error", forKey: "gtiBroadcastStatus")
+        defaults.set(message, forKey: "gtiBroadcastLastError")
+        defaults.synchronize()
+    }
+
+    private func recordRecordingError(_ message: String) {
+        guard let defaults = sharedDefaults() else { return }
+        defaults.set("failed", forKey: "gtiRecordingStatus")
+        defaults.set(message, forKey: "gtiRecordingLastError")
         defaults.set(message, forKey: "gtiBroadcastLastError")
         defaults.synchronize()
     }

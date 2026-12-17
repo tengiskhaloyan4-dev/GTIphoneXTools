@@ -1709,7 +1709,7 @@ input,textarea,select{background:#071417!important;border:1px solid rgba(0,240,2
  <div class="tool-row" onclick="openTool('admin')"><div class="tool-icon">🛡️</div><div class="tool-copy"><strong>Админ</strong><p>Админ-команды</p></div><div class="round-arrow">›</div></div>
  <div class="tool-row" onclick="openTool('famwar')"><div class="tool-icon">⚔️</div><div class="tool-copy"><strong>Fam-War</strong><p>Family War</p></div><div class="round-arrow">›</div></div>
  <div class="tool-row" onclick="openTool('teleport')"><div class="tool-icon">📍</div><div class="tool-copy"><strong>Телепорт</strong><p>Места и координаты</p></div><div class="round-arrow">›</div></div>
- <div class="tool-row" onclick="openTool('replies')"><div class="tool-icon">ϟ</div><div class="tool-copy"><strong>Быстрые ответы</strong><p>Готовые сообщения</p></div><div class="round-arrow">›</div></div>
+ <div class="tool-row" onclick="openTool('chattracker')"><div class="tool-icon">🎯</div><div class="tool-copy"><strong>Трекер</strong><p>Репорты и готовые ответы игрокам</p></div><div class="round-arrow">›</div></div>
  <div class="tool-row" onclick="openTool('keyboard')"><div class="tool-icon">🔤</div><div class="tool-copy"><strong>T9-клавиатура</strong><p>Отдельная клавиатура для iPhone</p></div><div class="round-arrow">›</div></div>
 </section>
 
@@ -1778,7 +1778,7 @@ input,textarea,select{background:#071417!important;border:1px solid rgba(0,240,2
  <div class="topbar"><div class="screen-title">Настройки</div></div>
  <div class="settings">
   <div class="setting"><span class="symbol">🔔</span><strong>Уведомления</strong><button id="notificationsSwitch" class="switch" onclick="toggleNotifications()"></button></div>
-  <div class="setting"><span class="symbol">🌙</span><strong>Тёмная тема</strong><button id="darkThemeSwitch" class="switch on" onclick="toggleDarkTheme()"></button></div><div class="setting"><span class="symbol">🟩</span><strong>Показать индикатор чат-трекера</strong><button id="chatTrackerSwitch" class="switch" onclick="toggleChatTracker()"></button></div><div class="setting" onclick="openTool(&quot;chattracker&quot;)"><span class="symbol">🎯</span><strong>Настроить чат-трекер</strong><span class="setting-value">›</span></div>
+  <div class="setting"><span class="symbol">🌙</span><strong>Тёмная тема</strong><button id="darkThemeSwitch" class="switch on" onclick="toggleDarkTheme()"></button></div><div class="setting"><span class="symbol">🟩</span><strong>Запись экрана + Chat Tracker</strong><button id="chatTrackerSwitch" class="switch" onclick="toggleChatTracker()"></button></div><div class="setting" onclick="openTool(&quot;chattracker&quot;)"><span class="symbol">🎯</span><strong>Настроить чат-трекер</strong><span class="setting-value">›</span></div>
   <div class="setting" onclick="openTool(&quot;keyboard&quot;)"><span class="symbol">🔄</span><strong>Синхронизировать клавиатуру</strong><span class="setting-value">›</span></div>
   <div class="setting" onclick="openTool(&quot;keyboardSize&quot;)"><span class="symbol">↕️</span><strong>Размер клавиатуры</strong><span class="setting-value" id="keyboardSizeValue">Средний ›</span></div>
   <div class="setting"><span class="symbol">👑</span><strong>Актуальный уровень администрации</strong><select id="adminLevelSelect" aria-label="Уровень администрации" onchange="saveAdminLevelSetting(this.value)" style="max-width:76px;padding:7px 8px"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></div>
@@ -1841,8 +1841,9 @@ const data={
  famwar:{title:'Fam-War',text:'21 готовая команда наказаний для Family War.',items:[]},
  punishment:{title:'Наказания',text:'Готовые команды бана, варна, джаила, мута и снятия наказаний. При выборе кнопки введи ID игрока.',items:[]},
  teleport:{title:'Телепорт',text:'Игровая карта. Нажми на нужную точку, чтобы выбрать место.',items:[]},
- replies:{title:'Быстрые ответы',text:'12 готовых ответов. При выборе кнопки введи ID игрока — команда /ans сформируется автоматически.',items:[]},
- chattracker:{title:'Чат-трекер',text:'Настройка индикатора репортов и отслеживаемого игрока.',items:[]},
+ replies:{title:'Ответы трекера',text:'Готовые ответы для обнаруженных репортов.',items:[]},
+ chattracker:{title:'Трекер',text:'Обнаруженные репорты, готовые ответы и настройки отслеживания.',items:[]},
+ recordings:{title:'Мои записи',text:'Сохранённые видео экрана из Chat Tracker.',items:[]},
  keyboard:{title:'Системная клавиатура',text:'Клавиатура является частью GTIphonexTools и устанавливается вместе с приложением одним IPA-файлом.',items:[]},
  keyboardSize:{title:'Размер клавиатуры',text:'Выбери высоту клавиатуры GTIphonexTools. Настройка применяется к системной клавиатуре после её повторного открытия.',items:[]}
 };
@@ -2277,7 +2278,8 @@ function openTool(id){
  content.appendChild(desc);
 
 
- if(id==='chattracker'){renderChatTrackerSettings(content);}
+ if(id==='chattracker'){renderChatTrackerSettings(content);renderCustomCommands('replies',content);}
+ if(id==='recordings'){renderScreenRecordings(content);}
 
  if(id==='keyboardSize'){
   const panel=document.createElement('div');panel.className='keyboard-guide';panel.style.marginTop='0';
@@ -2324,9 +2326,9 @@ function openTool(id){
   const hint=document.createElement('p');hint.style.cssText='font-size:12px;color:#c4b8ce;margin:10px 2px 2px';hint.textContent='Карта игры. Для точных координат каждой точки требуется калибровка карты.';map.appendChild(hint);
   content.appendChild(map);
  }
- if(['commands','admin','famwar','punishment','teleport','replies'].includes(id)){renderCustomCommands(id,content);}
+ if(['commands','admin','famwar','punishment','teleport'].includes(id)){renderCustomCommands(id,content);}
 
- if(id==='replies'){
+ if(id==='chattracker'){
   renderJsonImportPanel(content,'replies');
   const input=document.createElement('input');
   input.placeholder='Напиши свой быстрый ответ...';
@@ -2577,10 +2579,10 @@ async function saveCustomCommands(category,items){
 function renderCustomCommands(category,container){
  const section=document.createElement('div');section.className='command-section';
  const head=document.createElement('div');head.className='command-section-head';
- const title=document.createElement('strong');title.textContent=category==='replies'?'Готовые быстрые ответы':category==='punishment'?'Готовые наказания':category==='teleport'?'Точки телепорта':category==='famwar'?'Команды Fam-War':category==='admin'?'Админ-команды':category==='commands'?'Обычные команды':'Мои кнопки';
- const add=document.createElement('button');add.className='add-command';add.textContent='＋ Создать кнопку';add.onclick=()=>openCreateCommand(category);
+ const title=document.createElement('strong');title.textContent=category==='replies'?'Кнопки ответов Трекера':category==='punishment'?'Готовые наказания':category==='teleport'?'Точки телепорта':category==='famwar'?'Команды Fam-War':category==='admin'?'Админ-команды':category==='commands'?'Обычные команды':'Мои кнопки';
+ const add=document.createElement('button');add.className='add-command';add.textContent='＋ Создать кнопку';add.onclick=()=>openCreateCommand(category,list);
  head.append(title,add);section.appendChild(head);
- const list=document.createElement('div');list.id='customCommandsList';section.appendChild(list);container.appendChild(section);
+ const list=document.createElement('div');list.dataset.commandCategory=category;section.appendChild(list);container.appendChild(section);
  drawCustomCommands(category,list);
 }
 function drawCustomCommands(category,list){
@@ -2595,10 +2597,10 @@ function drawCustomCommands(category,list){
   const row=document.createElement('div');row.className='command-item';
   const main=document.createElement('button');main.className='command-item-main';
   const name=document.createElement('strong');name.textContent=item.name;
-  const preview=document.createElement('small');preview.textContent=item.template;
+  const preview=document.createElement('small');preview.textContent=item.template+(['admin','punishment','famwar'].includes(category)?' · доступно с '+(item.minlevel||1)+' уровня':'');
   main.append(name,preview);main.onclick=()=>openCommandForm(category,item);
   const edit=document.createElement('button');edit.className='command-edit';edit.textContent='✎';edit.setAttribute('aria-label','Редактировать кнопку');edit.title='Редактировать';
-  edit.onclick=()=>openEditCommand(category,item);
+  edit.onclick=()=>openEditCommand(category,item,list);
   const del=document.createElement('button');del.className='command-delete';del.textContent='×';del.setAttribute('aria-label','Удалить кнопку');
   del.onclick=async()=>{const synced=await saveCustomCommands(category,getCustomCommands(category).filter(x=>x.id!==item.id));drawCustomCommands(category,list);if(!synced)showMessage('Изменение сохранено в приложении, но передача в клавиатуру пока не подтверждена. Повтори синхронизацию в разделе «Клавиатура».')};
   row.append(main,edit,del);list.appendChild(row);
@@ -2614,15 +2616,22 @@ function modalField(box,labelText,placeholder,value='',multiline=false){
  const label=document.createElement('label');label.textContent=labelText;box.appendChild(label);
  const field=document.createElement(multiline?'textarea':'input');field.placeholder=placeholder;field.value=value;box.appendChild(field);return field;
 }
+function modalLevelField(box,value=1){
+ const label=document.createElement('label');label.textContent='Минимальный уровень администрации';box.appendChild(label);
+ const select=document.createElement('select');select.style.width='100%';select.style.margin='7px 0 12px';
+ for(let level=1;level<=5;level++){const option=document.createElement('option');option.value=String(level);option.textContent=level+' уровень';select.appendChild(option)}
+ select.value=String(Math.min(5,Math.max(1,Number(value)||1)));box.appendChild(select);return select;
+}
 function modalButtons(box,buttons){
  const wrap=document.createElement('div');wrap.className='modal-buttons';
  buttons.forEach(b=>{const el=document.createElement('button');el.textContent=b.text;if(b.primary)el.classList.add('primary-action');el.onclick=b.action;wrap.appendChild(el)});box.appendChild(wrap);
 }
-function openCreateCommand(category){
+function openCreateCommand(category,list=null){
  const box=showCommandModal('Создать свою кнопку','Укажи название и шаблон команды. Можно сохранить готовую команду или добавить переменные в фигурных скобках — они станут полями для заполнения. Например: /mute {id} {time} 2.1 ОП | {inicial}');
  const name=modalField(box,'Название кнопки','Например: Выдать мут');
  const template=modalField(box,'Шаблон команды','/mute {id} {time} 2.1 ОП | {inicial}','',true);
- const note=document.createElement('p');note.className='hint';note.style.marginTop='10px';note.textContent='Поддерживаются {id}, {time} и любые другие переменные. {inicial} необязателен: оставь поле пустым, чтобы не добавлять инициалы.';box.appendChild(note);
+ const levelSelect=['admin','punishment','famwar'].includes(category)?modalLevelField(box,1):null;
+ const note=document.createElement('p');note.className='hint';note.style.marginTop='10px';note.textContent='Поддерживаются {id}, {time} и любые другие переменные. {inicial} необязателен. Для Admin, Наказаний и Fam-War уровень доступа задаётся отдельно для каждой кнопки.';box.appendChild(note);
  const specLabel=document.createElement('label');specLabel.textContent='Зайти в спек после ответа?';box.appendChild(specLabel);
  const specChoice=document.createElement('div');specChoice.className='modal-buttons';
  let spectate=false;
@@ -2634,17 +2643,18 @@ function openCreateCommand(category){
  modalButtons(box,[{text:'Отмена',action:closeCommandModal},{text:'Сохранить кнопку',primary:true,action:async()=>{
   const n=name.value.trim(),t=template.value.trim();
   if(!n||!t)return showMessage('Заполни название и шаблон команды.');
-  const items=getCustomCommands(category);items.push({id:String(Date.now())+'-'+Math.random().toString(36).slice(2,7),name:n,template:t,spectate});
+  const items=getCustomCommands(category);items.push({id:String(Date.now())+'-'+Math.random().toString(36).slice(2,7),name:n,template:t,spectate,...(levelSelect?{minlevel:Number(levelSelect.value)}:{})});
   const synced=await saveCustomCommands(category,items);
   closeCommandModal();
-  const list=document.getElementById('customCommandsList');if(list)drawCustomCommands(category,list);
+  const targetList=list||document.querySelector('[data-command-category="'+category+'"]');if(targetList)drawCustomCommands(category,targetList);
   if(!synced)showMessage('Кнопка сохранена в приложении, но передача в клавиатуру не подтверждена. Открой раздел «Клавиатура» и нажми «Синхронизировать команды».');else showMessage('✓ Кнопка сохранена и передана клавиатуре.');
  }}]);
 }
-function openEditCommand(category,item){
+function openEditCommand(category,item,list=null){
  const box=showCommandModal('Редактировать кнопку','Измени название, шаблон или настройку перехода в режим наблюдения. Изменения автоматически появятся в клавиатуре.');
  const name=modalField(box,'Название кнопки','Название',item.name||'');
  const template=modalField(box,'Шаблон команды','Например: /mute {id} {time}',item.template||'',true);
+ const levelSelect=['admin','punishment','famwar'].includes(category)?modalLevelField(box,item.minlevel||1):null;
  const note=document.createElement('p');note.className='hint';note.style.marginTop='10px';note.textContent='Можно использовать переменные в фигурных скобках, например {id}, {time}, {inicial}. Можно также сохранить обычную команду без переменных.';box.appendChild(note);
  const specLabel=document.createElement('label');specLabel.textContent='Зайти в спек после ответа?';box.appendChild(specLabel);
  const specChoice=document.createElement('div');specChoice.className='modal-buttons';
@@ -2659,9 +2669,9 @@ function openEditCommand(category,item){
   {text:'Сохранить',primary:true,action:async()=>{
    const n=name.value.trim(),t=template.value.trim();
    if(!n||!t)return showMessage('Название и шаблон команды не могут быть пустыми.');
-   const updated=getCustomCommands(category).map(entry=>entry.id===item.id?{...entry,name:n,template:t,spectate}:entry);
+   const updated=getCustomCommands(category).map(entry=>entry.id===item.id?{...entry,name:n,template:t,spectate,...(levelSelect?{minlevel:Number(levelSelect.value)}:{})}:entry);
    const synced=await saveCustomCommands(category,updated);closeCommandModal();
-   const list=document.getElementById('customCommandsList');if(list)drawCustomCommands(category,list);
+   const targetList=list||document.querySelector('[data-command-category="'+category+'"]');if(targetList)drawCustomCommands(category,targetList);
    if(!synced)showMessage('Кнопка обновлена в приложении, но передача в клавиатуру не подтверждена. Открой раздел «Клавиатура» и нажми «Синхронизировать команды».');else showMessage('✓ Изменения сохранены и переданы клавиатуре.');
   }}
  ]);
@@ -2800,9 +2810,50 @@ async function applyLevel(){
 }
 
 
-const GTI_LANGUAGES=[['ru','Русский'],['en','English'],['de','Deutsch'],['fr','Français'],['es','Español'],['it','Italiano'],['pt','Português'],['nl','Nederlands'],['pl','Polski'],['uk','Українська'],['tr','Türkçe'],['ar','العربية'],['zh-CN','中文 (简体)'],['zh-TW','中文 (繁體)'],['ja','日本語'],['ko','한국어'],['hi','हिन्दी'],['bn','বাংলা'],['id','Bahasa Indonesia'],['ms','Bahasa Melayu'],['th','ไทย'],['vi','Tiếng Việt'],['sv','Svenska'],['no','Norsk'],['da','Dansk'],['fi','Suomi'],['el','Ελληνικά'],['cs','Čeština'],['sk','Slovenčina'],['hu','Magyar'],['ro','Română'],['bg','Български'],['sr','Српски'],['hr','Hrvatski'],['sl','Slovenščina'],['he','עברית'],['fa','فارسی'],['ur','اردو'],['sw','Kiswahili'],['af','Afrikaans'],['ca','Català'],['et','Eesti'],['lv','Latviešu'],['lt','Lietuvių'],['is','Íslenska'],['ga','Gaeilge'],['cy','Cymraeg'],['eu','Euskara'],['gl','Galego'],['az','Azərbaycanca'],['kk','Қазақша'],['uz','Oʻzbekcha'],['hy','Հայերեն'],['ka','ქართული'],['mk','Македонски'],['sq','Shqip'],['mt','Malti'],['fil','Filipino'],['ta','தமிழ்'],['te','తెలుగు'],['ml','മലയാളം'],['mr','मराठी'],['gu','ગુજરાતી'],['pa','ਪੰਜਾਬੀ'],['ne','नेपाली'],['si','සිංහල'],['my','မြန်မာ'],['km','ខ្មែរ'],['lo','ລາວ'],['mn','Монгол']];
-function applyLanguagePreference(){const code=localStorage.getItem('gtiLanguage')||'ru';const label=GTI_LANGUAGES.find(x=>x[0]===code)?.[1]||code;const value=document.getElementById('languageSettingValue');if(value)value.textContent=label+'　›';document.documentElement.lang=code;}
-function openLanguagePicker(){const box=showCommandModal('🌐 Язык приложения','Выбери язык интерфейса. Полные переводы для каждого языка будут добавляться отдельными пакетами.');const select=document.createElement('select');select.style.cssText='width:100%;margin-top:12px;padding:13px;border-radius:12px;background:#071619;color:#fff;border:1px solid #00f0df';GTI_LANGUAGES.forEach(([code,label])=>{const o=document.createElement('option');o.value=code;o.textContent=label;if(code===(localStorage.getItem('gtiLanguage')||'ru'))o.selected=true;select.appendChild(o)});box.appendChild(select);modalButtons(box,[{text:'Отмена',action:closeCommandModal},{text:'Сохранить',primary:true,action:()=>{localStorage.setItem('gtiLanguage',select.value);applyLanguagePreference();closeCommandModal();showMessage('Язык сохранён. Полный перевод выбранного языка будет доступен после добавления языкового пакета.')}}]);}
+const GTI_LANGUAGES=[['ru','Русский'],['en','English'],['de','Deutsch']];
+const GTI_TRANSLATIONS={
+ en:{
+  'Главная':'Home','Профиль':'Profile','Обновления':'Updates','Настройки':'Settings','Уведомления':'Notifications','Тёмная тема':'Dark theme','Показать индикатор чат-трекера':'Show Chat Tracker indicator','Настроить чат-трекер':'Configure Chat Tracker','Синхронизировать клавиатуру':'Sync keyboard','Размер клавиатуры':'Keyboard size','Актуальный уровень администрации':'Current admin level','Язык приложения':'App language','О приложении':'About','Проверить обновления':'Check for updates','Очистить данные':'Clear data','Выйти из аккаунта':'Log out','Обычные команды':'Ordinary commands','Администрация':'Administration','Наказания':'Punishments','Телепорт':'Teleport','Трекер':'Tracker','Системная клавиатура':'System keyboard','Мои записи':'My recordings','Сохранить настройки':'Save settings','Проверить распознавание':'Test recognition','Открыть мои записи':'Open my recordings','Включить запись экрана и Chat Tracker':'Start screen recording and Chat Tracker','Запись экрана и Chat Tracker используют одну системную трансляцию ReplayKit. После подтверждения iOS видео сохраняется в приложении, а OCR анализирует кадры параллельно.':'Screen recording and Chat Tracker use one ReplayKit broadcast. After iOS confirmation, video is saved in the app while OCR analyses frames.','Язык интерфейса применён.':'Interface language applied.'
+ },
+ de:{
+  'Главная':'Startseite','Профиль':'Profil','Обновления':'Updates','Настройки':'Einstellungen','Уведомления':'Mitteilungen','Тёмная тема':'Dunkles Design','Показать индикатор чат-трекера':'Chat-Tracker-Anzeige zeigen','Настроить чат-трекер':'Chat Tracker einstellen','Синхронизировать клавиатуру':'Tastatur synchronisieren','Размер клавиатуры':'Tastaturgröße','Актуальный уровень администрации':'Aktuelle Admin-Stufe','Язык приложения':'App-Sprache','О приложении':'Über die App','Проверить обновления':'Nach Updates suchen','Очистить данные':'Daten löschen','Выйти из аккаунта':'Abmelden','Обычные команды':'Normale Befehle','Администрация':'Administration','Наказания':'Strafen','Телепорт':'Teleport','Трекер':'Tracker','Системная клавиатура':'Systemtastatur','Мои записи':'Meine Aufnahmen','Сохранить настройки':'Einstellungen speichern','Проверить распознавание':'Erkennung testen','Открыть мои записи':'Meine Aufnahmen öffnen','Включить запись экрана и Chat Tracker':'Bildschirmaufnahme und Chat Tracker starten','Запись экрана и Chat Tracker используют одну системную трансляцию ReplayKit. После подтверждения iOS видео сохраняется в приложении, а OCR анализирует кадры параллельно.':'Bildschirmaufnahme und Chat Tracker verwenden denselben ReplayKit-Stream. Nach der iOS-Bestätigung wird das Video in der App gespeichert, während OCR die Bilder analysiert.','Язык интерфейса применён.':'App-Sprache wurde angewendet.'
+ }
+};
+const GTI_ORIGINAL_TEXT=new WeakMap();
+function translateAppText(root=document.body){
+ const code=localStorage.getItem('gtiLanguage')||'ru';
+ const dictionary=GTI_TRANSLATIONS[code]||{};
+ const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+ let node;
+ while((node=walker.nextNode())){
+  const parent=node.parentElement;
+  if(!parent||['SCRIPT','STYLE','TEXTAREA','INPUT'].includes(parent.tagName)||parent.closest('[data-no-translate]'))continue;
+  if(!GTI_ORIGINAL_TEXT.has(node))GTI_ORIGINAL_TEXT.set(node,node.nodeValue);
+  const original=GTI_ORIGINAL_TEXT.get(node);
+  const trimmed=original.trim();
+  if(!trimmed)continue;
+  const translated=dictionary[trimmed]||trimmed;
+  if(node.nodeValue!==original.replace(trimmed,translated))node.nodeValue=original.replace(trimmed,translated);
+ }
+}
+function applyLanguagePreference(){
+ const code=localStorage.getItem('gtiLanguage')||'ru';
+ const label=GTI_LANGUAGES.find(x=>x[0]===code)?.[1]||'Русский';
+ const value=document.getElementById('languageSettingValue');if(value)value.textContent=label+'　›';
+ document.documentElement.lang=code;
+ translateAppText();
+ if(!window.gtiTranslationObserver&&document.body){
+  window.gtiTranslationObserver=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===Node.ELEMENT_NODE)translateAppText(node);else if(node.nodeType===Node.TEXT_NODE)translateAppText(node.parentElement||document.body);})));
+  window.gtiTranslationObserver.observe(document.body,{childList:true,subtree:true});
+ }
+}
+function openLanguagePicker(){
+ const box=showCommandModal('🌐 Язык приложения','Выбери один из языков с готовым переводом интерфейса.');
+ const select=document.createElement('select');select.style.cssText='width:100%;margin-top:12px;padding:13px;border-radius:12px;background:#071619;color:#fff;border:1px solid #00f0df';
+ GTI_LANGUAGES.forEach(([code,label])=>{const o=document.createElement('option');o.value=code;o.textContent=label;if(code===(localStorage.getItem('gtiLanguage')||'ru'))o.selected=true;select.appendChild(o)});
+ box.appendChild(select);
+ modalButtons(box,[{text:'Отмена',action:closeCommandModal},{text:'Сохранить',primary:true,action:()=>{localStorage.setItem('gtiLanguage',select.value);applyLanguagePreference();closeCommandModal();showMessage('Язык интерфейса применён.');}}]);
+}
 function applyDarkTheme(enabled){document.body.classList.toggle('gti-light-theme',!enabled);localStorage.setItem('gtiDarkTheme',enabled?'1':'0');const sw=document.getElementById('darkThemeSwitch');if(sw)sw.classList.toggle('on',enabled);}
 function toggleDarkTheme(){applyDarkTheme(document.body.classList.contains('gti-light-theme'));}
 async function toggleNotifications(){const sw=document.getElementById('notificationsSwitch');if(localStorage.getItem('gtiNotifications')==='1'){localStorage.setItem('gtiNotifications','0');if(sw)sw.classList.remove('on');showMessage('Уведомления приложения выключены.');return;}try{const native=window.Capacitor?.Plugins?.SharedCommands;if(!native?.requestAppNotifications){showMessage('Системный модуль уведомлений недоступен в этой сборке.');return;}const result=await native.requestAppNotifications();const ok=result?.authorized===true;localStorage.setItem('gtiNotifications',ok?'1':'0');if(sw)sw.classList.toggle('on',ok);showMessage(ok?'Разрешение на уведомления выдано.':'Уведомления запрещены в настройках iPhone.');}catch(e){showMessage('Не удалось запросить разрешение уведомлений: '+(e.message||'ошибка'));}}

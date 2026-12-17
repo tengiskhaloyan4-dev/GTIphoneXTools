@@ -27,8 +27,49 @@ function resetTrackerDayIfNeeded(){const today=trackerToday();if(chatTrackerStat
 function saveChatTrackerConfig(){try{localStorage.setItem("gtiChatTrackerConfig",JSON.stringify(chatTrackerConfig));}catch(e){}}
 function saveChatTrackerStats(){try{localStorage.setItem("gtiChatTrackerStats",JSON.stringify(chatTrackerStats));}catch(e){}}
 function saveTrackerQueue(){try{localStorage.setItem("gtiTrackerReportQueue",JSON.stringify(trackerReportQueue));}catch(e){}}
-function updateChatTrackerSwitch(){const toggle=document.getElementById("chatTrackerSwitch");if(toggle)toggle.classList.toggle("on",!!chatTrackerConfig.enabled);}
-function toggleChatTracker(){chatTrackerConfig.enabled=!chatTrackerConfig.enabled;saveChatTrackerConfig();updateChatTrackerSwitch();renderChatTrackerWidget();}
+async function getTrackerBroadcastStatus(){
+ const native=window.Capacitor?.Plugins?.SharedCommands;
+ if(!native||typeof native.getBroadcastStatus!=="function")return {available:false,status:"unavailable",trackerEnabled:false,recordings:[]};
+ try{return await native.getBroadcastStatus();}catch(error){console.warn("Tracker status unavailable",error);return {available:false,status:"error",trackerEnabled:false,recordings:[],lastError:error?.message||""};}
+}
+async function refreshChatTrackerRuntime(){
+ const status=await getTrackerBroadcastStatus();
+ if(status.startRequested && status.status!=="broadcasting" && document.visibilityState==="visible" && !window.gtiStartPickerPending){
+  window.gtiStartPickerPending=true;
+  const native=window.Capacitor?.Plugins?.SharedCommands;
+  if(native?.showBroadcastPicker){native.showBroadcastPicker().catch(error=>console.warn("Could not present screen broadcast picker",error)).finally(()=>{window.gtiStartPickerPending=false;});}
+ }
+ const live=status.status==="broadcasting";
+ chatTrackerConfig.enabled=!!(live&&status.trackerEnabled);
+ const toggle=document.getElementById("chatTrackerSwitch");
+ if(toggle)toggle.classList.toggle("on",chatTrackerConfig.enabled);
+ const label=document.getElementById("trackerRuntimeStatus");
+ if(label){
+  const messages={broadcasting:status.recordingStatus==="failed"?"⚠ ТРЕКЕР РАБОТАЕТ · ВИДЕО НЕ СОХРАНЯЕТСЯ":(status.trackerEnabled?(status.recordingStatus==="recording"?"● ЗАПИСЬ И ТРЕКЕР РАБОТАЮТ":"◌ ТРЕКЕР РАБОТАЕТ · ЗАПИСЬ ЗАПУСКАЕТСЯ"):"● ЗАПИСЬ РАБОТАЕТ · OCR ВЫКЛЮЧЕН"),paused:"Ⅱ ТРАНСЛЯЦИЯ ПРИОСТАНОВЛЕНА",stopped:"○ ВЫКЛЮЧЕНО",stale:"○ ТРАНСЛЯЦИЯ НЕАКТИВНА",starting:"◌ ЗАПУСК",stopping:"◌ ОСТАНОВКА",error:"⚠ ОШИБКА",unavailable:"Модуль недоступен"};
+  label.textContent=messages[status.status]||"○ ОЖИДАНИЕ ЗАПУСКА";
+  if(status.recordingStatus==="failed"&&status.recordingLastError)label.title=status.recordingLastError;
+  label.dataset.state=status.status||"unknown";
+ }
+ renderChatTrackerWidget();
+ return status;
+}
+function updateChatTrackerSwitch(){refreshChatTrackerRuntime();}
+async function toggleChatTracker(){
+ const native=window.Capacitor?.Plugins?.SharedCommands;
+ if(!native){showMessage("Системный модуль записи недоступен. Установи актуальную IPA.");return;}
+ const status=await getTrackerBroadcastStatus();
+ try{
+  if(status.status==="broadcasting"){
+   const enabled=!status.trackerEnabled;
+   await native.setTrackerEnabled({enabled});
+   await refreshChatTrackerRuntime();
+   showMessage(enabled?"Распознавание Chat Tracker включено. Запись экрана продолжается.":"Распознавание Chat Tracker выключено. Запись экрана продолжится.");
+   return;
+  }
+  await native.showBroadcastPicker();
+  showMessage("Подтверди трансляцию экрана в системном окне iOS. После запуска Tracker включится автоматически.");
+ }catch(error){showMessage("Не удалось управлять записью: "+(error?.message||"ошибка"));}
+}
 function escapeTrackerValue(value){return String(value||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function syncTrackerReportToKeyboard(){
  const report=trackerReportQueue.find(x=>!x.dismissed)||null;
@@ -39,7 +80,7 @@ function syncTrackerReportToKeyboard(){
 }
 function renderChatTrackerWidget(){
  const widget=document.getElementById("chatTrackerWidget");if(!widget)return;
- widget.classList.toggle("show",!!chatTrackerConfig.enabled);
+ widget.classList.toggle("show",!!chatTrackerConfig.enabled && localStorage.getItem("gtiTrackerVisible")!=="0");
  widget.style.width=({small:"145px",medium:"190px",large:"230px"})[chatTrackerConfig.widget.size]||"190px";
  widget.style.opacity=String(chatTrackerConfig.widget.opacity||0.94);
  const runtime=window.GTIChatTracker;
@@ -99,26 +140,56 @@ function dismissTrackerReport(id){
  trackerReportQueue=trackerReportQueue.map(x=>x.id===String(id)?{...x,dismissed:true}:x);
  saveTrackerQueue();syncTrackerReportToKeyboard();renderChatTrackerWidget();
 }
+function formatRecordingDuration(value){const seconds=Math.max(0,Math.floor(Number(value)||0));return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");}
+function formatRecordingSize(value){const bytes=Math.max(0,Number(value)||0);return bytes>=1024*1024?(bytes/1024/1024).toFixed(1)+" МБ":Math.max(1,Math.round(bytes/1024))+" КБ";}
+async function renderScreenRecordings(container){
+ container.innerHTML="";
+ const title=document.createElement("h3");title.textContent="🎬 Мои записи";title.style.cssText="margin:0 0 12px;color:#eaffff";container.appendChild(title);
+ const native=window.Capacitor?.Plugins?.SharedCommands;
+ if(!native?.getBroadcastStatus){const empty=document.createElement("p");empty.textContent="Архив записей доступен в iOS-сборке GTIphoneXTools.";container.appendChild(empty);return;}
+ const status=await getTrackerBroadcastStatus();
+ const recordings=Array.isArray(status.recordings)?status.recordings:[];
+ if(!recordings.length){const empty=document.createElement("div");empty.className="feed-empty";empty.textContent="Записей пока нет. Включи запись экрана в Chat Tracker — готовые видео появятся здесь.";container.appendChild(empty);return;}
+ recordings.sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0));
+ recordings.forEach(record=>{
+  const card=document.createElement("div");card.className="feed-card";
+  const date=document.createElement("strong");date.textContent=new Date((Number(record.createdAt)||0)*1000).toLocaleString();card.appendChild(date);
+  const meta=document.createElement("p");meta.textContent="Длительность: "+formatRecordingDuration(record.duration)+" · Размер: "+formatRecordingSize(record.fileSize);card.appendChild(meta);
+  const actions=document.createElement("div");actions.className="feed-actions";
+  const share=document.createElement("button");share.textContent="Скачать / Поделиться";share.onclick=async()=>{try{await native.shareRecording({fileName:record.fileName});}catch(e){showMessage("Не удалось открыть видео: "+(e.message||"ошибка"));}};
+  const remove=document.createElement("button");remove.textContent="Удалить";remove.onclick=async()=>{if(!confirm("Удалить эту запись?"))return;try{await native.deleteRecording({fileName:record.fileName});renderScreenRecordings(container);}catch(e){showMessage("Не удалось удалить запись: "+(e.message||"ошибка"));}};
+  actions.append(share,remove);card.appendChild(actions);container.appendChild(card);
+ });
+}
+async function testTrackerRecognition(){
+ const status=await getTrackerBroadcastStatus();
+ if(status.status!=="broadcasting"){showMessage("Тест не запущен: сначала включи запись экрана и подтверди трансляцию iOS.");return;}
+ if(!status.trackerEnabled){showMessage("Запись экрана работает, но распознавание Chat Tracker выключено. Включи переключатель «Запись экрана + Chat Tracker».");return;}
+ if(Number(status.lastVideoFrameAt||0)<=0){showMessage("Трансляция включена, но видеокадры ещё не поступили. Вернись в Grand Mobile и подожди пару секунд.");return;}
+ const text=String(status.latestOCRText||"").trim();
+ const confidence=Number(status.latestOCRConfidence||0);
+ if(!text){showMessage("Кадры поступают, но текст не распознан. Открой в Grand Mobile раздел «Репорт» и покажи сообщение на экране.");return;}
+ if(status.recordingStatus==="failed"&&status.recordingLastError){showMessage("OCR получает экран, но сохранение видео не работает: "+status.recordingLastError);return;}
+ if(confidence<0.45){showMessage("Текст получен, но уверенность распознавания низкая ("+Math.round(confidence*100)+"%). Проверь чёткость текста и масштаб чата.\n\n"+text.slice(0,500));return;}
+ const hasReport=/[A-Za-zА-Яа-яЁё0-9_]{2,24}\s*\[\s*\d{1,12}\s*\]\s*[:：]/.test(text);
+ showMessage((hasReport?"Тест пройден: найден формат репорта.":"Тест пройден: экран и текст распознаются. Для проверки репортов открой реальное сообщение в разделе «Репорт».")+"\nУверенность: "+Math.round(confidence*100)+"%\n\n"+text.slice(0,700));
+}
 function renderChatTrackerSettings(container){
- resetTrackerDayIfNeeded();const panel=document.createElement("div");panel.className="tracker-setting-panel";
- const intro=document.createElement("p");intro.style.cssText="font-size:12px;color:#cdebd9;line-height:1.5";
- intro.textContent="Распознаёт репорт вида: «Пришло новый репорт от игрока (456): помогите я застряла!», извлекает ID и текст, подбирает ответ и передаёт репорт в системную клавиатуру.";
- panel.appendChild(intro);
- const mode=document.createElement("div");mode.style.cssText="padding:12px;border:1px solid #35d98155;border-radius:12px;margin-top:12px;line-height:1.5;font-size:12px";
- mode.innerHTML="<b>Подключение игрового чата</b><br>Сейчас можно распознавать вставленный текст. Автоматическое чтение экрана Grand Mobile ещё не подключено: для него требуется ReplayKit Broadcast Extension, запуск трансляции пользователем и OCR.";
- panel.appendChild(mode);
- const sizeLabel=document.createElement("label");sizeLabel.textContent="Размер индикатора";panel.appendChild(sizeLabel);
- const size=document.createElement("select");[["small","Маленький"],["medium","Средний"],["large","Большой"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;size.appendChild(o);});size.value=chatTrackerConfig.widget.size||"medium";panel.appendChild(size);
- const opacityLabel=document.createElement("label");opacityLabel.textContent="Прозрачность индикатора";panel.appendChild(opacityLabel);
- const opacity=document.createElement("input");opacity.type="range";opacity.min="0.45";opacity.max="1";opacity.step="0.05";opacity.value=String(chatTrackerConfig.widget.opacity||0.94);panel.appendChild(opacity);
+ const panel=document.createElement("div");panel.className="tracker-setting-panel";
+ const intro=document.createElement("p");intro.style.cssText="font-size:12px;color:#cdebd9;line-height:1.5";intro.textContent="Запись экрана и Chat Tracker используют одну системную трансляцию ReplayKit. После подтверждения iOS видео сохраняется в приложении, а OCR анализирует кадры параллельно.";panel.appendChild(intro);
+ const statusBox=document.createElement("div");statusBox.id="trackerRuntimeStatus";statusBox.style.cssText="padding:12px;border:1px solid #35d98188;border-radius:12px;margin:10px 0;color:#9dffca;font-weight:800;text-align:center";statusBox.textContent="Проверяем состояние трансляции…";panel.appendChild(statusBox);
+ const start=document.createElement("button");start.className="tracker-save";start.textContent="● Включить запись экрана и Chat Tracker";start.onclick=()=>toggleChatTracker();panel.appendChild(start);
+ const test=document.createElement("button");test.className="tracker-save";test.style.marginTop="8px";test.textContent="Проверить распознавание";test.onclick=()=>testTrackerRecognition();panel.appendChild(test);
+ const library=document.createElement("button");library.className="tracker-save";library.style.marginTop="8px";library.textContent="🎬 Открыть мои записи";library.onclick=()=>openTool("recordings");panel.appendChild(library);
+ const note=document.createElement("p");note.style.cssText="font-size:11px;color:#b8c8bf;line-height:1.5;margin-top:12px";note.textContent="Для начала iOS попросит подтвердить трансляцию. Пока трансляция работает, видео записывается, а Chat Tracker распознаёт игровой чат. Останови трансляцию через системный индикатор iOS — видео появится в разделе «Мои записи».";panel.appendChild(note);
  const stats=document.createElement("div");stats.style.cssText="padding:12px;margin-top:14px;border:1px solid #35d98155;border-radius:12px;line-height:1.9;font-size:13px";
  const updateStats=()=>{stats.innerHTML="<b>Статистика за сегодня</b><br>Найдено репортов: <b>"+trackerReportQueue.filter(x=>!x.dismissed).length+"</b><br>Выданных наказаний: <b>"+chatTrackerStats.punishments+"</b><br>Принятых форм: <b>"+chatTrackerStats.forms+"</b>";};updateStats();panel.appendChild(stats);
- const inputLabel=document.createElement("label");inputLabel.textContent="Текст игрового чата для распознавания";panel.appendChild(inputLabel);
- const transcript=document.createElement("textarea");transcript.rows=5;transcript.placeholder="Пришло новый репорт от игрока (456): помогите я застряла!";transcript.style.cssText="width:100%;padding:12px;border-radius:10px;background:#080f0c;border:1px solid #35b97888;color:white;font:inherit";panel.appendChild(transcript);
- const parse=document.createElement("button");parse.className="tracker-save";parse.textContent="Распознать сообщения";parse.onclick=()=>{const result=processTrackerTranscript(transcript.value);updateStats();showMessage("Проверено строк: "+result.lines+". Новых репортов: "+result.added+". Открой клавиатуру GTIphonexTools.");};panel.appendChild(parse);
+ const inputLabel=document.createElement("label");inputLabel.textContent="Ручная проверка текста (не заменяет проверку живого экрана)";panel.appendChild(inputLabel);
+ const transcript=document.createElement("textarea");transcript.rows=4;transcript.placeholder="Ivan_Ivanov[512] : помогите";transcript.style.cssText="width:100%;padding:12px;border-radius:10px;background:#080f0c;border:1px solid #35b97888;color:white;font:inherit";panel.appendChild(transcript);
+ const parse=document.createElement("button");parse.className="tracker-save";parse.textContent="Проверить формат репорта";parse.onclick=()=>{const result=processTrackerTranscript(transcript.value);updateStats();showMessage("Проверено строк: "+result.lines+". Новых репортов: "+result.added+".");};panel.appendChild(parse);
  const queue=document.createElement("div");queue.style.cssText="margin-top:12px;font-size:12px;line-height:1.6";queue.textContent="В очереди: "+trackerReportQueue.filter(x=>!x.dismissed).length+" репортов";panel.appendChild(queue);
- const save=document.createElement("button");save.className="tracker-save";save.style.marginTop="8px";save.textContent="Сохранить настройки";save.onclick=()=>{chatTrackerConfig.widget.size=size.value;chatTrackerConfig.widget.opacity=Number(opacity.value);saveChatTrackerConfig();renderChatTrackerWidget();showMessage("Настройки сохранены.");};panel.appendChild(save);
- const note=document.createElement("p");note.style.cssText="font-size:11px;color:#b8c8bf;line-height:1.5;margin-top:12px";note.textContent="Клавиатура подставляет ID в /ans и /sp. Команды вставляются в поле ввода — отправить их нужно вручную. Живое распознавание экрана пока не работает.";panel.appendChild(note);
- container.appendChild(panel);
+ container.appendChild(panel);refreshChatTrackerRuntime();
 }
 loadChatTrackerConfig();
+refreshChatTrackerRuntime();
+setInterval(refreshChatTrackerRuntime,2000);

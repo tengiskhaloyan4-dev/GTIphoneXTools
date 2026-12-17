@@ -285,10 +285,6 @@ final class KeyboardViewController: UIInputViewController {
         present(alert, animated: true)
     }
 
-    private func insertTrackerCommand(_ command: String) {
-        textDocumentProxy.insertText(command)
-    }
-
     private func savedObject() -> [String: [[String: Any]]] {
         guard let raw = UserDefaults(suiteName: appGroup)?
                 .string(forKey: "commands"),

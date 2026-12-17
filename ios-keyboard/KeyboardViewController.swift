@@ -27,8 +27,7 @@ final class KeyboardViewController: UIInputViewController {
         ("Наказания", "punishment"),
         ("Fam-War", "famwar"),
         ("Teleport", "teleport"),
-        ("Трекер", "tracker"),
-        ("Быстрый ответ", "replies")
+        ("Трекер", "tracker")
     ]
 
     private var selectedCategory = "commands"
@@ -312,7 +311,11 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func savedCommands() -> [[String: Any]] {
-        return savedObject()[selectedCategory] ?? []
+        // Quick replies now live inside Tracker and are only shown when
+        // there is a real unanswered report. Keep the shared JSON key
+        // "replies" for backward compatibility with saved user data.
+        let storageKey = selectedCategory == "tracker" ? "replies" : selectedCategory
+        return savedObject()[storageKey] ?? []
     }
 
     private func buildKeyboard() {
@@ -530,15 +533,6 @@ final class KeyboardViewController: UIInputViewController {
                 answer.heightAnchor.constraint(equalToConstant: 34).isActive = true
                 stack.addArrangedSubview(answer)
 
-                let replies = makeKey("Открыть быстрые ответы →", special: true) { [weak self] in
-                    guard let self else { return }
-                    self.selectedCategory = "replies"
-                    self.buildKeyboard()
-                }
-                replies.titleLabel?.font = .systemFont(ofSize: 11, weight: .bold)
-                replies.heightAnchor.constraint(equalToConstant: 29).isActive = true
-                stack.addArrangedSubview(replies)
-
                 let note = UILabel()
                 note.text = "Команда только вставляется в поле чата. Отправь её вручную."
                 note.textColor = UIColor(white: 0.72, alpha: 1)
@@ -561,39 +555,6 @@ final class KeyboardViewController: UIInputViewController {
             }
             // Continue building the normal letter/number rows below so the
             // Tracker tab remains a usable keyboard, not just a report panel.
-        }
-
-        if selectedCategory == "replies" {
-            if let report = trackerReport,
-               let playerID = report["id"] as? String,
-               let reportText = report["text"] as? String,
-               let nickname = report["nickname"] as? String,
-               Int(playerID).map({ $0 > 0 }) == true,
-               !reportText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                let banner = UILabel()
-                banner.numberOfLines = 2
-                banner.text = "[🟢 активный репорт]: \(nickname) \(playerID) : \(reportText)"
-                banner.textColor = .white
-                banner.font = .systemFont(ofSize: 11, weight: .semibold)
-                banner.backgroundColor = UIColor(red: 0.08, green: 0.48, blue: 0.25, alpha: 1)
-                banner.layer.cornerRadius = 7
-                banner.clipsToBounds = true
-                banner.textAlignment = .center
-                stack.addArrangedSubview(banner)
-
-                // Do not render preset answer text or a static /sp command here.
-                // The report itself remains visible; replies are chosen from saved buttons below.
-            } else {
-                let empty = UILabel()
-                empty.text = "[🔴 нет активных репортов]"
-                empty.textColor = .white
-                empty.font = .systemFont(ofSize: 11, weight: .bold)
-                empty.textAlignment = .center
-                empty.backgroundColor = UIColor(red: 0.48, green: 0.08, blue: 0.12, alpha: 1)
-                empty.layer.cornerRadius = 7
-                empty.clipsToBounds = true
-                stack.addArrangedSubview(empty)
-            }
         }
 
         let fields = UIStackView()
@@ -674,7 +635,7 @@ final class KeyboardViewController: UIInputViewController {
 
         // Quick-reply buttons must remain hidden until a report is detected.
         // Other keyboard categories continue to show their saved commands.
-        if selectedCategory != "replies" && selectedCategory != "tracker" || (selectedCategory == "replies" && trackerReport != nil) {
+        if selectedCategory != "tracker" || trackerReport != nil {
             for item in savedCommands() {
                 let name = item["name"] as? String ?? "Кнопка"
                 let button = makeKey(name, special: true) { [weak self] in
@@ -690,7 +651,7 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
 
-        if (selectedCategory != "replies" && selectedCategory != "tracker" || (selectedCategory == "replies" && trackerReport != nil)),
+        if (selectedCategory != "tracker" || trackerReport != nil),
            let playerID = pendingSpectateID {
             let spec = makeKey("/sp \(playerID)", special: true) { [weak self] in
                 guard let self else { return }
@@ -701,7 +662,7 @@ final class KeyboardViewController: UIInputViewController {
             addCommandButton(spec)
         }
 
-        if commandCount == 0 && selectedCategory != "replies" && selectedCategory != "tracker" {
+        if commandCount == 0 && selectedCategory != "tracker" {
             let hint = UILabel()
             hint.text = "Нет кнопок в этой категории"
             hint.textColor = UIColor(white: 0.68, alpha: 1)

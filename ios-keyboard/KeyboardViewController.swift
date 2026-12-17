@@ -1228,7 +1228,10 @@ final class KeyboardViewController: UIInputViewController {
             )
         }
 
-        let wantsSpec = item["spectate"] as? Bool ?? false
+        // After any Tracker reply is inserted, expose the /sp button for
+        // that same report ID. iOS does not let a keyboard extension press
+        // the game's Send button, so the admin sends the reply, then taps /sp.
+        let wantsSpec = selectedCategory == "tracker" || (item["spectate"] as? Bool ?? false)
 
         if wantsSpec && !smartFields.contains(
             where: { $0.key.lowercased() == "id" }

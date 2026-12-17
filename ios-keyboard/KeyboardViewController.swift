@@ -354,7 +354,7 @@ final class KeyboardViewController: UIInputViewController {
             $0.removeFromSuperview()
         }
 
-        // Keep the brand/REC control and category tabs fixed in place.
+        // Keep the brand and category tabs fixed in place.
         // The content below scrolls inside the 225 px keyboard so Tracker and
         // Teleport controls are not clipped by their taller panels.
         let rootStack = UIStackView()
@@ -1217,7 +1217,7 @@ final class KeyboardViewController: UIInputViewController {
                 || ["inicial", "initial"].contains(lower)
 
             if lower == "id",
-               (selectedCategory == "tracker" || selectedCategory == "replies"),
+               selectedCategory == "tracker",
                let reportID = trackerReport?["id"] as? String,
                Int(reportID).map({ $0 > 0 }) == true {
                 // In Tracker, bind the detected report ID automatically so

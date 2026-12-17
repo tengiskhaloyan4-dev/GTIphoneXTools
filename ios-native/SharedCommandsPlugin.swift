@@ -189,6 +189,8 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
                 "latestOCRConfidence": 0,
                 "lastError": "",
                 "trackerEnabled": false,
+                "recordingStatus": "unavailable",
+                "recordingLastError": "",
                 "recordings": [],
                 "events": []
             ])
@@ -209,6 +211,8 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             "latestOCRConfidence": defaults.double(forKey: "gtiBroadcastLatestOCRConfidence"),
             "lastError": defaults.string(forKey: "gtiBroadcastLastError") ?? "",
             "trackerEnabled": defaults.bool(forKey: "gtiTrackerEnabled") && effectiveStatus == "broadcasting",
+            "recordingStatus": defaults.string(forKey: "gtiRecordingStatus") ?? "waiting",
+            "recordingLastError": defaults.string(forKey: "gtiRecordingLastError") ?? "",
             "startRequested": defaults.bool(forKey: "gtiBroadcastStartRequested"),
             "recordings": defaults.array(forKey: "gtiScreenRecordings") as? [[String: Any]] ?? [],
             "events": events,

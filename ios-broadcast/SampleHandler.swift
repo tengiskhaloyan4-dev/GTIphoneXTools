@@ -386,11 +386,21 @@ final class SampleHandler: RPBroadcastSampleHandler {
             let nickname = report["nickname"] as? String ?? ""
             let body = (report["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let key = "\(id)|\(nickname.lowercased())"
-            if let previous = reportStability[key], previous.text == body {
-                let hits = previous.hits + 1
-                reportStability[key] = (body, hits, previous.stableSince)
-                if hits >= 4 && capturedAt - previous.stableSince >= 1.0 {
-                    stableReports.append(report)
+            if let previous = reportStability[key] {
+                // OCR text may grow while Vision finishes reading the same line.
+                // Keep the longest prefix-compatible version instead of resetting
+                // the stability counter on every small OCR improvement.
+                if body == previous.text || body.hasPrefix(previous.text) || previous.text.hasPrefix(body) {
+                    let bestBody = body.count >= previous.text.count ? body : previous.text
+                    let hits = previous.hits + 1
+                    reportStability[key] = (bestBody, hits, previous.stableSince)
+                    if hits >= 3 && capturedAt - previous.stableSince >= 0.55 {
+                        var stableReport = report
+                        stableReport["text"] = bestBody
+                        stableReports.append(stableReport)
+                    }
+                } else {
+                    reportStability[key] = (body, 1, capturedAt)
                 }
             } else {
                 reportStability[key] = (body, 1, capturedAt)
@@ -410,6 +420,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             )
         })
         var newReports: [[String: Any]] = []
+        var queueChanged = false
         for report in parsedReports {
             let id = report["id"] as? String ?? ""
             let nickname = report["nickname"] as? String ?? ""
@@ -428,6 +439,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 queue[existingIndex]["text"] = body
                 queue[existingIndex]["confidence"] = report["confidence"]
                 knownHashes.insert(hash)
+                queueChanged = true
                 continue
             }
             let identity = reportIdentity(id: id, nickname: nickname)
@@ -438,27 +450,30 @@ final class SampleHandler: RPBroadcastSampleHandler {
             item["status"] = "unanswered"
             queue.append(item)
             newReports.append(item)
+            queueChanged = true
         }
 
-        queue.sort {
-            let leftSkipped = ($0["skippedAt"] as? Double) ?? 0
-            let rightSkipped = ($1["skippedAt"] as? Double) ?? 0
-            if (leftSkipped > 0) != (rightSkipped > 0) { return leftSkipped == 0 }
-            return ($0["createdAt"] as? Double ?? 0) < ($1["createdAt"] as? Double ?? 0)
+        if queueChanged {
+            queue.sort {
+                let leftSkipped = ($0["skippedAt"] as? Double) ?? 0
+                let rightSkipped = ($1["skippedAt"] as? Double) ?? 0
+                if (leftSkipped > 0) != (rightSkipped > 0) { return leftSkipped == 0 }
+                return ($0["createdAt"] as? Double ?? 0) < ($1["createdAt"] as? Double ?? 0)
+            }
+            let activeQueue = queue.filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }
+            if let active = activeQueue.first,
+               let data = try? JSONSerialization.data(withJSONObject: active),
+               let json = String(data: data, encoding: .utf8) {
+                defaults.set(json, forKey: "gtiTrackerActiveReport")
+                defaults.set(json, forKey: "trackerReport")
+                defaults.set(capturedAt, forKey: "gtiTrackerActiveReportUpdatedAt")
+            }
+            defaults.set(queue, forKey: "gtiTrackerNativeQueue")
+            // Bump the same App Group version used by commands and Level only
+            // when a report is actually added or its OCR text is upgraded.
+            defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
+            defaults.synchronize()
         }
-        let activeQueue = queue.filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }
-        if let active = activeQueue.first,
-           let data = try? JSONSerialization.data(withJSONObject: active),
-           let json = String(data: data, encoding: .utf8) {
-            defaults.set(json, forKey: "gtiTrackerActiveReport")
-            defaults.set(json, forKey: "trackerReport")
-            defaults.set(capturedAt, forKey: "gtiTrackerActiveReportUpdatedAt")
-        }
-        defaults.set(queue, forKey: "gtiTrackerNativeQueue")
-        // ReplayKit writes directly to App Group, so it advances the same
-        // version/ack handshake used by app-saved keyboard commands and Level.
-        defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
-        defaults.synchronize()
 
         guard defaults.bool(forKey: "gtiTrackerNotificationsEnabled") else { return }
         var recent = defaults.dictionary(forKey: "gtiTrackerNotifiedReports") as? [String: TimeInterval] ?? [:]

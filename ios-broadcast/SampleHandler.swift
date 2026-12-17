@@ -51,6 +51,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
         lastVideoFrameAt = 0
         guard let defaults = sharedDefaults() else { return }
         defaults.set("starting", forKey: "gtiBroadcastStatus")
+        defaults.set("starting", forKey: "gtiRecordingStatus")
+        defaults.set("", forKey: "gtiRecordingLastError")
         defaults.set(true, forKey: "gtiTrackerEnabled")
         defaults.set(Date().timeIntervalSince1970, forKey: "gtiBroadcastStartedAt")
         defaults.set(0, forKey: "gtiBroadcastFrameCount")
@@ -88,7 +90,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     private func prepareRecordingDirectory() {
         guard let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) else {
-            recordError("Не удалось открыть папку записей App Group.")
+            recordRecordingError("Не удалось открыть папку записей App Group.")
             return
         }
         let directory = container.appendingPathComponent("Recordings", isDirectory: true)
@@ -103,7 +105,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             assetWriter = nil
             videoInput = nil
         } catch {
-            recordError("Не удалось создать папку записей: \(error.localizedDescription)")
+            recordRecordingError("Не удалось создать папку записей: \(error.localizedDescription)")
         }
     }
 
@@ -126,23 +128,23 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 )
                 input.expectsMediaDataInRealTime = true
                 guard writer.canAdd(input) else {
-                    recordError("Не удалось подготовить видеокодек для записи.")
+                    recordRecordingError("Не удалось подготовить видеокодек для записи.")
                     return
                 }
                 writer.add(input)
                 guard writer.startWriting() else {
-                    recordError("Не удалось начать запись видео: \(writer.error?.localizedDescription ?? "ошибка")")
+                    recordRecordingError("Не удалось начать запись видео: \(writer.error?.localizedDescription ?? "ошибка")")
                     return
                 }
                 writer.startSession(atSourceTime: CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
                 assetWriter = writer
                 videoInput = input
                 if let defaults = sharedDefaults() {
-                    defaults.set("broadcasting", forKey: "gtiBroadcastStatus")
+                    defaults.set("recording", forKey: "gtiRecordingStatus")
                     defaults.synchronize()
                 }
             } catch {
-                recordError("Ошибка создания видео: \(error.localizedDescription)")
+                recordRecordingError("Ошибка создания видео: \(error.localizedDescription)")
                 return
             }
         }
@@ -150,32 +152,43 @@ final class SampleHandler: RPBroadcastSampleHandler {
         guard let input = videoInput, let writer = assetWriter,
               writer.status == .writing, input.isReadyForMoreMediaData else { return }
         if !input.append(sampleBuffer) {
-            recordError("Не удалось записать видеокадр: \(writer.error?.localizedDescription ?? "ошибка")")
+            recordRecordingError("Не удалось записать видеокадр: \(writer.error?.localizedDescription ?? "ошибка")")
         }
     }
 
     private func finishRecording(defaults: UserDefaults) {
         guard let writer = assetWriter, let input = videoInput, let url = recordingURL else {
+            if let url = recordingURL { try? FileManager.default.removeItem(at: url) }
+            defaults.set("failed", forKey: "gtiRecordingStatus")
+            defaults.set("Запись не содержит видеокадров и не была сохранена.", forKey: "gtiRecordingLastError")
             defaults.set("stopped", forKey: "gtiBroadcastStatus")
+            defaults.set(false, forKey: "gtiTrackerEnabled")
             defaults.synchronize()
             return
         }
         input.markAsFinished()
         writer.finishWriting { [weak self] in
             guard let self else { return }
-            if writer.status == .completed {
-                let values = try? url.resourceValues(forKeys: [.fileSizeKey, .creationDateKey])
+            if writer.status == .completed,
+               let values = try? url.resourceValues(forKeys: [.fileSizeKey]),
+               let fileSize = values.fileSize,
+               fileSize > 0 {
                 var recordings = defaults.array(forKey: "gtiScreenRecordings") as? [[String: Any]] ?? []
                 recordings.removeAll { ($0["fileName"] as? String) == url.lastPathComponent }
                 recordings.append([
                     "fileName": url.lastPathComponent,
                     "createdAt": self.recordingStartedAt,
                     "duration": max(0, Date().timeIntervalSince1970 - self.recordingStartedAt),
-                    "fileSize": values?.fileSize ?? 0
+                    "fileSize": fileSize
                 ])
                 defaults.set(recordings.sorted { ($0["createdAt"] as? Double ?? 0) > ($1["createdAt"] as? Double ?? 0) }, forKey: "gtiScreenRecordings")
+                defaults.set("saved", forKey: "gtiRecordingStatus")
+                defaults.set("", forKey: "gtiRecordingLastError")
             } else {
-                defaults.set(writer.error?.localizedDescription ?? "Не удалось завершить запись.", forKey: "gtiBroadcastLastError")
+                let message = writer.error?.localizedDescription ?? "Видео не удалось завершить или файл пустой."
+                defaults.set(message, forKey: "gtiRecordingLastError")
+                defaults.set("failed", forKey: "gtiRecordingStatus")
+                defaults.set(message, forKey: "gtiBroadcastLastError")
                 try? FileManager.default.removeItem(at: url)
             }
             defaults.set("stopped", forKey: "gtiBroadcastStatus")
@@ -194,6 +207,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
         if videoNow - lastVideoFrameAt >= 1 {
             defaults.set(videoNow, forKey: "gtiBroadcastLastVideoFrameAt")
             lastVideoFrameAt = videoNow
+        }
+        if defaults.string(forKey: "gtiBroadcastStatus") == "starting" {
+            defaults.set("broadcasting", forKey: "gtiBroadcastStatus")
         }
         appendRecordingSample(sampleBuffer)
         // Video recording continues independently; OCR is controlled by the Tracker switch.
@@ -411,7 +427,14 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     private func recordError(_ message: String) {
         guard let defaults = sharedDefaults() else { return }
-        defaults.set("error", forKey: "gtiBroadcastStatus")
+        defaults.set(message, forKey: "gtiBroadcastLastError")
+        defaults.synchronize()
+    }
+
+    private func recordRecordingError(_ message: String) {
+        guard let defaults = sharedDefaults() else { return }
+        defaults.set("failed", forKey: "gtiRecordingStatus")
+        defaults.set(message, forKey: "gtiRecordingLastError")
         defaults.set(message, forKey: "gtiBroadcastLastError")
         defaults.synchronize()
     }

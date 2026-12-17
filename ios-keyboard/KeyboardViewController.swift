@@ -315,7 +315,16 @@ final class KeyboardViewController: UIInputViewController {
         // there is a real unanswered report. Keep the shared JSON key
         // "replies" for backward compatibility with saved user data.
         let storageKey = selectedCategory == "tracker" ? "replies" : selectedCategory
-        return savedObject()[storageKey] ?? []
+        let items = savedObject()[storageKey] ?? []
+        guard ["admin", "punishment", "famwar"].contains(selectedCategory) else {
+            return items
+        }
+        // Commands without a configured minimum level remain available from
+        // level 1 for compatibility; new buttons always save an explicit level.
+        return items.filter { item in
+            let minimumLevel = item["minlevel"] as? Int ?? 1
+            return minimumLevel >= 1 && minimumLevel <= adminLevel
+        }
     }
 
     private func buildKeyboard() {
@@ -557,6 +566,9 @@ final class KeyboardViewController: UIInputViewController {
             // Tracker tab remains a usable keyboard, not just a report panel.
         }
 
+        // The Ordinary tab is a clean typing layout: only the standard
+        // letter/number keys remain, with no custom fields or command buttons.
+        if selectedCategory != "commands" {
         let fields = UIStackView()
         fields.axis = .horizontal
         fields.spacing = 5
@@ -679,6 +691,8 @@ final class KeyboardViewController: UIInputViewController {
         }
 
         stack.addArrangedSubview(commandsScroll)
+        }
+
 
         if smartMode, smartFieldIndex < smartFields.count {
             let field = smartFields[smartFieldIndex]

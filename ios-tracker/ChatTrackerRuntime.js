@@ -377,7 +377,9 @@
   renderProfileStats();
   document.addEventListener("DOMContentLoaded",()=>{install();renderProfileStats();});
   window.addEventListener("gtiSharedCommandsReady",install);
-  setInterval(poll,400);
+  // The keyboard extension polls the native App Group directly every 50 ms.
+  // Keep the app's visual mirror deliberately secondary so it never wins the race.
+  setInterval(poll,1000);
   setInterval(async()=>{if(!state.enabled||state.paused)return;const ok=await checkConnection(false);if(!ok&&state.connectionIssue&&!state.issueAcknowledged&&Date.now()-state.lastWarningAt>20000){state.lastWarningAt=Date.now();save();toast("Chat Tracker остановил распознавание. Проверь трансляцию экрана.",true);}renderAll();},60000);
   setInterval(()=>{if(state.enabled&&state.startedAt)renderAll();},1000);
   setInterval(renderProfileStats,30000);

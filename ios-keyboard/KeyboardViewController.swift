@@ -123,8 +123,8 @@ final class KeyboardViewController: UIInputViewController {
     private func startSharedSettingsWatcher() {
         sharedSettingsTimer?.invalidate()
 
-        sharedSettingsTimer = Timer.scheduledTimer(
-            withTimeInterval: 1.0,
+        let timer = Timer(
+            timeInterval: 0.12,
             repeats: true
         ) { [weak self] _ in
             guard let self else { return }
@@ -143,11 +143,15 @@ final class KeyboardViewController: UIInputViewController {
                 )
                 return
             }
+            // Force this process to refresh its App Group snapshot before
+            // reading the report queue. The keyboard must follow the native
+            // ReplayKit queue directly instead of waiting for the app's WebView.
+            defaults.synchronize()
             let commands = defaults.string(forKey: "commands") ?? ""
             let height = defaults.integer(forKey: "keyboardHeight")
             let storedLevel = defaults.integer(forKey: "adminLevel")
             let normalizedLevel = min(max(storedLevel == 0 ? 1 : storedLevel, 1), 5)
-            let report = defaults.string(forKey: "trackerReport") ?? ""
+            let report = self.latestTrackerReportPayload(from: defaults)
             let videoRecordingEnabled = defaults.bool(forKey: "gtiVideoRecordingEnabled")
             let broadcastStatus = defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting"
             let lastVideoFrameAt = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
@@ -238,10 +242,40 @@ final class KeyboardViewController: UIInputViewController {
                 self.buildKeyboard()
             }
         }
+        // Common run-loop mode keeps synchronization active while the user
+        // interacts with the keyboard (default-mode timers can be deferred).
+        RunLoop.main.add(timer, forMode: .common)
+        sharedSettingsTimer = timer
 
         // Keep lastTrackerReport unchanged here. On the first timer tick,
         // a pre-existing App Group report must still count as a change so the
         // keyboard rebuilds and reveals its Tracker reply buttons.
+    }
+
+    private func latestTrackerReportPayload(from defaults: UserDefaults) -> String {
+        // The native ReplayKit queue is the source of truth. Derive the
+        // oldest unanswered report here so the keyboard doesn't depend on
+        // the app screen's slower WebView refresh cycle.
+        if let queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] {
+            let pending = queue
+                .filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }
+                .sorted {
+                    let leftSkipped = ($0["skippedAt"] as? Double ?? 0) > 0
+                    let rightSkipped = ($1["skippedAt"] as? Double ?? 0) > 0
+                    if leftSkipped != rightSkipped { return !leftSkipped }
+                    return ($0["createdAt"] as? Double ?? 0) < ($1["createdAt"] as? Double ?? 0)
+                }
+            guard let next = pending.first,
+                  let data = try? JSONSerialization.data(withJSONObject: next),
+                  let json = String(data: data, encoding: .utf8) else {
+                return ""
+            }
+            return json
+        }
+
+        let active = defaults.string(forKey: "gtiTrackerActiveReport") ?? ""
+        if !active.isEmpty { return active }
+        return defaults.string(forKey: "trackerReport") ?? ""
     }
 
     private func updateVideoRecordingUI(enabled: Bool, live: Bool) {
@@ -332,6 +366,105 @@ final class KeyboardViewController: UIInputViewController {
         )
 
         view.invalidateIntrinsicContentSize()
+    }
+
+    private func trackerTodayKey() -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar.current
+        formatter.timeZone = TimeZone.current
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: Date())
+    }
+
+    private func trackerFingerprint(id: String, nickname: String, text: String) -> String {
+        func normalize(_ value: String) -> String {
+            let compatible = value.precomposedStringWithCompatibilityMapping.lowercased().replacingOccurrences(of: "ё", with: "е")
+            let cleaned = compatible.replacingOccurrences(of: "[^\\p{L}\\p{N}_]+", with: " ", options: .regularExpression)
+            return cleaned.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        }
+        let source = "\(id.trimmingCharacters(in: .whitespacesAndNewlines))|\(normalize(nickname))|\(normalize(text))"
+        var hash: UInt32 = 2166136261
+        for byte in source.utf8 { hash ^= UInt32(byte); hash = hash &* 16777619 }
+        return String(format: "%08x", hash)
+    }
+
+    private func syncTrackerActiveReport(_ defaults: UserDefaults, queue: [[String: Any]]) {
+        let pending = queue.filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }
+            .sorted {
+                let leftSkipped = ($0["skippedAt"] as? Double ?? 0) > 0
+                let rightSkipped = ($1["skippedAt"] as? Double ?? 0) > 0
+                if leftSkipped != rightSkipped { return !leftSkipped }
+                return ($0["createdAt"] as? Double ?? 0) < ($1["createdAt"] as? Double ?? 0)
+            }
+        if let next = pending.first,
+           let data = try? JSONSerialization.data(withJSONObject: next),
+           let json = String(data: data, encoding: .utf8) {
+            defaults.set(json, forKey: "gtiTrackerActiveReport")
+            defaults.set(json, forKey: "trackerReport")
+        } else {
+            defaults.set("", forKey: "gtiTrackerActiveReport")
+            defaults.set("", forKey: "trackerReport")
+        }
+        defaults.set(Date().timeIntervalSince1970, forKey: "gtiTrackerActiveReportUpdatedAt")
+    }
+
+    private func markTrackerReportAnswered() {
+        guard let report = trackerReport,
+              let id = report["id"] as? String,
+              let nickname = report["nickname"] as? String,
+              let text = report["text"] as? String,
+              let defaults = UserDefaults(suiteName: appGroup) else { return }
+        var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
+        let fingerprint = trackerFingerprint(id: id, nickname: nickname, text: text)
+        let now = Date().timeIntervalSince1970
+        var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
+        if !handled.contains(where: { ($0["hash"] as? String) == fingerprint }) {
+            handled.append(["hash": fingerprint, "timestamp": now])
+            let today = trackerTodayKey()
+            if defaults.string(forKey: "gtiTrackerAnsweredCountDate") != today {
+                defaults.set(today, forKey: "gtiTrackerAnsweredCountDate")
+                defaults.set(0, forKey: "gtiTrackerAnsweredCount")
+            }
+            defaults.set(defaults.integer(forKey: "gtiTrackerAnsweredCount") + 1, forKey: "gtiTrackerAnsweredCount")
+        }
+        defaults.set(Array(handled.suffix(300)), forKey: "gtiTrackerHandledFingerprints")
+        for index in queue.indices {
+            let item = queue[index]
+            if trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "") == fingerprint {
+                queue[index]["status"] = "answered"
+                queue[index]["answeredAt"] = now
+            }
+        }
+        defaults.set(queue, forKey: "gtiTrackerNativeQueue")
+        syncTrackerActiveReport(defaults, queue: queue)
+        defaults.synchronize()
+        lastTrackerReport = ""
+        trackerReport = nil
+        buildKeyboard()
+    }
+
+    private func skipTrackerReport() {
+        guard let report = trackerReport,
+              let id = report["id"] as? String,
+              let nickname = report["nickname"] as? String,
+              let text = report["text"] as? String,
+              let defaults = UserDefaults(suiteName: appGroup) else { return }
+        var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
+        let fingerprint = trackerFingerprint(id: id, nickname: nickname, text: text)
+        let now = Date().timeIntervalSince1970
+        for index in queue.indices {
+            let item = queue[index]
+            if trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "") == fingerprint {
+                queue[index]["skippedAt"] = now
+            }
+        }
+        defaults.set(queue, forKey: "gtiTrackerNativeQueue")
+        syncTrackerActiveReport(defaults, queue: queue)
+        defaults.synchronize()
+        lastTrackerReport = ""
+        trackerReport = nil
+        buildKeyboard()
     }
 
     private func decodeTrackerReport(_ raw: String) -> [String: Any]? {
@@ -679,6 +812,55 @@ final class KeyboardViewController: UIInputViewController {
                 empty.heightAnchor.constraint(equalToConstant: 48).isActive = true
                 stack.addArrangedSubview(empty)
             }
+            let trackerActionRow = UIStackView()
+            trackerActionRow.axis = .horizontal
+            trackerActionRow.spacing = 5
+            trackerActionRow.alignment = .fill
+            trackerActionRow.distribution = .fill
+            trackerActionRow.heightAnchor.constraint(equalToConstant: 31).isActive = true
+
+            let countBox = UILabel()
+            let sharedDefaults = UserDefaults(suiteName: appGroup)
+            let today = trackerTodayKey()
+            let answeredCount = sharedDefaults?.string(forKey: "gtiTrackerAnsweredCountDate") == today
+                ? (sharedDefaults?.integer(forKey: "gtiTrackerAnsweredCount") ?? 0) : 0
+            countBox.text = "[📊 репорт: \(answeredCount)]"
+            countBox.textAlignment = .center
+            countBox.textColor = UIColor(red: 0.25, green: 1.0, blue: 0.68, alpha: 1)
+            countBox.font = .systemFont(ofSize: 10, weight: .heavy)
+            countBox.backgroundColor = UIColor(red: 0.02, green: 0.20, blue: 0.15, alpha: 1)
+            countBox.layer.cornerRadius = 7
+            countBox.layer.borderWidth = 1.3
+            countBox.layer.borderColor = UIColor(red: 0.20, green: 0.95, blue: 0.58, alpha: 1).cgColor
+            countBox.widthAnchor.constraint(equalToConstant: 112).isActive = true
+            trackerActionRow.addArrangedSubview(countBox)
+
+            if trackerReport != nil {
+                let answeredButton = makeKey("✓ ОТВЕТИЛ", special: true) { [weak self] in
+                    self?.markTrackerReportAnswered()
+                }
+                answeredButton.backgroundColor = UIColor(red: 0.02, green: 0.42, blue: 0.23, alpha: 1)
+                answeredButton.layer.borderColor = UIColor(red: 0.20, green: 1.0, blue: 0.55, alpha: 1).cgColor
+                answeredButton.titleLabel?.font = .systemFont(ofSize: 10, weight: .heavy)
+                trackerActionRow.addArrangedSubview(answeredButton)
+
+                let notAnsweredButton = makeKey("✕ НЕ ОТВЕТИЛ", special: true) { [weak self] in
+                    self?.skipTrackerReport()
+                }
+                notAnsweredButton.backgroundColor = UIColor(red: 0.40, green: 0.05, blue: 0.10, alpha: 1)
+                notAnsweredButton.layer.borderColor = UIColor(red: 1.0, green: 0.20, blue: 0.32, alpha: 1).cgColor
+                notAnsweredButton.titleLabel?.font = .systemFont(ofSize: 9, weight: .heavy)
+                trackerActionRow.addArrangedSubview(notAnsweredButton)
+            } else {
+                let waiting = UILabel()
+                waiting.text = "ОТВЕТОВ СЕГОДНЯ"
+                waiting.textColor = UIColor(white: 0.72, alpha: 1)
+                waiting.font = .systemFont(ofSize: 9, weight: .bold)
+                waiting.textAlignment = .center
+                trackerActionRow.addArrangedSubview(waiting)
+            }
+            stack.addArrangedSubview(trackerActionRow)
+
             // Continue building the normal letter/number rows below so the
             // Tracker tab remains a usable keyboard, not just a report panel.
         }

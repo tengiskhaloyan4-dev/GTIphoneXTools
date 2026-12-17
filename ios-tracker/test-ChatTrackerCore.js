@@ -4,6 +4,16 @@ const core = require("./ChatTrackerCore");
 
 const parsed = core.parseReportText("[🟢 вы не ответили на репорт] : [Ivan_Ivanov] [523] : [Помогите!]");
 assert.deepEqual(parsed, { nickname: "Ivan_Ivanov", id: "523", text: "Помогите!" });
+assert.deepEqual(
+  core.parseReportText("Ivan_Ivanov[512] : Помогите, пожалуйста! Меня убили без причины."),
+  { nickname: "Ivan_Ivanov", id: "512", text: "Помогите, пожалуйста! Меня убили без причины." },
+  "Grand Mobile report feed Nickname[ID] : text format must be detected"
+);
+assert.deepEqual(
+  core.parseReportText("обычный текст без ID\\nPlayer_Two[524] : Застрял в текстурах"),
+  { nickname: "Player_Two", id: "524", text: "Застрял в текстурах" },
+  "OCR frames with multiple lines must parse a report line"
+);
 assert.equal(core.parseReportText("репорт 523: помогите"), null, "loose ID-only text must be rejected");
 assert.equal(core.reportHash(parsed), core.reportHash({ ...parsed, text: "ПОМОГИТЕ!" }), "report hash normalizes case and punctuation");
 assert.notEqual(core.reportHash(parsed), core.reportHash({ ...parsed, text: "Другая просьба" }));

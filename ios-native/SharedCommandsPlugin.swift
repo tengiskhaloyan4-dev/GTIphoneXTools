@@ -163,6 +163,8 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
 
 
     @objc func showBroadcastPicker(_ call: CAPPluginCall) {
+        sharedDefaults()?.set(false, forKey: "gtiBroadcastStartRequested")
+        sharedDefaults()?.synchronize()
         DispatchQueue.main.async { [weak self] in
             guard let presenter = self?.bridge?.viewController else {
                 call.reject("Не удалось открыть окно трансляции экрана")
@@ -207,6 +209,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             "latestOCRConfidence": defaults.double(forKey: "gtiBroadcastLatestOCRConfidence"),
             "lastError": defaults.string(forKey: "gtiBroadcastLastError") ?? "",
             "trackerEnabled": defaults.bool(forKey: "gtiTrackerEnabled") && effectiveStatus == "broadcasting",
+            "startRequested": defaults.bool(forKey: "gtiBroadcastStartRequested"),
             "recordings": defaults.array(forKey: "gtiScreenRecordings") as? [[String: Any]] ?? [],
             "events": events,
             "queue": defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []

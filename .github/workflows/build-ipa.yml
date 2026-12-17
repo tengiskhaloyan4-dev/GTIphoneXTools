@@ -93,7 +93,13 @@ jobs:
           npx cap sync ios
 
       - name: Install app icon
-        run: node scripts/install-ios-app-icon.js
+        run: |
+          node scripts/install-ios-app-icon.js
+          ICON_SET="ios/App/App/Assets.xcassets/AppIcon.appiconset"
+          test -s "$ICON_SET/Contents.json"
+          grep -q 'GTIphoneXTools-AppIcon-iphone-60x60-3x.png' "$ICON_SET/Contents.json"
+          test -s "$ICON_SET/GTIphoneXTools-AppIcon-iphone-60x60-3x.png"
+          test -s "$ICON_SET/GTIphoneXTools-AppIcon-ios-marketing-1024x1024-1x.png"
 
       - name: Install iOS CocoaPods
         run: |
@@ -118,6 +124,8 @@ jobs:
       - name: Verify embedded extensions
         run: |
           APP="build/DerivedData/Build/Products/Release-iphoneos/App.app"
+          test -s "$APP/Assets.car"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$APP/Info.plist"
           KEYBOARD="$APP/PlugIns/GTKeyboard.appex"
           BROADCAST="$APP/PlugIns/GTScreenBroadcast.appex"
           test -d "$KEYBOARD"

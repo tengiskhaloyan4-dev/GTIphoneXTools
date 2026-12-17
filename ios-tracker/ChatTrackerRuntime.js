@@ -182,6 +182,8 @@
     if(!p?.showBroadcastPicker || !p?.setTrackerEnabled) {toast("ReplayKit ещё не доступен в этой сборке.",true);return;}
     state.enabled=true; state.paused=false; state.connectionIssue=false; state.issueAcknowledged=false; state.hadBroadcast=false; state.startedAt=Date.now(); save();
     try {
+      // Starting the Tracker must never start local video recording.
+      if(p.setVideoRecordingEnabled) await p.setVideoRecordingEnabled({enabled:false});
       await p.setTrackerEnabled({enabled:true});
       if(p.requestTrackerNotifications) {
         try {
@@ -264,7 +266,7 @@
       '<div class="gti-tracker-chart-title">Личная статистика · 7 дней</div><div class="gti-tracker-chart">'+chartHTML()+'</div><div class="gti-tracker-chart-legend"><span>Обнаружено</span><span>Обработано</span><span>Не обработано</span></div>'+
       '<div class="gti-tracker-controls"><button data-action="start">▶ Запустить</button><button data-action="pause">'+(state.nativeStatus==="paused"&&!state.paused?"Пауза в iOS":state.paused?"Продолжить":"Пауза")+'</button><button data-action="stop">■ Остановить обработку</button></div>'+
       '<div class="gti-tracker-controls secondary"><button data-action="test">Тест распознавания</button><button data-action="check">Проверить подключение</button></div>'+
-      '<small>Трансляция используется только для распознавания текста и не сохраняет видео.</small>'+
+      '<small>Видео не сохраняется автоматически. Для записи нажми отдельную кнопку «Видео REC» на клавиатуре.</small>'+
       '<label>Чувствительность распознавания<select id="gtiTrackerSensitivity"><option value="normal">Обычная</option><option value="high">Высокая</option><option value="maximum">Максимальная</option></select></label>'+
       '<label>Игровой ник администратора<input id="gtiTrackerAdminNick" value="'+esc(state.adminNick)+'" placeholder="Например, Admin_Name"></label>'+
       '<label class="gti-tracker-sound"><input type="checkbox" id="gtiTrackerSound" '+(state.sound?"checked":"")+'> Звуковой сигнал при новом репорте</label>';

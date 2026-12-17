@@ -68,10 +68,12 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     override func broadcastPaused() {
         sharedDefaults()?.set("paused", forKey: "gtiBroadcastStatus")
+        sharedDefaults()?.synchronize()
     }
 
     override func broadcastResumed() {
         sharedDefaults()?.set("broadcasting", forKey: "gtiBroadcastStatus")
+        sharedDefaults()?.synchronize()
     }
 
     override func broadcastFinished() {
@@ -107,8 +109,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     private func appendRecordingSample(_ sampleBuffer: CMSampleBuffer) {
         guard let url = recordingURL,
-              let format = CMSampleBufferGetFormatDescription(sampleBuffer),
-              let dimensions = Optional(CMVideoFormatDescriptionGetDimensions(format)) else { return }
+              let format = CMSampleBufferGetFormatDescription(sampleBuffer) else { return }
+        let dimensions = CMVideoFormatDescriptionGetDimensions(format)
 
         if assetWriter == nil {
             do {

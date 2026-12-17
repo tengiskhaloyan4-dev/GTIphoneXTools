@@ -314,7 +314,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             options: [.caseInsensitive]
         )
         let reportLinePattern = try? NSRegularExpression(
-            pattern: "^\\s*([\\p{L}\\p{N}_.-]{1,32})\\s*\\[\\s*(\\d{1,12})\\s*\\]\\s*[:：]\\s*(.{1,500})\\s*$",
+            pattern: "^\\s*([\\p{L}\\p{N}_.-]{1,32})\\s*\\[\\s*(\\d{1,12})\\s*\\]\\s*[:：;]\\s*(.{1,500})\\s*$",
             options: [.caseInsensitive]
         )
         let headerOnlyPattern = try? NSRegularExpression(

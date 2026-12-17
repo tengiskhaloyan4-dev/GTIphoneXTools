@@ -140,48 +140,25 @@ function dismissTrackerReport(id){
  trackerReportQueue=trackerReportQueue.map(x=>x.id===String(id)?{...x,dismissed:true}:x);
  saveTrackerQueue();syncTrackerReportToKeyboard();renderChatTrackerWidget();
 }
-function formatRecordingDuration(value){const seconds=Math.max(0,Math.floor(Number(value)||0));return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");}
-function formatRecordingSize(value){const bytes=Math.max(0,Number(value)||0);return bytes>=1024*1024?(bytes/1024/1024).toFixed(1)+" МБ":Math.max(1,Math.round(bytes/1024))+" КБ";}
-async function renderScreenRecordings(container){
- container.innerHTML="";
- const title=document.createElement("h3");title.textContent="🎬 Мои записи";title.style.cssText="margin:0 0 12px;color:#eaffff";container.appendChild(title);
- const native=window.Capacitor?.Plugins?.SharedCommands;
- if(!native?.getBroadcastStatus){const empty=document.createElement("p");empty.textContent="Архив записей доступен в iOS-сборке GTIphoneXTools.";container.appendChild(empty);return;}
- const status=await getTrackerBroadcastStatus();
- const recordings=Array.isArray(status.recordings)?status.recordings:[];
- if(!recordings.length){const empty=document.createElement("div");empty.className="feed-empty";empty.textContent="Записей пока нет. Включи запись экрана в Chat Tracker — готовые видео появятся здесь.";container.appendChild(empty);return;}
- recordings.sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0));
- recordings.forEach(record=>{
-  const card=document.createElement("div");card.className="feed-card";
-  const date=document.createElement("strong");date.textContent=new Date((Number(record.createdAt)||0)*1000).toLocaleString();card.appendChild(date);
-  const meta=document.createElement("p");meta.textContent="Длительность: "+formatRecordingDuration(record.duration)+" · Размер: "+formatRecordingSize(record.fileSize);card.appendChild(meta);
-  const actions=document.createElement("div");actions.className="feed-actions";
-  const share=document.createElement("button");share.textContent="Скачать / Поделиться";share.onclick=async()=>{try{await native.shareRecording({fileName:record.fileName});}catch(e){showMessage("Не удалось открыть видео: "+(e.message||"ошибка"));}};
-  const remove=document.createElement("button");remove.textContent="Удалить";remove.onclick=async()=>{if(!confirm("Удалить эту запись?"))return;try{await native.deleteRecording({fileName:record.fileName});renderScreenRecordings(container);}catch(e){showMessage("Не удалось удалить запись: "+(e.message||"ошибка"));}};
-  actions.append(share,remove);card.appendChild(actions);container.appendChild(card);
- });
-}
 async function testTrackerRecognition(){
  const status=await getTrackerBroadcastStatus();
- if(status.status!=="broadcasting"){showMessage(status.screenCaptured?"Обычная запись экрана iPhone обнаружена, но iOS не передаёт её кадры сторонним приложениям. Нажми REC на клавиатуре и выбери GT Screen Tracker — тогда заработают OCR и запись в приложении.":"Тест не запущен: нажми REC на клавиатуре и подтверди трансляцию GT Screen Tracker в iOS.");return;}
+ if(status.status!=="broadcasting"){showMessage("Тест не запущен: сначала запусти Chat Tracker и подтверди системную трансляцию GT Screen Tracker в iOS.");return;}
  if(!status.trackerEnabled){showMessage("Запись экрана работает, но распознавание Chat Tracker выключено. Включи переключатель «Запись экрана + Chat Tracker».");return;}
  if(Number(status.lastVideoFrameAt||0)<=0){showMessage("Трансляция включена, но видеокадры ещё не поступили. Вернись в Grand Mobile и подожди пару секунд.");return;}
  const text=String(status.latestOCRText||"").trim();
  const confidence=Number(status.latestOCRConfidence||0);
  if(!text){showMessage("Кадры поступают, но текст не распознан. Открой в Grand Mobile раздел «Репорт» и покажи сообщение на экране.");return;}
- if(status.recordingStatus==="failed"&&status.recordingLastError){showMessage("OCR получает экран, но сохранение видео не работает: "+status.recordingLastError);return;}
  if(confidence<0.45){showMessage("Текст получен, но уверенность распознавания низкая ("+Math.round(confidence*100)+"%). Проверь чёткость текста и масштаб чата.\n\n"+text.slice(0,500));return;}
  const hasReport=/[A-Za-zА-Яа-яЁё0-9_]{2,24}\s*\[\s*\d{1,12}\s*\]\s*[:：]/.test(text);
  showMessage((hasReport?"Тест пройден: найден формат репорта.":"Тест пройден: экран и текст распознаются. Для проверки репортов открой реальное сообщение в разделе «Репорт».")+"\nУверенность: "+Math.round(confidence*100)+"%\n\n"+text.slice(0,700));
 }
 function renderChatTrackerSettings(container){
  const panel=document.createElement("div");panel.className="tracker-setting-panel";
- const intro=document.createElement("p");intro.style.cssText="font-size:12px;color:#cdebd9;line-height:1.5";intro.textContent="Кнопка REC на клавиатуре запускает GT Screen Tracker: iOS подтверждает трансляцию, приложение сохраняет видео, а OCR одновременно читает игровой чат. Обычная кнопка «Запись экрана» в Пункте управления iOS может быть обнаружена, но не передаёт кадры стороннему приложению. Если запускаешь запись из Пункта управления, удерживай кнопку записи и выбери GT Screen Tracker; иначе нажми REC на клавиатуре.";panel.appendChild(intro);
+ const intro=document.createElement("p");intro.style.cssText="font-size:12px;color:#cdebd9;line-height:1.5";intro.textContent="Chat Tracker получает кадры только во время подтверждённой системной трансляции GT Screen Tracker. Видео в приложении не сохраняется: кадры используются только для распознавания репортов.";panel.appendChild(intro);
  const statusBox=document.createElement("div");statusBox.id="trackerRuntimeStatus";statusBox.style.cssText="padding:12px;border:1px solid #35d98188;border-radius:12px;margin:10px 0;color:#9dffca;font-weight:800;text-align:center";statusBox.textContent="Проверяем состояние трансляции…";panel.appendChild(statusBox);
- const start=document.createElement("button");start.className="tracker-save";start.textContent="● Включить запись экрана и Chat Tracker";start.onclick=()=>toggleChatTracker();panel.appendChild(start);
+ const start=document.createElement("button");start.className="tracker-save";start.textContent="● Запустить Chat Tracker";start.onclick=()=>toggleChatTracker();panel.appendChild(start);
  const test=document.createElement("button");test.className="tracker-save";test.style.marginTop="8px";test.textContent="Проверить распознавание";test.onclick=()=>testTrackerRecognition();panel.appendChild(test);
- const library=document.createElement("button");library.className="tracker-save";library.style.marginTop="8px";library.textContent="🎬 Открыть мои записи";library.onclick=()=>openTool("recordings");panel.appendChild(library);
- const note=document.createElement("p");note.style.cssText="font-size:11px;color:#b8c8bf;line-height:1.5;margin-top:12px";note.textContent="Запуск: нажми REC в верхней строке клавиатуры → выбери GT Screen Tracker → подтверди в iOS. Видео и OCR работают в одной трансляции. Обычная локальная запись iPhone не даёт приложению доступ к кадрам. Из Пункта управления удерживай кнопку записи и выбери GT Screen Tracker. Останови трансляцию через системный индикатор iOS — готовый ролик появится в «Мои записи».";panel.appendChild(note);
+ const note=document.createElement("p");note.style.cssText="font-size:11px;color:#b8c8bf;line-height:1.5;margin-top:12px";note.textContent="После нажатия «Запустить Chat Tracker» выбери GT Screen Tracker в системном окне iOS. Это временная трансляция для OCR, а не сохранение видео.";panel.appendChild(note);
  const stats=document.createElement("div");stats.style.cssText="padding:12px;margin-top:14px;border:1px solid #35d98155;border-radius:12px;line-height:1.9;font-size:13px";
  const updateStats=()=>{stats.innerHTML="<b>Статистика за сегодня</b><br>Найдено репортов: <b>"+trackerReportQueue.filter(x=>!x.dismissed).length+"</b><br>Выданных наказаний: <b>"+chatTrackerStats.punishments+"</b><br>Принятых форм: <b>"+chatTrackerStats.forms+"</b>";};updateStats();panel.appendChild(stats);
  const inputLabel=document.createElement("label");inputLabel.textContent="Ручная проверка текста (не заменяет проверку живого экрана)";panel.appendChild(inputLabel);

@@ -265,7 +265,7 @@
       '<div class="gti-tracker-stats"><div><b>'+total+'</b><small>Обнаружено сегодня</small></div><div><b>'+answered+'</b><small>Успешно обработано</small></div><div><b>'+pendingCount()+'</b><small>Не обработано</small></div></div>'+
       '<div class="gti-tracker-chart-title">Личная статистика · 7 дней</div><div class="gti-tracker-chart">'+chartHTML()+'</div><div class="gti-tracker-chart-legend"><span>Обнаружено</span><span>Обработано</span><span>Не обработано</span></div>'+
       '<div class="gti-tracker-controls"><button data-action="start">▶ Запустить</button><button data-action="pause">'+(state.nativeStatus==="paused"&&!state.paused?"Пауза в iOS":state.paused?"Продолжить":"Пауза")+'</button><button data-action="stop">■ Остановить обработку</button></div>'+
-      '<div class="gti-tracker-controls secondary"><button data-action="test">Тест распознавания</button><button data-action="check">Проверить подключение</button></div>'+
+      '<div class="gti-tracker-controls secondary"><button data-action="test">Тест распознавания</button><button data-action="check">Проверить подключение</button><button data-action="recordings">Мои записи</button></div>'+
       '<small>Видео не сохраняется автоматически. Для записи нажми отдельную кнопку «Видео REC» на клавиатуре.</small>'+
       '<label>Чувствительность распознавания<select id="gtiTrackerSensitivity"><option value="normal">Обычная</option><option value="high">Высокая</option><option value="maximum">Максимальная</option></select></label>'+
       '<label>Игровой ник администратора<input id="gtiTrackerAdminNick" value="'+esc(state.adminNick)+'" placeholder="Например, Admin_Name"></label>'+
@@ -281,6 +281,7 @@
       if(a==="stop")await stop();
       if(a==="test")await testRecognition();
       if(a==="check")await checkConnection(true);
+      if(a==="recordings"&&typeof window.openTool==="function")window.openTool("recordings");
       if(a==="confirm"&&current()){if(window.confirm("Ты действительно отправил ответ на этот репорт? Только после подтверждения он попадёт в личную статистику.")){confirmCurrentReport();renderAll();}}
       if(a==="skip"&&current()){
         state.queue=Core.skipVisibleReport(state.queue,Core.reportFingerprint(current()));

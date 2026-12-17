@@ -29,8 +29,8 @@ function saveChatTrackerStats(){try{localStorage.setItem("gtiChatTrackerStats",J
 function saveTrackerQueue(){try{localStorage.setItem("gtiTrackerReportQueue",JSON.stringify(trackerReportQueue));}catch(e){}}
 async function getTrackerBroadcastStatus(){
  const native=window.Capacitor?.Plugins?.SharedCommands;
- if(!native||typeof native.getBroadcastStatus!=="function")return {available:false,status:"unavailable",trackerEnabled:false,recordings:[]};
- try{return await native.getBroadcastStatus();}catch(error){console.warn("Tracker status unavailable",error);return {available:false,status:"error",trackerEnabled:false,recordings:[],lastError:error?.message||""};}
+ if(!native||typeof native.getBroadcastStatus!=="function")return {available:false,status:"unavailable",trackerEnabled:false};
+ try{return await native.getBroadcastStatus();}catch(error){console.warn("Tracker status unavailable",error);return {available:false,status:"error",trackerEnabled:false,lastError:error?.message||""};}
 }
 async function refreshChatTrackerRuntime(){
  const status=await getTrackerBroadcastStatus();
@@ -45,9 +45,8 @@ async function refreshChatTrackerRuntime(){
  if(toggle)toggle.classList.toggle("on",chatTrackerConfig.enabled);
  const label=document.getElementById("trackerRuntimeStatus");
  if(label){
-  const messages={broadcasting:status.recordingStatus==="failed"?"⚠ ТРЕКЕР РАБОТАЕТ · ВИДЕО НЕ СОХРАНЯЕТСЯ":(status.trackerEnabled?(status.recordingStatus==="recording"?"● ЗАПИСЬ И ТРЕКЕР РАБОТАЮТ":"◌ ТРЕКЕР РАБОТАЕТ · ЗАПИСЬ ЗАПУСКАЕТСЯ"):"● ЗАПИСЬ РАБОТАЕТ · OCR ВЫКЛЮЧЕН"),paused:"Ⅱ ТРАНСЛЯЦИЯ ПРИОСТАНОВЛЕНА",stopped:"○ ВЫКЛЮЧЕНО",stale:"○ ТРАНСЛЯЦИЯ НЕАКТИВНА",starting:"◌ ЗАПУСК",stopping:"◌ ОСТАНОВКА",error:"⚠ ОШИБКА",unavailable:"Модуль недоступен"};
-  label.textContent=(status.screenCaptured&&!live)?"● СИСТЕМНАЯ ЗАПИСЬ iOS ОБНАРУЖЕНА · ДЛЯ OCR НАЖМИ REC В КЛАВИАТУРЕ":(messages[status.status]||"○ ОЖИДАНИЕ ЗАПУСКА");
-  if(status.recordingStatus==="failed"&&status.recordingLastError)label.title=status.recordingLastError;
+  const messages={broadcasting:status.trackerEnabled?"● CHAT TRACKER АКТИВЕН":"● ТРАНСЛЯЦИЯ АКТИВНА · OCR ВЫКЛЮЧЕН",paused:"Ⅱ ТРАНСЛЯЦИЯ ПРИОСТАНОВЛЕНА",stopped:"○ ВЫКЛЮЧЕНО",stale:"○ ТРАНСЛЯЦИЯ НЕАКТИВНА",starting:"◌ ЗАПУСК",stopping:"◌ ОСТАНОВКА",error:"⚠ ОШИБКА",unavailable:"Модуль недоступен"};
+  label.textContent=messages[status.status]||"○ ОЖИДАНИЕ ЗАПУСКА";
   label.dataset.state=status.status||"unknown";
  }
  renderChatTrackerWidget();
@@ -56,18 +55,18 @@ async function refreshChatTrackerRuntime(){
 function updateChatTrackerSwitch(){refreshChatTrackerRuntime();}
 async function toggleChatTracker(){
  const native=window.Capacitor?.Plugins?.SharedCommands;
- if(!native){showMessage("Системный модуль записи недоступен. Установи актуальную IPA.");return;}
+ if(!native){showMessage("Системный модуль Chat Tracker недоступен. Установи актуальную IPA.");return;}
  const status=await getTrackerBroadcastStatus();
  try{
   if(status.status==="broadcasting"){
    const enabled=!status.trackerEnabled;
    await native.setTrackerEnabled({enabled});
    await refreshChatTrackerRuntime();
-   showMessage(enabled?"Распознавание Chat Tracker включено. Запись экрана продолжается.":"Распознавание Chat Tracker выключено. Запись экрана продолжится.");
+   showMessage(enabled?"Распознавание Chat Tracker включено.":"Распознавание Chat Tracker выключено.");
    return;
   }
   await native.showBroadcastPicker();
-  showMessage("Подтверди трансляцию экрана в системном окне iOS. После запуска Tracker включится автоматически.");
+  showMessage("Подтверди системную трансляцию GT Screen Tracker в iOS. Кадры будут использоваться только для OCR, видео не сохраняется.");
  }catch(error){showMessage("Не удалось управлять записью: "+(error?.message||"ошибка"));}
 }
 function escapeTrackerValue(value){return String(value||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}

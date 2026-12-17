@@ -10,6 +10,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private let baseAppGroup = "group.com.gtiphonextools.shared"
     private var lastOCRAt: TimeInterval = 0
     private var lastRecognizedText = ""
+    // Keep changing OCR fragments out of the queue until the complete body stabilizes.
+    private var reportStability: [String: (text: String, hits: Int, stableSince: TimeInterval)] = [:]
     private var frameCount = 0
     private var lastVideoFrameAt: TimeInterval = 0
     private var assetWriter: AVAssetWriter?
@@ -367,6 +369,34 @@ final class SampleHandler: RPBroadcastSampleHandler {
             ])
         }
 
+        // Vision can expose a report line progressively (e.g. "пом" -> "помогите, нужна помощь").
+        // Do not publish the first fragment. Wait until the same full body is stable across
+        // multiple OCR frames and has not changed for at least 0.75 seconds.
+        let candidateKeys = Set(parsedReports.map {
+            "\(($0["id"] as? String ?? ""))|\(($0["nickname"] as? String ?? "").lowercased())"
+        })
+        for key in Array(reportStability.keys) where !candidateKeys.contains(key) {
+            if let candidate = reportStability[key], capturedAt - candidate.stableSince > 3.0 {
+                reportStability.removeValue(forKey: key)
+            }
+        }
+        var stableReports: [[String: Any]] = []
+        for report in parsedReports {
+            let id = report["id"] as? String ?? ""
+            let nickname = report["nickname"] as? String ?? ""
+            let body = (report["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let key = "\(id)|\(nickname.lowercased())"
+            if let previous = reportStability[key], previous.text == body {
+                let hits = previous.hits + 1
+                reportStability[key] = (body, hits, previous.stableSince)
+                if hits >= 3 && capturedAt - previous.stableSince >= 0.75 {
+                    stableReports.append(report)
+                }
+            } else {
+                reportStability[key] = (body, 1, capturedAt)
+            }
+        }
+        parsedReports = stableReports
         guard !parsedReports.isEmpty else { return }
         let now = Date().timeIntervalSince1970
         let handled = (defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? [])

@@ -90,7 +90,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         if defaults.string(forKey: "gtiBroadcastStatus") == "starting" {
             defaults.set("broadcasting", forKey: "gtiBroadcastStatus")
         }
-        // Video recording continues independently; OCR is controlled by the Tracker switch.
+        // ReplayKit frames are processed only for OCR; no video file is saved.
         guard defaults.bool(forKey: "gtiTrackerEnabled") else { return }
 
         let now = Date().timeIntervalSince1970

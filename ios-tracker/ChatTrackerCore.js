@@ -13,7 +13,7 @@ function parseReportTexts(text) {
   }
   const lines = source.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   const fullLine = /^([\p{L}\p{N}_.-]{1,32})\s*\[\s*(\d{1,12})\s*\]\s*[:：;]\s*(.{1,500})$/u;
-  const headerOnly = /^([\p{L}\p{N}_.-]{1,32})\s*\[\s*(\d{1,12})\s*\]\s*[:：]?$/u;
+  const headerOnly = /^([\p{L}\p{N}_.-]{1,32})\s*\[\s*(\d{1,12})\s*\]\s*[:：;]?$/u;
   const found = [];
   for (let index = 0; index < lines.length; index += 1) {
     const match = lines[index].match(fullLine);

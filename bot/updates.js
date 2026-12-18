@@ -17,8 +17,29 @@ function resolveRepo(envValue) {
   return value;
 }
 
-function makeGitHub({ repo, token, fetchImpl = fetch }) {
+// HTTP header values must be Latin-1 (ByteString). A token pasted with quotes, a
+// "Bearer " prefix, stray whitespace or Cyrillic text breaks fetch() with
+// "Cannot convert argument to a ByteString". Normalise, and report invalid values.
+function normalizeToken(raw) {
+  let t = String(raw || "").trim().replace(/^["'`]+|["'`]+$/g, "").trim();
+  t = t.replace(/^(bearer|token)\s+/i, "");
+  return t;
+}
+function isValidToken(t) {
+  return /^[\x21-\x7e]+$/.test(t); // printable ASCII, no spaces
+}
+
+function makeGitHub({ repo, token: rawToken, fetchImpl = fetch }) {
+  const token = normalizeToken(rawToken);
+  let token_error = null;
+  if (token && !isValidToken(token)) {
+    const bad = [...token].findIndex(c => !/[\x21-\x7e]/.test(c));
+    const err = new Error(`GITHUB_TOKEN содержит недопустимый символ (позиция ${bad + 1}) — вероятно, в переменную вставлен русский текст вместо токена. Вставьте токен вида ghp_… или github_pat_…`);
+    err.code = "INVALID_TOKEN";
+    token_error = err;
+  }
   async function api(path, { method = "GET", body } = {}) {
+    if (token_error) throw token_error;
     const headers = {
       Accept: "application/vnd.github+json",
       "User-Agent": "GTIphoneXTools-Discord-Bot",
@@ -44,7 +65,7 @@ function makeGitHub({ repo, token, fetchImpl = fetch }) {
   }
   return {
     repo,
-    hasToken: Boolean(token),
+    hasToken: Boolean(token) && !token_error,
     api,
     listReleases: () => api(`/repos/${repo}/releases?per_page=10`),
     getRelease: tag => api(`/repos/${repo}/releases/tags/${encodeURIComponent(tag)}`),
@@ -165,7 +186,7 @@ async function sha256OfUrl(url, fetchImpl = fetch) {
 
 module.exports = {
   TARGET_REPO, WORKFLOW_FILE, DEFAULT_BRANCH,
-  resolveRepo, makeGitHub, isReleasePublishable, findIpa, findManifestAsset,
+  resolveRepo, makeGitHub, normalizeToken, isValidToken, isReleasePublishable, findIpa, findManifestAsset,
   buildNumberFromTag, releaseToRequest, planReleaseIntake, summariseCompare,
   touchesApp, describeRun, sha256OfUrl
 };

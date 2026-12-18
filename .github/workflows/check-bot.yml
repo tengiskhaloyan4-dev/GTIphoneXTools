@@ -11,6 +11,7 @@ on:
     paths:
       - "bot/**"
       - "index.html"
+      - ".github/workflows/check-bot.yml"
 
 jobs:
   syntax:

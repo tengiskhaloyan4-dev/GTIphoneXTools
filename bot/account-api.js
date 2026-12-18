@@ -313,13 +313,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "POST" && route === "/api/profile/nickname") {
       if (!user) return send(res, 401, { error: "Требуется вход." });
-      const nickname = String(body.nickname || "").trim();
-      if (!/^[\p{L}\p{N}]+_[\p{L}\p{N}]+$/u.test(nickname)) return send(res, 400, { error: "Ник должен быть в формате Ник_Фамилия." });
-      const previous = user.nickname || null;
-      user.nickname = nickname;
-      audit(user, "nickname_changed_self", user.id, { previous, nickname });
-      save();
-      return send(res, 200, { user: publicUser(user) });
+      return send(res, 403, { error: "Игровой ник нельзя менять самостоятельно после регистрации. Обратись к создателю аккаунта." });
     }
     if (req.method === "POST" && route === "/api/auth/change-password") {
       if (!user) return send(res, 401, { error: "Требуется вход." });

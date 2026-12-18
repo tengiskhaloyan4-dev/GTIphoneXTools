@@ -3114,5 +3114,119 @@ body.gti-vip-active .home-vip,body.gti-vip-active .vip-nav{border-color:#e5c477!
 #gtiTrackerProfileStats .gti-tracker-profile-legend{display:flex;justify-content:space-between;gap:4px;margin-top:6px;color:#b9cde5;font-size:8px}
 
 </style>
+<script id="gti-update-checker">
+/* GTI in-app updates: reads update-manifest.json, verifies IPA SHA-256, hands off to BariStore.
+   GTI_APP_BUILD is stamped by scripts/release-update.js during the release build. */
+window.GTI_APP_BUILD = window.GTI_APP_BUILD || { version: "1.0.0", build: 0 };
+(function (root) {
+  "use strict";
+  var CFG = {
+    manifestUrl: "https://raw.githubusercontent.com/tengiskhaloyan4-dev/GTIphoneXTools/main/update-manifest.json",
+    bariStoreScheme: "baristore://",
+    startDelayMs: 4000,
+    intervalMs: 6 * 60 * 60 * 1000,
+    resumeMinGapMs: 30 * 60 * 1000
+  };
+  function toInt(v) { var n = Number(v); return isFinite(n) && n >= 0 ? Math.floor(n) : 0; }
+  function validManifest(m) {
+    if (!m || typeof m !== "object") return false;
+    if (!(toInt(m.build) > 0)) return false;
+    if (!/^https:\/\//i.test(String(m.ipaUrl || ""))) return false;
+    if (!/^[0-9a-f]{64}$/i.test(String(m.sha256 || ""))) return false;
+    return true;
+  }
+  function isNewer(m, current) { return validManifest(m) && toInt(m.build) > toInt(current && current.build); }
+  function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
+  function sha256Hex(buf) { return root.crypto.subtle.digest("SHA-256", buf).then(hex); }
+  function verifyIpa(buf, expected) {
+    return sha256Hex(buf).then(function (actual) { return { ok: actual === String(expected).toLowerCase(), actual: actual }; });
+  }
+  function fetchManifest(fetchImpl) {
+    var url = CFG.manifestUrl + "?t=" + Date.now();
+    return (fetchImpl || root.fetch)(url, { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("manifest HTTP " + r.status);
+      return r.json();
+    });
+  }
+  function checkForUpdate(opts) {
+    opts = opts || {};
+    return fetchManifest(opts.fetch).then(function (m) { return isNewer(m, opts.current || root.GTI_APP_BUILD) ? m : null; });
+  }
+  function nativePlugin() { return root.Capacitor && root.Capacitor.Plugins && root.Capacitor.Plugins.SharedCommands; }
+  function nativeReady() { var p = nativePlugin(); return !!(p && p.downloadUpdate && p.shareUpdate); }
+  function downloadAndVerify(m, fetchImpl) {
+    if (!fetchImpl && nativeReady()) {
+      return nativePlugin().downloadUpdate({ url: m.ipaUrl, sha256: m.sha256 }).then(function () { return null; });
+    }
+    return (fetchImpl || root.fetch)(m.ipaUrl).then(function (r) {
+      if (!r.ok) throw new Error("IPA HTTP " + r.status);
+      return r.arrayBuffer();
+    }).then(function (buf) {
+      return verifyIpa(buf, m.sha256).then(function (v) {
+        if (!v.ok) throw new Error("SHA-256 не совпадает — файл не передан");
+        return buf;
+      });
+    });
+  }
+  function handoffToBariStore(buf, m) {
+    if (!buf && nativeReady()) return nativePlugin().shareUpdate();
+    var name = "GTIphoneXTools-" + m.build + ".ipa";
+    var file = typeof root.File === "function" ? new root.File([buf], name, { type: "application/octet-stream" }) : null;
+    var nav = root.navigator || {};
+    if (file && nav.canShare && nav.share && nav.canShare({ files: [file] })) {
+      return nav.share({ files: [file], title: "GTIphoneXTools " + (m.version || m.build) });
+    }
+    root.location.href = CFG.bariStoreScheme;
+    return Promise.resolve();
+  }
+
+  var api = { CFG: CFG, validManifest: validManifest, isNewer: isNewer, sha256Hex: sha256Hex, verifyIpa: verifyIpa,
+    checkForUpdate: checkForUpdate, downloadAndVerify: downloadAndVerify, handoffToBariStore: handoffToBariStore };
+  root.GTIUpdater = api;
+
+  var doc = root.document;
+  if (!doc || !doc.body) return;
+  var lastCheck = 0, banner = null, busy = false;
+  function el(tag, css, text) { var e = doc.createElement(tag); if (css) e.style.cssText = css; if (text) e.textContent = text; return e; }
+  function hide() { if (banner && banner.parentNode) banner.parentNode.removeChild(banner); banner = null; }
+  function show(text, buttons) {
+    hide();
+    banner = el("div", "position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:99999;padding:12px;border:1px solid #168fff;border-radius:14px;background:linear-gradient(145deg,#0d2544,#040b19);color:#f5fbff;box-shadow:0 0 16px #007bff55;font:13px/1.4 -apple-system,system-ui,sans-serif");
+    banner.appendChild(el("div", "margin-bottom:8px", text));
+    var row = el("div", "display:flex;gap:8px");
+    buttons.forEach(function (b) {
+      var btn = el("button", "flex:1;padding:9px;border-radius:10px;border:1px solid #168fff;background:" + (b.primary ? "#078cff" : "#06152b") + ";color:#fff;font-weight:700", b.label);
+      btn.type = "button"; btn.onclick = b.onClick; row.appendChild(btn);
+    });
+    banner.appendChild(row); doc.body.appendChild(banner);
+  }
+  function offer(m) { startUpdate(m); }
+  function startUpdate(m) {
+    if (busy) return; busy = true;
+    show("Найдено обновление " + (m.version || "") + " (сборка " + m.build + "). Загрузка и проверка SHA-256…", []);
+    downloadAndVerify(m).then(function (buf) {
+      busy = false;
+      show("Обновление " + (m.version || "") + " загружено, SHA-256 совпал. Открыть BariStore для установки?", [
+        { label: "Открыть BariStore", primary: true, onClick: function () {
+          handoffToBariStore(buf, m).catch(function (e) { if (!e || e.name !== "AbortError") show("Не удалось передать файл: " + (e && e.message), [{ label: "Закрыть", onClick: hide }]); });
+        } },
+        { label: "Отмена", onClick: hide }
+      ]);
+    }).catch(function (e) {
+      busy = false;
+      show("Обновление не установлено: " + (e && e.message), [{ label: "Повторить", primary: true, onClick: function () { startUpdate(m); } }, { label: "Закрыть", onClick: hide }]);
+    });
+  }
+  function run(force) {
+    if (busy) return;
+    if (!force && Date.now() - lastCheck < CFG.resumeMinGapMs) return;
+    lastCheck = Date.now();
+    checkForUpdate().then(function (m) { if (m) offer(m); }).catch(function () { /* offline: try again later */ });
+  }
+  root.setTimeout(function () { run(true); }, CFG.startDelayMs);
+  root.setInterval(function () { run(true); }, CFG.intervalMs);
+  doc.addEventListener("visibilitychange", function () { if (!doc.hidden) run(false); });
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
 </body>
 </html>

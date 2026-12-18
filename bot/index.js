@@ -28,8 +28,16 @@ const OWNER_ID = process.env.BOT_OWNER_ID || "1424314972795830282";
 const DATA_DIR = process.env.BOT_DATA_DIR || path.join(__dirname, "data");
 const CONFIG_FILE = path.join(DATA_DIR, "config.json");
 const PENDING_FILE = path.join(DATA_DIR, "pending.json");
-const GITHUB_REPO = process.env.GITHUB_REPOSITORY || "tengiskhaloyan4-dev/GTIphoneXTools";
+const updates = require("./updates");
+// A stale GITHUB_REPOSITORY (e.g. the old bkiki7784-ux/Tools) is remapped to the target repo.
+const GITHUB_REPO = updates.resolveRepo(process.env.GITHUB_REPOSITORY || process.env.GITHUB_REPO);
+const GITHUB_TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || "";
+const github = updates.makeGitHub({ repo: GITHUB_REPO, token: GITHUB_TOKEN });
 const RELEASE_POLL_MS = 90_000;
+const RUN_POLL_MS = Number(process.env.RUN_POLL_MS || 15_000);
+const RUN_MAX_MS = 75 * 60_000;
+const publishing = new Set();
+let updateInProgress = false;
 
 if (!TOKEN || !CLIENT_ID) {
   console.error("Missing DISCORD_BOT_TOKEN or DISCORD_CLIENT_ID in environment.");
@@ -65,6 +73,11 @@ const commands = [
     .setDescription("Открыть панель управления обновлениями GTIphoneXTools")
     .toJSON(),
   new SlashCommandBuilder()
+    .setName("update")
+    .setDescription("Собрать новую IPA через GitHub Actions (только создатель)")
+    .addBooleanOption(option => option.setName("force").setDescription("Собрать, даже если после последнего релиза нет изменений приложения"))
+    .toJSON(),
+  new SlashCommandBuilder()
     .setName("test_announcement")
     .setDescription("Посмотреть тестовый вариант объявления об обновлении")
     .addIntegerOption(option => option.setName("variant").setDescription("Номер варианта от 1 до 6").setMinValue(1).setMaxValue(6).setRequired(true))
@@ -74,7 +87,7 @@ const commands = [
 async function registerCommands() {
   const rest = new REST({ version: "10" }).setToken(TOKEN);
   await rest.put(Routes.applicationCommands(CLIENT_ID), { body: commands });
-  console.log("Slash command /menu registered.");
+  console.log("Slash commands registered: " + commands.map(c => "/" + c.name).join(", "));
 }
 
 function isOwner(userId) {
@@ -214,6 +227,10 @@ ${download}
 
 ${style.closing}${mention}`;
 }
+function publishedRelease(item) {
+  return Object.values(pending).some(p => p.id !== item.id && p.status === "approved" && String(p.releaseId) === String(item.releaseId));
+}
+
 function reviewButtons(id, disabled = false, notifyEveryone = true) {
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(`review:notify:${id}`).setLabel(`Оповестить всех: ${notifyEveryone ? "ВКЛ" : "ВЫКЛ"}`).setStyle(notifyEveryone ? ButtonStyle.Success : ButtonStyle.Secondary).setEmoji("📢").setDisabled(disabled),
@@ -267,51 +284,146 @@ async function openSubmissionModal(interaction) {
   await interaction.showModal(modal);
 }
 
+// Queue every new publishable release (with an IPA) as a review request.
+// Safe to call concurrently / repeatedly: dedupes by release id.
+let releaseCheckRunning = false;
 async function checkGitHubReleases() {
+  if (releaseCheckRunning) return [];
+  releaseCheckRunning = true;
+  const queued = [];
   try {
-    const response = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=5`, {
-      headers: { "Accept": "application/vnd.github+json", "User-Agent": "GTIphoneXTools-Discord-Bot" }
-    });
-    if (!response.ok) throw new Error(`GitHub API returned ${response.status}`);
-    const releases = await response.json();
-    const release = releases.find(r => !r.draft && !r.prerelease);
-    if (!release || String(config.lastReleaseId || "") === String(release.id)) return;
-
-    const ipa = (release.assets || []).find(a => a.name.toLowerCase().endsWith(".ipa"));
-    if (!ipa) {
-      console.log(`Release ${release.tag_name} has no IPA asset yet.`);
-      return;
-    }
-    const alreadyPending = Object.values(pending).some(p =>
-      p.source === "github-actions" && String(p.releaseId) === String(release.id)
+    const releases = await github.listReleases();
+    const plan = updates.planReleaseIntake(
+      releases,
+      { seen: config.seenReleaseIds || [], initialised: Boolean(config.releasesInitialised) },
+      Object.values(pending)
     );
-    if (!alreadyPending) {
-      const id = crypto.randomUUID().slice(0, 8);
-      pending[id] = {
-        id,
-        title: release.name || `GTIphoneXTools — ${release.tag_name}`,
-        body: (release.body || "").trim(),
-        changelog: (release.body || "").trim(),
-        version: release.tag_name,
-        downloadUrl: ipa.browser_download_url,
-        assetName: ipa.name,
-        runUrl: release.html_url,
-        releaseId: release.id,
-        source: "github-actions",
-        submitterId: OWNER_ID,
-        notifyEveryone: true,
-        createdAt: release.published_at || new Date().toISOString(),
-        channelId: config.channelId || null,
-        messageId: null,
-        status: "pending"
-      };
+    for (const release of plan.toQueue) {
+      const item = updates.releaseToRequest(release);
+      item.channelId = config.channelId || null;
+      item.submitterId = OWNER_ID;
+      pending[item.id] = item;
+      config.seenReleaseIds = [...(config.seenReleaseIds || []), release.id].slice(-100);
       writeJson(PENDING_FILE, pending);
+      writeJson(CONFIG_FILE, config);
+      queued.push(item);
       console.log(`New GitHub release queued in /menu for review: ${release.tag_name}`);
+      fillChecksum(item, release).catch(e => console.error("Checksum failed:", e.message));
     }
-    config.lastReleaseId = release.id;
-    writeJson(CONFIG_FILE, config);
+    if (plan.markSeen.length) config.seenReleaseIds = [...(config.seenReleaseIds || []), ...plan.markSeen].slice(-100);
+    if (!config.releasesInitialised || plan.markSeen.length) {
+      config.releasesInitialised = true;
+      writeJson(CONFIG_FILE, config);
+    }
   } catch (error) {
     console.error("GitHub release check failed:", error.message);
+  } finally {
+    releaseCheckRunning = false;
+  }
+  return queued;
+}
+
+// SHA-256 comes from the release's update-manifest.json asset when present;
+// otherwise it is computed by downloading the IPA.
+async function fillChecksum(item, release) {
+  try {
+    const asset = updates.findManifestAsset(release);
+    if (asset) {
+      const res = await fetch(asset.browser_download_url, { headers: { "User-Agent": "GTIphoneXTools-Discord-Bot" } });
+      if (res.ok) {
+        const manifest = await res.json();
+        if (manifest.sha256) { item.sha256 = String(manifest.sha256).toLowerCase(); writeJson(PENDING_FILE, pending); return; }
+      }
+    }
+    const { sha256 } = await updates.sha256OfUrl(item.downloadUrl);
+    item.sha256 = sha256;
+    writeJson(PENDING_FILE, pending);
+  } catch (error) {
+    console.error("Could not determine IPA SHA-256:", error.message);
+  }
+}
+
+function runLine(run) {
+  return `${updates.describeRun(run)}${run?.html_url ? `\n[GitHub Actions](${run.html_url})` : ""}`;
+}
+
+async function handleUpdateCommand(interaction) {
+  if (!isOwner(interaction.user.id)) {
+    await interaction.reply({ content: "Команда /update доступна только создателю бота.", ephemeral: true });
+    return;
+  }
+  if (!GITHUB_TOKEN) {
+    await interaction.reply({ content: "❌ Не задан `GITHUB_TOKEN` в переменных Railway (нужны права Actions: write и Contents: write для репозитория " + GITHUB_REPO + ").", ephemeral: true });
+    return;
+  }
+  if (updateInProgress) {
+    await interaction.reply({ content: "Сборка уже отслеживается. Дождитесь её завершения.", ephemeral: true });
+    return;
+  }
+  updateInProgress = true;
+  await interaction.deferReply({ ephemeral: true });
+  const edit = content => interaction.editReply({ content, allowedMentions: { parse: [] } }).catch(() => {});
+  try {
+    const force = interaction.options.getBoolean("force") || false;
+    const releases = await github.listReleases();
+    const latest = releases.find(r => !r.draft && !r.prerelease);
+    let changesText = "Опубликованных релизов ещё нет — это будет первая сборка.";
+    if (latest) {
+      const cmp = await github.compare(latest.tag_name, updates.DEFAULT_BRANCH);
+      const sum = updates.summariseCompare(cmp);
+      if (!force && (!sum.count || !updates.touchesApp(cmp))) {
+        await edit(`ℹ️ После релиза **${latest.tag_name}** нет изменений, влияющих на приложение. Сборка не запущена (используйте \`force: true\`, чтобы собрать всё равно).`);
+        return;
+      }
+      changesText = `Изменения после **${latest.tag_name}** (${sum.count} коммит.):\n${sum.text || "—"}`;
+    }
+
+    // Reuse an already running build rather than starting a duplicate.
+    let run = (await github.listRuns("&status=in_progress")).workflow_runs?.[0]
+      || (await github.listRuns("&status=queued")).workflow_runs?.[0];
+    const startedAt = Date.now();
+    if (!run) {
+      await github.dispatchBuild(updates.DEFAULT_BRANCH);
+      await edit(`${changesText}\n\n🚀 Сборка запущена, ждём GitHub Actions…`);
+      for (let i = 0; i < 20 && !run; i++) {
+        await new Promise(r => setTimeout(r, 3000));
+        const list = (await github.listRuns("&event=workflow_dispatch")).workflow_runs || [];
+        run = list.find(r => new Date(r.created_at).getTime() >= startedAt - 60_000);
+      }
+      if (!run) throw new Error("GitHub не создал запуск workflow за 60 секунд. Проверьте права Actions у токена.");
+    }
+
+    let lastText = "";
+    while (Date.now() - startedAt < RUN_MAX_MS) {
+      run = await github.getRun(run.id);
+      const text = `${changesText}\n\n${runLine(run)}`;
+      if (text !== lastText) { await edit(text.slice(0, 1900)); lastText = text; }
+      if (run.status === "completed") break;
+      await new Promise(r => setTimeout(r, RUN_POLL_MS));
+    }
+    if (run.status !== "completed") { await edit(`${changesText}\n\n⌛ Сборка идёт дольше 75 минут, слежение остановлено. Новый релиз всё равно попадёт в /menu автоматически.\n[GitHub Actions](${run.html_url})`.slice(0, 1900)); return; }
+    if (run.conclusion !== "success") return;
+
+    // The workflow creates release build-<run_number>; wait for its IPA asset.
+    let queued = [];
+    let tagFound = null;
+    for (let i = 0; i < 20; i++) {
+      queued = await checkGitHubReleases();
+      const rel = await github.getRelease(`build-${run.run_number}`).catch(() => null);
+      if (rel && updates.isReleasePublishable(rel)) { tagFound = rel; break; }
+      await new Promise(r => setTimeout(r, 6000));
+    }
+    if (!tagFound) {
+      await edit(`${changesText}\n\n${runLine(run)}\n\n⚠️ Сборка успешна, но релиз с IPA пока не найден. Он появится в /menu автоматически, как только будет опубликован.`.slice(0, 1900));
+      return;
+    }
+    const inQueue = Object.values(pending).find(p => String(p.releaseId) === String(tagFound.id));
+    await edit(`${runLine(run)}\n\n📦 Версия **${tagFound.tag_name}**, IPA: [скачать](${updates.findIpa(tagFound).browser_download_url})\n${inQueue ? (inQueue.status === "pending" ? "Заявка создана — откройте /menu → «Заявки на обновления от бота»." : `Заявка уже обработана: ${inQueue.status}.`) : "Заявка не создана, повторите проверку позже."}`.slice(0, 1900));
+  } catch (error) {
+    console.error("/update failed:", error);
+    await edit(`❌ Ошибка: ${error.message}`.slice(0, 1900));
+  } finally {
+    updateInProgress = false;
   }
 }
 
@@ -366,6 +478,11 @@ client.on("interactionCreate", async interaction => {
       return;
     }
 
+    if (interaction.isChatInputCommand() && interaction.commandName === "update") {
+      await handleUpdateCommand(interaction);
+      return;
+    }
+
     if (interaction.isChatInputCommand() && interaction.commandName === "menu") {
       await interaction.reply(menuPayload());
       return;
@@ -395,7 +512,9 @@ client.on("interactionCreate", async interaction => {
       }
       if (item.notifyEveryone === undefined) item.notifyEveryone = true;
       await interaction.reply({
-        content: announcementText(item, false),
+        content: (requests.length > 1 ? `Заявок в очереди: ${requests.length}. Показана самая новая.\n\n` : "")
+          + announcementText(item, false)
+          + (item.sha256 ? `\n\n🔐 SHA-256: \`${item.sha256}\`` : ""),
         components: [reviewButtons(item.id, false, item.notifyEveryone)],
         allowedMentions: { parse: [] },
         ephemeral: true
@@ -513,16 +632,26 @@ client.on("interactionCreate", async interaction => {
         }
 
         if (action === "approve") {
-          const newsChannel = await client.channels.fetch(config.channelId).catch(() => null);
-          if (!newsChannel || !newsChannel.isTextBased() || !newsChannel.guild) {
-            await interaction.reply({ content: "Заявка сохранена, но новостной канал ещё не настроен. Откройте /menu → Настройка, выберите канал и повторите одобрение.", ephemeral: true });
+          // Guard against double-clicks / two reviewers: one publication per request and per release.
+          if (publishing.has(id) || (item.releaseId !== undefined && publishedRelease(item))) {
+            await interaction.reply({ content: "Этот релиз уже публикуется или опубликован.", ephemeral: true });
             return;
           }
-          const content = announcementText(item, true);
-          await newsChannel.send({
-            content,
-            allowedMentions: { parse: item.notifyEveryone === false ? [] : ["everyone"] }
-          });
+          publishing.add(id);
+          try {
+            const newsChannel = await client.channels.fetch(config.channelId).catch(() => null);
+            if (!newsChannel || !newsChannel.isTextBased() || !newsChannel.guild) {
+              await interaction.reply({ content: "Заявка сохранена, но новостной канал ещё не настроен. Откройте /menu → Настройка, выберите канал и повторите одобрение.", ephemeral: true });
+              return;
+            }
+            const content = announcementText(item, true);
+            await newsChannel.send({
+              content,
+              allowedMentions: { parse: item.notifyEveryone === false ? [] : ["everyone"] }
+            });
+          } finally {
+            publishing.delete(id);
+          }
           item.status = "approved";
           item.reviewedBy = interaction.user.id;
           item.reviewedAt = new Date().toISOString();

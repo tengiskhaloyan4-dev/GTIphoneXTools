@@ -7,11 +7,14 @@
   const DEFAULTS = {
     enabled:false, paused:false, sensitivity:"high", adminNick:"",
     sound:true, startedAt:0, elapsedMs:0, queue:[], daily:null, history:[],
-    lastEventId:"", lastAllDoneAt:0, lastCheckAt:0, nativeStatus:"waiting", connectionIssue:false, issueAcknowledged:false, hadBroadcast:false, lastWarningAt:0
+    lastEventId:"", lastAllDoneAt:0, lastCheckAt:0, nativeStatus:"waiting", trackerSyncVersion:"", keyboardTrackerAckVersion:"",
+    performanceEvents:[],
+    keyboardTrackerLastReadAt:0, keyboardTrackerLastReadReportID:"", connectionIssue:false, issueAcknowledged:false, hadBroadcast:false, lastWarningAt:0
   };
   let state = load();
-  state.queue=Core.createReportQueue(Array.isArray(state.queue)?state.queue:[]).filter(item=>item.status==="unanswered");
+  state.queue=Core.createReportQueue(Array.isArray(state.queue)?state.queue:[]);
   state.history=Array.isArray(state.history)?state.history:[];
+  state.performanceEvents=Array.isArray(state.performanceEvents)?state.performanceEvents:[];
   let pollBusy = false;
   let lastNativeErrorToast = "";
 
@@ -22,6 +25,12 @@
   function save() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (_) {} }
   function plugin() { return window.Capacitor?.Plugins?.SharedCommands || null; }
   function dayNow() { return Core.localDayKey(Date.now()); }
+  function sameReportVersion(left,right) {
+    if(String(left?.id||"")!==String(right?.id||"") ||
+       Core.normalizeNickname(left?.nickname)!==Core.normalizeNickname(right?.nickname)) return false;
+    const a=Core.normalizeText(left?.text), b=Core.normalizeText(right?.text);
+    return Boolean(a&&b&&(a===b||a.startsWith(b)||b.startsWith(a)));
+  }
   function ensureDay() {
     if (!state.daily || state.daily.date !== dayNow()) {
       state.daily = Core.createDailyStats(Date.now());
@@ -34,6 +43,23 @@
   function current() { return Core.currentUnanswered(state.queue); }
   function esc(v) { return String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
   function parseReport(text) { return Core.parseReportText(text); }
+  function performanceHTML() {
+    const ordered=[...state.performanceEvents].sort((a,b)=>
+      Number(a?.timing?.appGroupCommittedAtMs||a?.createdAt||0)-
+      Number(b?.timing?.appGroupCommittedAtMs||b?.createdAt||0)
+    );
+    const event=ordered[ordered.length-1];
+    if(!event) return "";
+    const metrics=Core.trackerPerformanceMetrics(event);
+    const value=number=>number===null?"—":number.toFixed(1);
+    return '<div class="gti-tracker-status">Последний репорт · этапы, мс: OCR интервал '+value(metrics.ocrSamplingIntervalMs)+
+      ' · кадр→OCR '+value(metrics.frameToOCRMs)+
+      ' · OCR '+value(metrics.ocrMs)+' · OCR→Parser '+value(metrics.ocrToParserMs)+
+      ' · Parser '+value(metrics.parserMs)+' · стабилизация '+value(metrics.stabilityMs)+
+      ' · Parser→Queue '+value(metrics.parserToQueueMs)+' · App Group write '+value(metrics.appGroupWriteMs)+
+      ' · App Group→Keyboard '+value(metrics.appGroupToKeyboardMs)+' · Keyboard→Display '+value(metrics.keyboardDisplayMs)+
+      ' · всего '+value(metrics.endToEndMs)+'</div>';
+  }
   function confidenceOK(confidence) {
     // Vision confidence is not a probability of a whole report being correct.
     // The old 0.96 threshold rejected nearly every real game-chat line.
@@ -102,7 +128,7 @@
     if(!result.confirmed) return false;
     const responseMs=Math.max(0,(Number(result.report.answeredAt)-Number(result.report.createdAt))*1000);
     const handledHash=Core.reportHash(result.report);
-    state.queue=result.queue.filter(item=>item.status==="unanswered");
+    state.queue=result.queue;
     plugin()?.markTrackerReportHandled?.({fingerprint:handledHash}).catch(()=>{});
     ensureDay();
     state.daily=Core.updateDailyStats(state.daily,"answered",Date.now(),{responseMs});
@@ -121,9 +147,18 @@
     try {
       const data=await p.getBroadcastStatus();
       const previousStatus=state.nativeStatus;
+      const previousTrackerDelivery=[state.trackerSyncVersion,state.keyboardTrackerAckVersion,state.keyboardTrackerLastReadAt,state.keyboardTrackerLastReadReportID].join("|");
+      const previousPerformance=JSON.stringify(state.performanceEvents);
       state.nativeStatus=String(data?.status||"waiting");
+      state.trackerSyncVersion=String(data?.trackerSyncVersion||"");
+      state.keyboardTrackerAckVersion=String(data?.keyboardTrackerAckVersion||"");
+      state.keyboardTrackerLastReadAt=Number(data?.keyboardTrackerLastReadAt)||0;
+      state.keyboardTrackerLastReadReportID=String(data?.keyboardTrackerLastReadReportID||"");
+      state.performanceEvents=Array.isArray(data?.performanceEvents)?data.performanceEvents:[];
+      const performanceChanged=previousPerformance!==JSON.stringify(state.performanceEvents);
       const nativeTrackerLive=state.nativeStatus==="broadcasting" && data?.trackerEnabled===true;
       let trackerStateChanged=false;
+      if(previousTrackerDelivery!==[state.trackerSyncVersion,state.keyboardTrackerAckVersion,state.keyboardTrackerLastReadAt,state.keyboardTrackerLastReadReportID].join("|")) trackerStateChanged=true;
       if(nativeTrackerLive) {
         if(!state.enabled || state.paused) {
           state.enabled=true;
@@ -143,36 +178,52 @@
         trackerStateChanged=true;
       }
       if(state.nativeStatus==="paused") {state.connectionIssue=false;state.issueAcknowledged=false;}
-      if(previousStatus!==state.nativeStatus || trackerStateChanged) { save(); renderAll(); }
+      if(previousStatus!==state.nativeStatus || trackerStateChanged || performanceChanged) { save(); renderAll(); }
       if(state.enabled&&!state.paused&&state.hadBroadcast&&["finished","stopped","error","unavailable"].includes(state.nativeStatus)&&!state.connectionIssue){state.connectionIssue=true;state.issueAcknowledged=false;renderAll();}
       if(Array.isArray(data?.queue)) {
         const nativeQueue=data.queue.filter(item=>item);
         let queueChanged=false;
-        const nativeAnswered=new Set(nativeQueue.filter(item=>item.status==="answered").map(item=>Core.reportFingerprint(item)));
-        if(nativeAnswered.size) {
-          const newlyAnswered=state.queue.filter(item=>item.status==="unanswered"&&nativeAnswered.has(Core.reportFingerprint(item)));
+        const nativeAnswered=nativeQueue.filter(item=>item.status==="answered");
+        if(nativeAnswered.length) {
+          const newlyAnswered=state.queue.filter(item=>item.status==="unanswered"&&nativeAnswered.some(nativeItem=>sameReportVersion(item,nativeItem)));
           for(const item of newlyAnswered) {
-            const answeredAt=Date.now();
+            const nativeItem=nativeAnswered.find(candidate=>sameReportVersion(item,candidate));
+            const answeredAt=(Number(nativeItem?.answeredAt)||Date.now()/1000)*1000;
             const responseMs=Math.max(0,(answeredAt/1000-(Number(item.createdAt)||answeredAt/1000))*1000);
             state.daily=Core.updateDailyStats(state.daily,"answered",answeredAt,{responseMs});
           }
           if(newlyAnswered.length) {
-            state.queue=state.queue.filter(item=>!nativeAnswered.has(Core.reportFingerprint(item)));
+            state.queue=state.queue.map(item=>nativeAnswered.some(nativeItem=>sameReportVersion(item,nativeItem))
+              ? {...item,status:"answered",answeredAt:Number(nativeAnswered.find(nativeItem=>sameReportVersion(item,nativeItem))?.answeredAt)||Date.now()/1000}
+              : item);
             queueChanged=true;
           }
         }
-        const before=new Set(state.queue.map(item=>Core.reportFingerprint(item)));
-        for(const item of nativeQueue.filter(item=>item.status!=="answered")) {
-          const fingerprint=item?Core.reportFingerprint(item):"";
-          if(item && !before.has(fingerprint)) {
-            before.add(fingerprint);
+        for(const item of nativeQueue) {
+          if(!item) continue;
+          const matchingIndex=state.queue.findIndex(localItem=>sameReportVersion(localItem,item));
+          if(matchingIndex<0) {
             state.queue=Core.createReportQueue([...state.queue,item]);
             queueChanged=true;
-            ensureDay(); state.daily=Core.updateDailyStats(state.daily,"detected",Date.now());
+            if(item.status!=="answered") {
+              ensureDay(); state.daily=Core.updateDailyStats(state.daily,"detected",Date.now());
+            }
+          } else {
+            const existing=state.queue[matchingIndex];
+            const merged={...existing,...item};
+            if(String(existing.text||"").length>String(item.text||"").length) merged.text=existing.text;
+            if(existing.status==="answered"||item.status==="answered") merged.status="answered";
+            if(existing.skippedAt||item.skippedAt) merged.skippedAt=Math.max(Number(existing.skippedAt)||0,Number(item.skippedAt)||0);
+            merged.createdAt=Math.min(Number(existing.createdAt)||Infinity,Number(item.createdAt)||Infinity);
+            if(!Number.isFinite(merged.createdAt)) delete merged.createdAt;
+            if(JSON.stringify(existing)!==JSON.stringify(merged)) {
+              state.queue[matchingIndex]=merged;
+              queueChanged=true;
+            }
           }
         }
         if(queueChanged) {
-          refreshHistory(); persistQueue(); renderAll();
+          refreshHistory(); save(); renderAll();
         }
       }
       if(data?.status==="error") {
@@ -290,8 +341,10 @@
     const timer=[Math.floor(elapsed/3600),Math.floor(elapsed%3600/60),elapsed%60].map(x=>String(x).padStart(2,"0")).join(":");
     root.innerHTML='<div class="gti-tracker-head"><b>🔵 CHAT TRACKER</b><span>'+(state.enabled?(state.paused||state.nativeStatus==="paused"?"⏸ ПАУЗА":(state.nativeStatus==="broadcasting"?"● АКТИВЕН":"◌ ОЖИДАНИЕ ТРАНСЛЯЦИИ")):"○ ОСТАНОВЛЕН")+'</span></div>'+
       '<div class="gti-tracker-status">'+(state.enabled&&!state.paused&&state.nativeStatus==="broadcasting"?"Распознавание активно":state.paused?"Отслеживание приостановлено":state.nativeStatus==="paused"?"Трансляция приостановлена в iOS":state.enabled?"Ожидание трансляции экрана":"Ожидание запуска")+' <strong>'+timer+'</strong></div>'+
+      (state.trackerSyncVersion?'<div class="gti-tracker-status">'+(state.trackerSyncVersion===state.keyboardTrackerAckVersion?"✓ Клавиатура подтвердила получение репорта":"Ожидается подтверждение клавиатуры")+(state.keyboardTrackerLastReadReportID?' · ID '+esc(state.keyboardTrackerLastReadReportID):"")+'</div>':'')+
       (state.connectionIssue?'<div class="gti-tracker-error"><b>⚠️ Chat Tracker потерял трансляцию</b><span>Проверь системную трансляцию экрана. Распознавание временно не работает.</span><div class="gti-tracker-controls"><button data-action="ack">Понятно</button><button data-action="restart">Перезапустить Tracker</button></div></div>':'')+
       '<div class="gti-tracker-empty">Репорты отображаются только на клавиатуре GTIphoneXTools.</div>'+
+      performanceHTML()+
       '<div class="gti-tracker-stats"><div><b>'+total+'</b><small>Обнаружено сегодня</small></div><div><b>'+answered+'</b><small>Успешно обработано</small></div><div><b>'+pendingCount()+'</b><small>Не обработано</small></div></div>'+
       '<div class="gti-tracker-chart-title">Личная статистика · 7 дней</div><div class="gti-tracker-chart">'+chartHTML()+'</div><div class="gti-tracker-chart-legend"><span>Обнаружено</span><span>Обработано</span><span>Не обработано</span></div>'+
       '<div class="gti-tracker-controls"><button data-action="start">▶ Запустить</button><button data-action="pause">'+(state.nativeStatus==="paused"&&!state.paused?"Пауза в iOS":state.paused?"Продолжить":"Пауза")+'</button><button data-action="stop">■ Остановить обработку</button></div>'+

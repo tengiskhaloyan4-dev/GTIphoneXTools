@@ -24,6 +24,8 @@ jobs:
         run: |
           node --check bot/index.js
           node --check bot/account-api.js
+          node --check bot/updates.js
+          node bot/test-updates.js
           node - <<'NODE'
           const fs = require('node:fs');
           const vm = require('node:vm');

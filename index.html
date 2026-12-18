@@ -1694,11 +1694,7 @@ input,textarea,select{background:#071417!important;border:1px solid rgba(0,240,2
    <div class="card-icon" aria-hidden="true">⚙</div><strong>Настройки</strong><p>Настройте приложение под себя</p>
    <div class="card-footer"><span>Открыть</span><span>→</span></div>
   </div>
-  <div class="card info-strip" onclick="navigate('tools')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')navigate('tools')">
-   <div class="strip-icon">🔧</div>
-   <div class="strip-copy"><strong>Инструменты и клавиатура</strong><p>Команды, быстрые ответы и полезные функции</p></div>
-   <div class="strip-lines"></div>
-  </div>
+
  </div>
 </section>
 
@@ -1768,8 +1764,8 @@ input,textarea,select{background:#071417!important;border:1px solid rgba(0,240,2
 </section>
 
 <section id="updates" class="screen" data-design-reference="assets/design/03-updates.jpg">
- <div class="topbar"><div class="screen-title">Обновления</div></div>
- <div class="tool-banner"><div class="big">🔔</div><div><strong>Новости GTiPhoneXTools</strong><p>Обновления приложения, новые функции и важные объявления.</p></div></div>
+ <div class="topbar"><div class="screen-title">Новости</div></div>
+ <div class="tool-banner"><div class="big">🔔</div><div><strong>Новости GTiPhoneXTools</strong><p>Новости проекта, новые функции и важные объявления.</p></div></div>
  <button class="primary" style="margin:0 0 12px" onclick="refreshUpdates(true)">⟳ Проверить новые публикации</button>
  <div id="updatesFeed"><div class="feed-empty">Нажми «Проверить новые публикации», чтобы загрузить новости, новые функции и промокоды.</div></div>
 </section>
@@ -1777,14 +1773,12 @@ input,textarea,select{background:#071417!important;border:1px solid rgba(0,240,2
 <section id="settings" class="screen" data-design-reference="assets/design/05-settings.jpg">
  <div class="topbar"><div class="screen-title">Настройки</div></div>
  <div class="settings">
-  <div class="setting"><span class="symbol">🔔</span><strong>Уведомления</strong><button id="notificationsSwitch" class="switch" onclick="toggleNotifications()"></button></div>
   <div class="setting"><span class="symbol">🌙</span><strong>Тёмная тема</strong><button id="darkThemeSwitch" class="switch on" onclick="toggleDarkTheme()"></button></div><div class="setting"><span class="symbol">🟩</span><strong>Chat Tracker</strong><button id="chatTrackerSwitch" class="switch" onclick="toggleChatTracker()"></button></div><div class="setting" onclick="openTool(&quot;chattracker&quot;)"><span class="symbol">🎯</span><strong>Настроить чат-трекер</strong><span class="setting-value">›</span></div>
   <div class="setting" onclick="openTool(&quot;keyboard&quot;)"><span class="symbol">🔄</span><strong>Синхронизировать клавиатуру</strong><span class="setting-value">›</span></div>
   <div class="setting" onclick="openTool(&quot;keyboardSize&quot;)"><span class="symbol">↕️</span><strong>Размер клавиатуры</strong><span class="setting-value" id="keyboardSizeValue">Средний ›</span></div>
   <div class="setting"><span class="symbol">👑</span><strong>Актуальный уровень администрации</strong><select id="adminLevelSelect" aria-label="Уровень администрации" onchange="saveAdminLevelSetting(this.value)" style="max-width:76px;padding:7px 8px"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></div>
   <div class="setting" onclick="openLanguagePicker()"><span class="symbol">🌐</span><strong>Язык приложения</strong><span class="setting-value" id="languageSettingValue">Русский　›</span></div>
   <div class="setting" onclick="showMessage('GTIphonexTools — инструменты для iPhone.')"><span class="symbol">ⓘ</span><strong>О приложении</strong><span class="setting-value">›</span></div>
-  <div class="setting" onclick="refreshUpdates(true)"><span class="symbol">⟳</span><strong>Проверить обновления</strong><span class="setting-value">›</span></div>
  </div>
  <button class="danger" onclick="showMessage('Очистка данных пока не подключена.')">▤　Очистить данные</button>
  <button class="logout-button" type="button" onclick="if(!gtiCurrentUser){showMessage('Вы уже вышли из аккаунта.')}else if(confirm('Выйти из аккаунта GTIphoneXTools?')){localStorage.removeItem('gtiAuthToken');gtiCurrentUser=null;applyRoleTheme(null);updateAccountHome();closeAccountModal();navigate('home');showMessage('Вы вышли из аккаунта.')}">↪　Выйти из аккаунта</button>
@@ -1806,7 +1800,7 @@ input,textarea,select{background:#071417!important;border:1px solid rgba(0,240,2
 <nav class="bottom-nav">
  <button class="nav-btn active" onclick="navigate('home',this)"><span class="nav-icon">⌂</span>Главная</button>
  <button class="nav-btn vip-nav" onclick="navigate('promo',this)"><span class="nav-icon">♛</span>VIP</button>
- <button class="nav-btn" onclick="navigate('updates',this)"><span class="nav-icon">⇩</span>Обновления</button>
+ <button class="nav-btn" onclick="navigate('updates',this)"><span class="nav-icon">▤</span>Новости</button>
  <button class="nav-btn" onclick="navigate('profile',this)"><span class="nav-icon">👤</span>Профиль</button>
  <button class="nav-btn" onclick="openAccountTab(this)"><span class="nav-icon">🪪</span>Аккаунт</button>
  <button class="nav-btn" onclick="navigate('settings',this)"><span class="nav-icon">⚙</span>Настройки</button>
@@ -2826,10 +2820,10 @@ async function applyLevel(){
 const GTI_LANGUAGES=[['ru','Русский'],['en','English'],['de','Deutsch']];
 const GTI_TRANSLATIONS={
  en:{
-  'Главная':'Home','Профиль':'Profile','Обновления':'Updates','Настройки':'Settings','Уведомления':'Notifications','Тёмная тема':'Dark theme','Показать индикатор чат-трекера':'Show Chat Tracker indicator','Настроить чат-трекер':'Configure Chat Tracker','Синхронизировать клавиатуру':'Sync keyboard','Размер клавиатуры':'Keyboard size','Актуальный уровень администрации':'Current admin level','Язык приложения':'App language','О приложении':'About','Проверить обновления':'Check for updates','Очистить данные':'Clear data','Выйти из аккаунта':'Log out','Обычные команды':'Ordinary commands','Администрация':'Administration','Наказания':'Punishments','Телепорт':'Teleport','Трекер':'Tracker','Системная клавиатура':'System keyboard','Сохранить настройки':'Save settings','Проверить распознавание':'Test recognition','Язык интерфейса применён.':'Interface language applied.'
+  'Главная':'Home','Профиль':'Profile','Новости':'News','Настройки':'Settings','Уведомления':'Notifications','Тёмная тема':'Dark theme','Показать индикатор чат-трекера':'Show Chat Tracker indicator','Настроить чат-трекер':'Configure Chat Tracker','Синхронизировать клавиатуру':'Sync keyboard','Размер клавиатуры':'Keyboard size','Актуальный уровень администрации':'Current admin level','Язык приложения':'App language','О приложении':'About','Проверить обновления':'Check for updates','Очистить данные':'Clear data','Выйти из аккаунта':'Log out','Обычные команды':'Ordinary commands','Администрация':'Administration','Наказания':'Punishments','Телепорт':'Teleport','Трекер':'Tracker','Системная клавиатура':'System keyboard','Сохранить настройки':'Save settings','Проверить распознавание':'Test recognition','Язык интерфейса применён.':'Interface language applied.'
  },
  de:{
-  'Главная':'Startseite','Профиль':'Profil','Обновления':'Updates','Настройки':'Einstellungen','Уведомления':'Mitteilungen','Тёмная тема':'Dunkles Design','Показать индикатор чат-трекера':'Chat-Tracker-Anzeige zeigen','Настроить чат-трекер':'Chat Tracker einstellen','Синхронизировать клавиатуру':'Tastatur synchronisieren','Размер клавиатуры':'Tastaturgröße','Актуальный уровень администрации':'Aktuelle Admin-Stufe','Язык приложения':'App-Sprache','О приложении':'Über die App','Проверить обновления':'Nach Updates suchen','Очистить данные':'Daten löschen','Выйти из аккаунта':'Abmelden','Обычные команды':'Normale Befehle','Администрация':'Administration','Наказания':'Strafen','Телепорт':'Teleport','Трекер':'Tracker','Системная клавиатура':'Systemtastatur','Сохранить настройки':'Einstellungen speichern','Проверить распознавание':'Erkennung testen','Язык интерфейса применён.':'App-Sprache wurde angewendet.'
+  'Главная':'Startseite','Профиль':'Profil','Новости':'News','Настройки':'Einstellungen','Уведомления':'Mitteilungen','Тёмная тема':'Dunkles Design','Показать индикатор чат-трекера':'Chat-Tracker-Anzeige zeigen','Настроить чат-трекер':'Chat Tracker einstellen','Синхронизировать клавиатуру':'Tastatur synchronisieren','Размер клавиатуры':'Tastaturgröße','Актуальный уровень администрации':'Aktuelle Admin-Stufe','Язык приложения':'App-Sprache','О приложении':'Über die App','Проверить обновления':'Nach Updates suchen','Очистить данные':'Daten löschen','Выйти из аккаунта':'Abmelden','Обычные команды':'Normale Befehle','Администрация':'Administration','Наказания':'Strafen','Телепорт':'Teleport','Трекер':'Tracker','Системная клавиатура':'Systemtastatur','Сохранить настройки':'Einstellungen speichern','Проверить распознавание':'Erkennung testen','Язык интерфейса применён.':'App-Sprache wurde angewendet.'
  }
 };
 const GTI_ORIGINAL_TEXT=new WeakMap();
@@ -2869,8 +2863,7 @@ function openLanguagePicker(){
 }
 function applyDarkTheme(enabled){document.body.classList.toggle('gti-light-theme',!enabled);localStorage.setItem('gtiDarkTheme',enabled?'1':'0');const sw=document.getElementById('darkThemeSwitch');if(sw)sw.classList.toggle('on',enabled);}
 function toggleDarkTheme(){applyDarkTheme(document.body.classList.contains('gti-light-theme'));}
-async function toggleNotifications(){const sw=document.getElementById('notificationsSwitch');if(localStorage.getItem('gtiNotifications')==='1'){localStorage.setItem('gtiNotifications','0');if(sw)sw.classList.remove('on');showMessage('Уведомления приложения выключены.');return;}try{const native=window.Capacitor?.Plugins?.SharedCommands;if(!native?.requestAppNotifications){showMessage('Системный модуль уведомлений недоступен в этой сборке.');return;}const result=await native.requestAppNotifications();const ok=result?.authorized===true;localStorage.setItem('gtiNotifications',ok?'1':'0');if(sw)sw.classList.toggle('on',ok);showMessage(ok?'Разрешение на уведомления выдано.':'Уведомления запрещены в настройках iPhone.');}catch(e){showMessage('Не удалось запросить разрешение уведомлений: '+(e.message||'ошибка'));}}
-function initPreferenceControls(){applyLanguagePreference();applyDarkTheme(localStorage.getItem('gtiDarkTheme')!=='0');const sw=document.getElementById('notificationsSwitch');if(sw)sw.classList.toggle('on',localStorage.getItem('gtiNotifications')==='1');}
+function initPreferenceControls(){applyLanguagePreference();applyDarkTheme(localStorage.getItem('gtiDarkTheme')!=='0');}
 function renderChatTrackerSettings(content){const panel=document.createElement('div');panel.className='tracker-setting-panel';const intro=document.createElement('p');intro.textContent='Настройки внешнего индикатора. Сам механизм чат-трекера пока не меняем.';panel.appendChild(intro);[['Показывать плавающий индикатор','gtiTrackerVisible'],['Уведомлять о новом репорте','gtiTrackerNotify'],['Показывать текст репорта','gtiTrackerText']].forEach(([label,key])=>{const row=document.createElement('label');row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px';const span=document.createElement('span');span.textContent=label;row.appendChild(span);const input=document.createElement('input');input.type='checkbox';input.style.cssText='width:24px;height:24px;accent-color:#00e8d6';input.checked=localStorage.getItem(key)!=='0';input.onchange=()=>localStorage.setItem(key,input.checked?'1':'0');row.appendChild(input);panel.appendChild(row)});const save=document.createElement('button');save.className='primary';save.style.marginTop='16px';save.textContent='Сохранить настройки';save.onclick=()=>showMessage('Настройки индикатора сохранены. Сам чат-трекер не изменён.');panel.appendChild(save);content.appendChild(panel);}
 function updateVipCornerBadge(){let badge=document.getElementById('gtiVipCornerBadge');if(!gtiCurrentUser?.vipActive){badge?.remove();document.body.classList.remove('gti-vip-active');return;}document.body.classList.add('gti-vip-active');if(!badge){badge=document.createElement('div');badge.id='gtiVipCornerBadge';badge.textContent='♛ VIP';document.body.appendChild(badge);}}
 
@@ -3114,119 +3107,6 @@ body.gti-vip-active .home-vip,body.gti-vip-active .vip-nav{border-color:#e5c477!
 #gtiTrackerProfileStats .gti-tracker-profile-legend{display:flex;justify-content:space-between;gap:4px;margin-top:6px;color:#b9cde5;font-size:8px}
 
 </style>
-<script id="gti-update-checker">
-/* GTI in-app updates: reads update-manifest.json, verifies IPA SHA-256, hands off to BariStore.
-   GTI_APP_BUILD is stamped by scripts/release-update.js during the release build. */
-window.GTI_APP_BUILD = window.GTI_APP_BUILD || { version: "1.0.0", build: 0 };
-(function (root) {
-  "use strict";
-  var CFG = {
-    manifestUrl: "https://raw.githubusercontent.com/tengiskhaloyan4-dev/GTIphoneXTools/main/update-manifest.json",
-    bariStoreScheme: "baristore://",
-    startDelayMs: 4000,
-    intervalMs: 6 * 60 * 60 * 1000,
-    resumeMinGapMs: 30 * 60 * 1000
-  };
-  function toInt(v) { var n = Number(v); return isFinite(n) && n >= 0 ? Math.floor(n) : 0; }
-  function validManifest(m) {
-    if (!m || typeof m !== "object") return false;
-    if (!(toInt(m.build) > 0)) return false;
-    if (!/^https:\/\//i.test(String(m.ipaUrl || ""))) return false;
-    if (!/^[0-9a-f]{64}$/i.test(String(m.sha256 || ""))) return false;
-    return true;
-  }
-  function isNewer(m, current) { return validManifest(m) && toInt(m.build) > toInt(current && current.build); }
-  function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
-  function sha256Hex(buf) { return root.crypto.subtle.digest("SHA-256", buf).then(hex); }
-  function verifyIpa(buf, expected) {
-    return sha256Hex(buf).then(function (actual) { return { ok: actual === String(expected).toLowerCase(), actual: actual }; });
-  }
-  function fetchManifest(fetchImpl) {
-    var url = CFG.manifestUrl + "?t=" + Date.now();
-    return (fetchImpl || root.fetch)(url, { cache: "no-store" }).then(function (r) {
-      if (!r.ok) throw new Error("manifest HTTP " + r.status);
-      return r.json();
-    });
-  }
-  function checkForUpdate(opts) {
-    opts = opts || {};
-    return fetchManifest(opts.fetch).then(function (m) { return isNewer(m, opts.current || root.GTI_APP_BUILD) ? m : null; });
-  }
-  function nativePlugin() { return root.Capacitor && root.Capacitor.Plugins && root.Capacitor.Plugins.SharedCommands; }
-  function nativeReady() { var p = nativePlugin(); return !!(p && p.downloadUpdate && p.shareUpdate); }
-  function downloadAndVerify(m, fetchImpl) {
-    if (!fetchImpl && nativeReady()) {
-      return nativePlugin().downloadUpdate({ url: m.ipaUrl, sha256: m.sha256 }).then(function () { return null; });
-    }
-    return (fetchImpl || root.fetch)(m.ipaUrl).then(function (r) {
-      if (!r.ok) throw new Error("IPA HTTP " + r.status);
-      return r.arrayBuffer();
-    }).then(function (buf) {
-      return verifyIpa(buf, m.sha256).then(function (v) {
-        if (!v.ok) throw new Error("SHA-256 не совпадает — файл не передан");
-        return buf;
-      });
-    });
-  }
-  function handoffToBariStore(buf, m) {
-    if (!buf && nativeReady()) return nativePlugin().shareUpdate();
-    var name = "GTIphoneXTools-" + m.build + ".ipa";
-    var file = typeof root.File === "function" ? new root.File([buf], name, { type: "application/octet-stream" }) : null;
-    var nav = root.navigator || {};
-    if (file && nav.canShare && nav.share && nav.canShare({ files: [file] })) {
-      return nav.share({ files: [file], title: "GTIphoneXTools " + (m.version || m.build) });
-    }
-    root.location.href = CFG.bariStoreScheme;
-    return Promise.resolve();
-  }
 
-  var api = { CFG: CFG, validManifest: validManifest, isNewer: isNewer, sha256Hex: sha256Hex, verifyIpa: verifyIpa,
-    checkForUpdate: checkForUpdate, downloadAndVerify: downloadAndVerify, handoffToBariStore: handoffToBariStore };
-  root.GTIUpdater = api;
-
-  var doc = root.document;
-  if (!doc || !doc.body) return;
-  var lastCheck = 0, banner = null, busy = false;
-  function el(tag, css, text) { var e = doc.createElement(tag); if (css) e.style.cssText = css; if (text) e.textContent = text; return e; }
-  function hide() { if (banner && banner.parentNode) banner.parentNode.removeChild(banner); banner = null; }
-  function show(text, buttons) {
-    hide();
-    banner = el("div", "position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:99999;padding:12px;border:1px solid #168fff;border-radius:14px;background:linear-gradient(145deg,#0d2544,#040b19);color:#f5fbff;box-shadow:0 0 16px #007bff55;font:13px/1.4 -apple-system,system-ui,sans-serif");
-    banner.appendChild(el("div", "margin-bottom:8px", text));
-    var row = el("div", "display:flex;gap:8px");
-    buttons.forEach(function (b) {
-      var btn = el("button", "flex:1;padding:9px;border-radius:10px;border:1px solid #168fff;background:" + (b.primary ? "#078cff" : "#06152b") + ";color:#fff;font-weight:700", b.label);
-      btn.type = "button"; btn.onclick = b.onClick; row.appendChild(btn);
-    });
-    banner.appendChild(row); doc.body.appendChild(banner);
-  }
-  function offer(m) { startUpdate(m); }
-  function startUpdate(m) {
-    if (busy) return; busy = true;
-    show("Найдено обновление " + (m.version || "") + " (сборка " + m.build + "). Загрузка и проверка SHA-256…", []);
-    downloadAndVerify(m).then(function (buf) {
-      busy = false;
-      show("Обновление " + (m.version || "") + " загружено, SHA-256 совпал. Открыть BariStore для установки?", [
-        { label: "Открыть BariStore", primary: true, onClick: function () {
-          handoffToBariStore(buf, m).catch(function (e) { if (!e || e.name !== "AbortError") show("Не удалось передать файл: " + (e && e.message), [{ label: "Закрыть", onClick: hide }]); });
-        } },
-        { label: "Отмена", onClick: hide }
-      ]);
-    }).catch(function (e) {
-      busy = false;
-      show("Обновление не установлено: " + (e && e.message), [{ label: "Повторить", primary: true, onClick: function () { startUpdate(m); } }, { label: "Закрыть", onClick: hide }]);
-    });
-  }
-  function run(force) {
-    if (busy) return;
-    if (!force && Date.now() - lastCheck < CFG.resumeMinGapMs) return;
-    lastCheck = Date.now();
-    checkForUpdate().then(function (m) { if (m) offer(m); }).catch(function () { /* offline: try again later */ });
-  }
-  root.setTimeout(function () { run(true); }, CFG.startDelayMs);
-  root.setInterval(function () { run(true); }, CFG.intervalMs);
-  doc.addEventListener("visibilitychange", function () { if (!doc.hidden) run(false); });
-})(typeof window !== "undefined" ? window : globalThis);
-</script>
 </body>
 </html>

@@ -6,15 +6,15 @@
 
 function parseReportTexts(text) {
   const source = String(text || "");
-  const legacy = source.match(/\[\s*🟢?\s*вы не ответили на репорт\s*\]\s*[:：-]\s*\[\s*([\p{L}\p{N}_.-]{1,32})\s*\]\s*\[\s*(\d{1,12})\s*\]\s*[:：-]\s*\[\s*([^\]]{1,500})\s*\]/iu);
-  if (legacy) {
-    const report = { nickname: legacy[1].trim(), id: legacy[2], text: legacy[3].trim() };
-    return Number(report.id) > 0 && report.text ? [report] : [];
-  }
   const lines = source.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-  const fullLine = /^([\p{L}\p{N}_.-]{1,32})\s*\[\s*(\d{1,12})\s*\]\s*[:：;]\s*(.{1,500})$/u;
+  const legacyPattern = /\[\s*🟢?\s*вы не ответили на репорт\s*\]\s*[:：-]\s*\[\s*([\p{L}\p{N}_.-]{1,32})\s*\]\s*\[\s*(\d{1,12})\s*\]\s*[:：-]\s*\[(.+)\]\s*$/gimu;
+  const fullLine = /^([\p{L}\p{N}_.-]{1,32})\s*\[\s*(\d{1,12})\s*\]\s*[:：;]\s*(.+)$/u;
   const headerOnly = /^([\p{L}\p{N}_.-]{1,32})\s*\[\s*(\d{1,12})\s*\]\s*[:：;]?$/u;
   const found = [];
+  for (const match of source.matchAll(legacyPattern)) {
+    const report = { nickname: match[1].trim(), id: match[2], text: match[3].trim() };
+    if (Number(report.id) > 0 && report.text) found.push(report);
+  }
   for (let index = 0; index < lines.length; index += 1) {
     const match = lines[index].match(fullLine);
     let nickname, id, body;
@@ -28,13 +28,23 @@ function parseReportTexts(text) {
       body = next;
       index += 1;
     }
-    body = String(body || "").trim();
+    const continuation = [];
+    while (index + 1 < lines.length && !fullLine.test(lines[index + 1]) &&
+           !headerOnly.test(lines[index + 1]) &&
+           !/\[\s*🟢?\s*вы не ответили на репорт\s*\]/iu.test(lines[index + 1])) {
+      continuation.push(lines[index + 1]);
+      index += 1;
+    }
+    body = [String(body || "").trim(), ...continuation].filter(Boolean).join("\n");
     if (!/^\d{1,12}$/.test(id) || Number(id) <= 0 || !body) continue;
-    const report = { nickname: nickname.trim(), id, text: body };
-    const fingerprint = [report.id, report.nickname.toLocaleLowerCase(), report.text.toLocaleLowerCase()].join("|");
-    if (!found.some(item => item.fingerprint === fingerprint)) found.push({ ...report, fingerprint });
+    found.push({ nickname: nickname.trim(), id, text: body });
   }
-  return found.map(({ fingerprint, ...report }) => report);
+  const unique = new Map();
+  for (const report of found) {
+    const key = reportFingerprint(report);
+    if (!unique.has(key)) unique.set(key, report);
+  }
+  return [...unique.values()];
 }
 
 function parseReportText(text) {
@@ -51,10 +61,18 @@ function normalizeText(value) {
     .trim();
 }
 
+function normalizeNickname(value) {
+  return String(value || "")
+    .normalize("NFKC")
+    .toLocaleLowerCase("ru")
+    .replace(/ё/g, "е")
+    .trim();
+}
+
 function reportHash(report) {
   const input = [
     String(report?.id || "").trim(),
-    normalizeText(report?.nickname),
+    normalizeNickname(report?.nickname),
     normalizeText(report?.text)
   ].join("|");
   let hash = 2166136261;
@@ -68,9 +86,20 @@ function reportHash(report) {
 function reportFingerprint(report) {
   return [
     String(report?.id || "").trim(),
-    normalizeText(report?.nickname),
+    normalizeNickname(report?.nickname),
     normalizeText(report?.text)
   ].join("|");
+}
+
+function reportIdentity(report) {
+  return [
+    String(report?.id || "").trim(),
+    normalizeNickname(report?.nickname)
+  ].join("|");
+}
+
+function isPrefixCompatible(left, right) {
+  return left === right || left.startsWith(right) || right.startsWith(left);
 }
 
 function createReportQueue(reports = []) {
@@ -78,7 +107,10 @@ function createReportQueue(reports = []) {
   for (const report of reports) {
     if (!report || !report.id || !report.nickname || !report.text) continue;
     const key = reportFingerprint(report);
-    if (!unique.has(key)) unique.set(key, { ...report, status: report.status || "unanswered" });
+    const current = unique.get(key);
+    if (!current || (current.status !== "answered" && report.status === "answered")) {
+      unique.set(key, { ...report, status: report.status || "unanswered" });
+    }
   }
   return [...unique.values()].sort((a, b) => Number(Boolean(a.skippedAt)) - Number(Boolean(b.skippedAt)) || Number(a.createdAt) - Number(b.createdAt));
 }
@@ -94,17 +126,39 @@ function enqueueReport(queue, report) {
     return { queue: createReportQueue(queue), added: false, reason: "empty-text" };
   }
   const normalized = createReportQueue(queue);
+  const identity = reportIdentity(report);
+  const incomingText = normalizeText(report.text);
+  const existingIndex = normalized.findIndex(item =>
+    reportIdentity(item) === identity &&
+    isPrefixCompatible(normalizeText(item.text), incomingText)
+  );
+  if (existingIndex >= 0) {
+    const existing = normalized[existingIndex];
+    if (existing.status === "answered" || incomingText.length <= normalizeText(existing.text).length) {
+      return { queue: normalized, added: false, updated: false, reason: "duplicate" };
+    }
+    normalized[existingIndex] = {
+      ...existing,
+      ...report,
+      status: existing.status,
+      createdAt: existing.createdAt,
+      skippedAt: existing.skippedAt
+    };
+    return { queue: createReportQueue(normalized), added: false, updated: true, reason: "updated" };
+  }
   const fingerprint = reportFingerprint(report);
   if (normalized.some(item => reportFingerprint(item) === fingerprint)) {
-    return { queue: normalized, added: false, reason: "duplicate" };
+    return { queue: normalized, added: false, updated: false, reason: "duplicate" };
   }
   normalized.push({ ...report, status: "unanswered", createdAt: Number(report.createdAt) || Date.now() });
   normalized.sort((a, b) => Number(Boolean(a.skippedAt)) - Number(Boolean(b.skippedAt)) || Number(a.createdAt) - Number(b.createdAt));
-  return { queue: normalized, added: true, reason: "added" };
+  return { queue: normalized, added: true, updated: false, reason: "added" };
 }
 
 function currentUnanswered(queue) {
-  return createReportQueue(queue).find(report => report.status === "unanswered") || null;
+  return createReportQueue(queue).find(report =>
+    report.status === "unanswered" && !Number(report.skippedAt)
+  ) || null;
 }
 
 // ❌ only moves the visible cursor. The report remains unanswered and is not deleted.
@@ -127,11 +181,11 @@ function confirmReportAnswer(queue, evidence) {
   const normalized = createReportQueue(queue);
   if (!evidence || evidence.confident !== true) return { queue: normalized, confirmed: false, reason: "uncertain-evidence" };
   const id = String(evidence.reportId || "");
-  const targetNick = normalizeText(evidence.playerNickname);
+  const targetNick = normalizeNickname(evidence.playerNickname);
   const index = normalized.findIndex(item =>
     item.status === "unanswered" &&
-    (id ? String(item.id) === id : normalizeText(item.nickname) === targetNick) &&
-    (!targetNick || normalizeText(item.nickname) === targetNick) &&
+    (id ? String(item.id) === id : normalizeNickname(item.nickname) === targetNick) &&
+    (!targetNick || normalizeNickname(item.nickname) === targetNick) &&
     Number(evidence.timestamp) >= Number(item.createdAt)
   );
   if (index < 0) return { queue: normalized, confirmed: false, reason: "no-matching-report" };
@@ -199,18 +253,45 @@ function classifyOCRConfidence(fields, sensitivity = "high") {
   return { accepted: valid && hasFields, threshold, reason: !hasFields ? "missing-fields" : valid ? "accepted" : "low-confidence" };
 }
 
+function trackerPerformanceMetrics(event) {
+  const timing = event?.timing || {};
+  const elapsed = (start, end) => {
+    const first = Number(timing[start]), last = Number(timing[end]);
+    return Number.isFinite(first) && Number.isFinite(last) && last >= first
+      ? Math.round((last - first) * 10) / 10
+      : null;
+  };
+  const duration = key => {
+    const value = Number(timing[key]);
+    return Number.isFinite(value) && value >= 0 ? Math.round(value * 10) / 10 : null;
+  };
+  return {
+    frameToOCRMs: elapsed("replayKitReceivedAtMs", "ocrStartedAtMs"),
+    ocrSamplingIntervalMs: duration("ocrSamplingIntervalMs"),
+    ocrMs: elapsed("ocrStartedAtMs", "ocrCompletedAtMs"),
+    ocrToParserMs: elapsed("ocrCompletedAtMs", "parserStartedAtMs"),
+    parserMs: elapsed("parserStartedAtMs", "parserCompletedAtMs"),
+    stabilityMs: elapsed("firstSeenAtMs", "queuedAtMs"),
+    parserToQueueMs: elapsed("parserCompletedAtMs", "queuedAtMs"),
+    appGroupWriteMs: duration("appGroupWriteDurationMs"),
+    appGroupToKeyboardMs: elapsed("appGroupCommittedAtMs", "keyboardReceivedAtMs"),
+    keyboardDisplayMs: elapsed("keyboardReceivedAtMs", "keyboardDisplayedAtMs"),
+    endToEndMs: elapsed("firstSeenAtMs", "keyboardDisplayedAtMs")
+  };
+}
+
 if (typeof window !== "undefined") window.ChatTrackerCore = {
-  parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport,
+  parseReportText, parseReportTexts, normalizeText, normalizeNickname, reportIdentity, reportFingerprint, reportHash, createReportQueue, enqueueReport,
   currentUnanswered, skipVisibleReport, confirmReportAnswer,
   localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
-  classifyOCRConfidence
+  classifyOCRConfidence, trackerPerformanceMetrics
 };
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport,
+    parseReportText, parseReportTexts, normalizeText, normalizeNickname, reportIdentity, reportFingerprint, reportHash, createReportQueue, enqueueReport,
     currentUnanswered, skipVisibleReport, confirmReportAnswer,
     localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
-    classifyOCRConfidence
+    classifyOCRConfidence, trackerPerformanceMetrics
   };
 }

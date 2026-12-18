@@ -28,12 +28,16 @@ if (!fs.existsSync(iosDir)) {
 }
 
 fs.mkdirSync(webDir, { recursive: true });
-for (const file of ["index.html", "chat-tracker.js", "chat-tracker.json", "manifest.json", "icon.svg"]) {
+for (const file of ["index.html", "chat-tracker.js", "chat-tracker.json", "manifest.json", "icon.svg", "update-client.js"]) {
   const source = path.join(process.cwd(), file);
   if (fs.existsSync(source)) {
     fs.copyFileSync(source, path.join(webDir, file));
   }
 }
+const appHtmlPath = path.join(webDir, "index.html");
+const appHtml = fs.readFileSync(appHtmlPath, "utf8");
+const buildNumber = String(process.env.GTI_BUILD_NUMBER || "0").replace(/[^0-9]/g, "") || "0";
+fs.writeFileSync(appHtmlPath, appHtml.replace('data-gti-build="0"', `data-gti-build="${buildNumber}"`));
 fs.mkdirSync(webAssetsDir, { recursive: true });
 fs.copyFileSync(
   path.join(process.cwd(), "assets", "GTIphoneXTools-AppIcon.jpg"),

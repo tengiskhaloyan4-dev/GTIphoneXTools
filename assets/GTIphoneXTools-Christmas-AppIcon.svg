@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+ <radialGradient id="bg"><stop stop-color="#173d30"/><stop offset=".62" stop-color="#071a14"/><stop offset="1" stop-color="#020807"/></radialGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff0a8"/><stop offset=".42" stop-color="#e6bd55"/><stop offset="1" stop-color="#8d5b19"/></linearGradient>
+ <linearGradient id="red" x2="0" y2="1"><stop stop-color="#ff6574"/><stop offset=".55" stop-color="#d90e32"/><stop offset="1" stop-color="#76051d"/></linearGradient>
+ <linearGradient id="metal" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".28" stop-color="#b9f4dc"/><stop offset=".62" stop-color="#38bd87"/><stop offset="1" stop-color="#08764e"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="16" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
+<rect x="34" y="34" width="956" height="956" rx="202" fill="none" stroke="#d8b65b" stroke-width="8" opacity=".8"/>
+<circle cx="512" cy="550" r="340" fill="#0c3828" stroke="#d4b35a" stroke-width="5" opacity=".8"/>
+<g fill="#eafff5" opacity=".9"><circle cx="170" cy="245" r="8"/><circle cx="845" cy="250" r="7"/><circle cx="225" cy="720" r="6"/><circle cx="820" cy="760" r="9"/><circle cx="680" cy="140" r="5"/><circle cx="360" cy="155" r="6"/></g>
+<g stroke="#eafff5" stroke-width="8" stroke-linecap="round" opacity=".9"><path d="M170 330v46m-23-23h46m-39-16 32 32m0-32-32 32"/><path d="M850 420v48m-24-24h48m-41-17 34 34m0-34-34 34"/><path d="M770 150v34m-17-17h34m-29-12 24 24m0-24-24 24"/></g>
+<path d="M282 420 340 350 410 410 512 280 615 410 686 350 742 420 715 490 310 490Z" fill="url(#gold)" stroke="#fff0b0" stroke-width="12" stroke-linejoin="round" filter="url(#glow)"/>
+<circle cx="340" cy="350" r="18" fill="#fff1b0"/><circle cx="512" cy="280" r="22" fill="#fff1b0"/><circle cx="686" cy="350" r="18" fill="#fff1b0"/>
+<path d="M320 465h384v65H320z" rx="20" fill="url(#gold)" stroke="#fff0b0" stroke-width="8"/>
+<path d="M280 660c0-190 100-300 255-300 85 0 148 28 197 84l-96 94c-27-31-59-46-101-46-86 0-140 63-140 161 0 94 54 151 139 151 43 0 77-12 105-37v-68H510V590h270v222c-66 89-158 134-279 134-137 0-221-111-221-286Z" fill="url(#metal)" stroke="#d6ffe9" stroke-width="12" stroke-linejoin="round" filter="url(#glow)"/>
+<path d="M612 175c40-83 121-105 191-65 42 24 62 68 48 109-15 42-60 62-111 55l-65 59-66-63c-24-26-20-64 3-95Z" fill="url(#red)" stroke="#fff1df" stroke-width="13"/>
+<path d="M660 286c45-46 105-63 166-48" fill="none" stroke="#fff4e8" stroke-width="24" stroke-linecap="round"/>
+<circle cx="839" cy="236" r="38" fill="#fff7ed" stroke="#e6d9ce" stroke-width="8"/>
+<path d="M610 178c39-62 103-86 159-68" fill="none" stroke="#ff9aa6" stroke-width="12" stroke-linecap="round"/>
+<text x="512" y="920" text-anchor="middle" font-family="Arial,sans-serif" font-size="54" font-weight="900" letter-spacing="7" fill="#f3d982">GTIphoneXTools</text>
+</svg>

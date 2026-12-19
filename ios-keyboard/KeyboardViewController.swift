@@ -66,6 +66,7 @@ final class KeyboardViewController: UIInputViewController {
     private var lastSyncDiagnostic = ""
     private var lastSharedCommands = ""
     private var lastTrackerReport = ""
+    private var lastTrackerReviewKey = ""
     private var trackerReport: [String: Any]?
     private var trackerAnsweredButton: UIButton?
     private weak var videoRecordingButton: UIButton?
@@ -154,6 +155,9 @@ final class KeyboardViewController: UIInputViewController {
             let normalizedLevel = min(max(storedLevel == 0 ? 1 : storedLevel, 1), 5)
             let report = self.latestTrackerReportPayload(from: defaults)
             let trackerVersion = defaults.string(forKey: "trackerSyncVersion") ?? ""
+            let trackerReviewKey = defaults.string(forKey: "gtiTrackerReviewingReportKey") ?? ""
+            let trackerReviewChanged = trackerReviewKey != self.lastTrackerReviewKey
+            if trackerReviewChanged { self.lastTrackerReviewKey = trackerReviewKey }
             let videoRecordingEnabled = defaults.bool(forKey: "gtiVideoRecordingEnabled")
             let broadcastStatus = defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting"
             let lastVideoFrameAt = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
@@ -250,7 +254,7 @@ final class KeyboardViewController: UIInputViewController {
                 self.applySavedKeyboardHeight()
             }
 
-            if commandsChanged || heightChanged || reportChanged || adminLevelChanged {
+            if commandsChanged || heightChanged || reportChanged || adminLevelChanged || trackerReviewChanged {
                 self.buildKeyboard()
             }
         }
@@ -528,6 +532,7 @@ final class KeyboardViewController: UIInputViewController {
               let defaults = UserDefaults(suiteName: appGroup) else { return }
         var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
         let fingerprint = trackerFingerprint(id: id, nickname: nickname, text: text)
+        let eventKey = trackerEventKey(report)
         let now = Date().timeIntervalSince1970
         for index in queue.indices {
             let item = queue[index]
@@ -922,7 +927,7 @@ final class KeyboardViewController: UIInputViewController {
         commandsScroll.showsVerticalScrollIndicator = true
         commandsScroll.showsHorizontalScrollIndicator = false
         commandsScroll.alwaysBounceVertical = true
-        commandsScroll.heightAnchor.constraint(equalToConstant: 76).isActive = true
+        commandsScroll.heightAnchor.constraint(equalToConstant: selectedCategory == "tracker" ? 88 : 76).isActive = true
 
         let commandsGrid = UIStackView()
         commandsGrid.axis = .vertical
@@ -947,7 +952,7 @@ final class KeyboardViewController: UIInputViewController {
                 row.axis = .horizontal
                 row.spacing = 5
                 row.distribution = .fillEqually
-                row.heightAnchor.constraint(equalToConstant: 33).isActive = true
+                row.heightAnchor.constraint(equalToConstant: selectedCategory == "tracker" ? 42 : 33).isActive = true
                 commandsGrid.addArrangedSubview(row)
                 commandRow = row
             }
@@ -963,7 +968,7 @@ final class KeyboardViewController: UIInputViewController {
                 let button = makeKey(name, special: true) { [weak self] in
                     self?.runCommand(item)
                 }
-                button.titleLabel?.font = .systemFont(ofSize: 11, weight: .semibold)
+                button.titleLabel?.font = .systemFont(ofSize: selectedCategory == "tracker" ? 12 : 11, weight: .bold)
                 button.titleLabel?.numberOfLines = 2
                 button.titleLabel?.lineBreakMode = .byWordWrapping
                 button.titleLabel?.textAlignment = .center
@@ -973,7 +978,7 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
 
-        if (selectedCategory != "tracker" || trackerReport != nil),
+        if selectedCategory != "tracker",
            let playerID = pendingSpectateID {
             let spec = makeKey("/sp \(playerID)", special: true) { [weak self] in
                 guard let self else { return }

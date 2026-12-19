@@ -379,7 +379,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             "\(($0["id"] as? String ?? ""))|\(($0["nickname"] as? String ?? "").lowercased())"
         })
         for key in Array(reportStability.keys) where !candidateKeys.contains(key) {
-            if let candidate = reportStability[key], capturedAt - candidate.stableSince > 3.0 {
+            if let candidate = reportStability[key], capturedAt - candidate.stableSince > 1.5 {
                 reportStability.removeValue(forKey: key)
             }
         }
@@ -411,7 +411,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
         let visibleFingerprints = Set(stableReports.map { reportHash(id: $0["id"] as? String ?? "", nickname: $0["nickname"] as? String ?? "", text: $0["text"] as? String ?? "") })
         for key in Array(emittedReportEvents.keys) {
-            if !visibleFingerprints.contains(key), capturedAt - (emittedReportEvents[key] ?? 0) > 3.0 { emittedReportEvents.removeValue(forKey: key) }
+            if !visibleFingerprints.contains(key), capturedAt - (emittedReportEvents[key] ?? 0) > 1.5 { emittedReportEvents.removeValue(forKey: key) }
         }
         var freshStableReports: [[String: Any]] = []
         for var report in stableReports {
@@ -449,12 +449,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 queueChanged = true
                 continue
             }
-            let recentDuplicate = queue.contains { item in
-                abs(now - (item["createdAt"] as? Double ?? 0)) <= 3.0 &&
-                reportHash(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "") == hash
-            }
             let recentlyHandled = handled.contains { ($0["hash"] as? String) == hash }
-            guard !recentlyHandled && !recentDuplicate else { continue }
+            guard !recentlyHandled else { continue }
             var item = report
             item["status"] = "unanswered"
             if item["eventId"] == nil { item["eventId"] = UUID().uuidString }

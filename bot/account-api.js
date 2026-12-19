@@ -402,6 +402,21 @@ const server = http.createServer(async (req, res) => {
       if (!promo) return send(res, 404, { error: "Промокод не найден." });
       promo.enabled = false; audit(user, "promo_disabled", promo.id); save(); return send(res, 200, { ok: true });
     }
+    if (req.method === "POST" && route.startsWith("/api/creator/players/") && route.endsWith("/delete")) {
+      if (!requireRole(user, ["creator"])) return send(res, 403, { error: "Удалять аккаунты может только создатель." });
+      const targetId = decodeURIComponent(route.split("/")[4] || "");
+      const index = db.users.findIndex(u => u.id === targetId && u.role === "player");
+      if (index < 0) return send(res, 404, { error: "Игрок не найден. Можно удалять только аккаунты игроков." });
+      const [target] = db.users.splice(index, 1);
+      const removedRecovery = db.recovery.filter(r => r.userId === target.id).length;
+      db.recovery = db.recovery.filter(r => r.userId !== target.id);
+      db.promos.forEach(promo => {
+        if (Array.isArray(promo.activations)) promo.activations = promo.activations.filter(item => item.userId !== target.id);
+      });
+      audit(user, "player_account_deleted", target.id, { nickname: target.nickname || null, login: target.login, removedRecoveryRequests: removedRecovery });
+      save();
+      return send(res, 200, { ok: true, deletedUserId: target.id });
+    }
     if (req.method === "POST" && route.startsWith("/api/creator/players/") && route.endsWith("/nickname")) {
       if (!requireRole(user, ["creator"])) return send(res, 403, { error: "Доступ только создателю." });
       const target = db.users.find(u => u.id === route.split("/")[4] && u.role === "player");

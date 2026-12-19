@@ -1681,6 +1681,7 @@ body.gti-holiday-theme #keyboardLab,body.gti-holiday-theme #gtiKeyboardPreview,b
 body.gti-training-active{overscroll-behavior:none}
 @media(prefers-reduced-motion:reduce){body.gti-holiday-theme:after,.gti-training-spotlight{animation:none!important}}
 </style>
+<script src="voice-lines.js"></script>
 </head>
 <body>
 
@@ -3187,6 +3188,28 @@ const CATS=[
 let activeCategory='tracker',speakTimer=null,speechRunId=0;
 let onboardingActive=false,onboardingIndex=0,onboardingTimer=null;
 function progress(){try{return JSON.parse(localStorage.getItem('gtiAssistantProgress')||'{}')}catch(_){return {}}}
+let gtiVoiceAudio=null,gtiVoiceHideTimer=null;
+function gtiPlayVoiceLine(id){
+ const entry=Array.isArray(window.GTI_VOICE_LINES)?window.GTI_VOICE_LINES.find(x=>Number(x.id)===Number(id)):null;
+ if(!entry)return false;
+ const run=++speechRunId;
+ clearTimeout(speakTimer);clearTimeout(gtiVoiceHideTimer);
+ if(window.speechSynthesis)try{window.speechSynthesis.cancel()}catch(_){}
+ const bubble=document.getElementById('gtiAssistantBubble'),out=document.getElementById('gtiAssistantBubbleText');
+ if(out)out.textContent=entry.text;if(bubble)bubble.classList.add('show');
+ const hide=()=>{if(run===speechRunId&&bubble)bubble.classList.remove('show')};
+ const fallback=()=>{if(run!==speechRunId)return;hide();try{speak(entry.text,{manual:true})}catch(_){}};
+ try{
+  if(!gtiVoiceAudio){gtiVoiceAudio=new Audio();gtiVoiceAudio.preload='auto'}
+  gtiVoiceAudio.pause();gtiVoiceAudio.onended=null;gtiVoiceAudio.onerror=null;
+  gtiVoiceAudio.src='voice/Lines/'+entry.filename;gtiVoiceAudio.load();
+  gtiVoiceAudio.onended=hide;gtiVoiceAudio.onerror=fallback;
+  const play=gtiVoiceAudio.play();if(play&&typeof play.catch==='function')play.catch(fallback);
+  gtiVoiceHideTimer=setTimeout(hide,Math.max(2500,(Number(entry.duration_s)||5)*1000+1200));
+  return true;
+ }catch(_){fallback();return false}
+}
+window.gtiPlayVoiceLine=gtiPlayVoiceLine;
 function speak(message,options={}){
  message=String(message||'').trim();if(!message)return;
  const manual=options.manual===true;
@@ -3225,7 +3248,7 @@ function renderGuide(){
 function openLesson(id){
  const item=GUIDE.find(x=>x.id===id);if(!item)return;const p=progress();p[id]=true;localStorage.setItem('gtiAssistantProgress',JSON.stringify(p));renderGuide();
  const answer=document.getElementById('gtiAssistantAnswer');if(answer){answer.style.display='block';answer.textContent=item.title+'\n'+item.text}
- const exp=localStorage.getItem('gtiAssistantExperience');speakManual(exp==='expert'?item.title+'. '+item.text.split('. ').slice(0,2).join('. '):item.text);
+ const exp=localStorage.getItem('gtiAssistantExperience');const lessonVoiceIds={welcome:1,keyboard:31,tracker:46,report:47,commands:38,famwar:34,profile:61,updates:21};if(!gtiPlayVoiceLine(lessonVoiceIds[id]))speakManual(exp==='expert'?item.title+'. '+item.text.split('. ').slice(0,2).join('. '):item.text);
  const spotlight={keyboard:'#gtiKeyboardTabs',tracker:'#tools .tool-row:nth-of-type(5)',report:'#tools .tool-row:nth-of-type(5)',commands:'#tools .tool-row:nth-of-type(1)',famwar:'#tools .tool-row:nth-of-type(3)',profile:'#settings .setting'}[id];if(spotlight)setTimeout(()=>window.gtiHighlight(spotlight,'Посмотри на подсвеченный элемент. '+item.title+'.'),250);
  if(id==='keyboard')window.navigate('keyboardLab');else if(id==='tracker')window.navigate('tools');else if(id==='profile')window.navigate('settings');
 }
@@ -3336,29 +3359,29 @@ init();
 const GTI_TRAINING_VERSION='2.0.0';
 let gtiTrainingActive=false,gtiTrainingIndex=0,gtiTrainingInternal=false,gtiTrainingClickAllowed=false,gtiTrainingTarget=null,gtiTrainingBeforeIds=[],gtiTrainingDemoId=null,gtiTrainingScrollY=0;
 const gtiTrainingSteps=[
- {screen:'home',title:'Добро пожаловать',text:'Я проведу тебя по приложению. Во время урока переходы между разделами и прокрутка заблокированы. Нажимай только на подсвеченные элементы.',manual:true},
- {screen:'home',title:'Открой инструменты',text:'Нажми на подсвеченную карточку «Клавиатура Инструменты». Мы начнём с создания команды.',target:'.tools-home-card',wait:'target'},
- {screen:'tools',title:'Обычные команды',text:'Открой раздел обычных команд. Здесь создаются собственные кнопки, которые затем появляются в приложении и на клавиатуре.',target:'#tools .tool-row[onclick*="commands"]',wait:'target'},
- {screen:'detail',tool:'commands',title:'Создать кнопку',text:'Нажми «Создать кнопку». Я покажу, какие поля нужно заполнить.',target:'#detailContent .add-command',wait:'target'},
- {screen:'detail',title:'Заполни тестовую команду',text:'Введи название «Учебная команда», а в шаблон — /ans {id} Проверка обучения. Затем сохрани. Это учебный шаблон: приложение только сохранит текст и не отправит его в игру.',target:'#commandModalContent input',wait:'#commandModalContent .modal-buttons button.primary-action',snapshot:true},
- {screen:'detail',title:'Как подставляется ID',text:'Команда сохранена. Переменная {id} — это место для ID игрока. При использовании клавиатура попросит ввести ID и подставит его в текст. Команда не отправляется автоматически.',target:'#detailContent .command-item:last-child',manual:true},
- {screen:'detail',title:'Как удалить команду',text:'Нажми на красную кнопку удаления у временной учебной команды. Она будет удалена после демонстрации.',target:'#detailContent .command-item:last-child .command-delete',wait:'target',deleteDemo:true},
- {screen:'tools',title:'Открой Chat Tracker',text:'Теперь открой Chat Tracker. Я объясню, где включается отслеживание репортов и какие разрешения нужны.',target:'#tools .tool-row[onclick*="chattracker"]',wait:'target'},
- {screen:'detail',tool:'chattracker',title:'Включение Chat Tracker',text:'Здесь находятся параметры трекера. Для распознавания чата iOS требует вручную запустить системную трансляцию экрана. Ассистент не может включить её вместо тебя. Прочитай настройки и нажми «Продолжить».',target:'#detailContent .tracker-setting-panel',manual:true},
- {screen:'keyboardLab',title:'Переходим к клавиатуре',text:'Теперь изучим категории клавиатуры. Предпросмотр показывает сохранённые кнопки приложения и пользователя. Сам дизайн настоящей клавиатуры не меняем.',target:'#gtiKeyboardPreview',manual:true},
- {screen:'keyboardLab',title:'Обычный',text:'Нажми вкладку «Обычный». Здесь находятся обычные команды и текстовые кнопки.',target:'#gtiKeyboardTabs button[data-category="normal"]',wait:'target'},
- {screen:'keyboardLab',title:'Admin',text:'Нажми вкладку Admin. Здесь собраны административные команды. Перед использованием проверь ID и необходимые параметры.',target:'#gtiKeyboardTabs button[data-category="admin"]',wait:'target'},
- {screen:'keyboardLab',title:'Наказание',text:'Нажми «Наказание». Перед любым наказанием администратор обязан проверить ID, время и основание.',target:'#gtiKeyboardTabs button[data-category="punishment"]',wait:'target'},
- {screen:'keyboardLab',title:'Fam-War',text:'Нажми Fam-War, чтобы посмотреть отдельные команды семейных войн.',target:'#gtiKeyboardTabs button[data-category="famwar"]',wait:'target'},
- {screen:'keyboardLab',title:'Teleport',text:'Нажми Teleport. Здесь находятся карта и сохранённые точки. Проверяй выбранное место перед использованием.',target:'#gtiKeyboardTabs button[data-category="teleport"]',wait:'target'},
- {screen:'keyboardLab',title:'Chat Tracker и быстрые ответы',text:'Нажми вкладку трекера. Здесь доступны ответы для репортов. Команда только вставляет текст — отправку всегда выполняет администратор.',target:'#gtiKeyboardTabs button[data-category="tracker"]',wait:'target'},
- {screen:'assistant',title:'Обучение завершено',text:'Ты прошёл основные разделы. Теперь можно перейти к экзамену и проверить знания. Прогресс обучения будет сохранён.',manual:true,finish:true}
+ {screen:'home',title:'Добро пожаловать',voiceId:1,text:'Я проведу тебя по приложению. Во время урока переходы между разделами и прокрутка заблокированы. Нажимай только на подсвеченные элементы.',manual:true},
+ {screen:'home',title:'Открой инструменты',voiceId:16,text:'Нажми на подсвеченную карточку «Клавиатура Инструменты». Мы начнём с создания команды.',target:'.tools-home-card',wait:'target'},
+ {screen:'tools',title:'Обычные команды',voiceId:38,text:'Открой раздел обычных команд. Здесь создаются собственные кнопки, которые затем появляются в приложении и на клавиатуре.',target:'#tools .tool-row[onclick*="commands"]',wait:'target'},
+ {screen:'detail',tool:'commands',title:'Создать кнопку',voiceId:38,text:'Нажми «Создать кнопку». Я покажу, какие поля нужно заполнить.',target:'#detailContent .add-command',wait:'target'},
+ {screen:'detail',title:'Заполни тестовую команду',voiceId:42,text:'Введи название «Учебная команда», а в шаблон — /ans {id} Проверка обучения. Затем сохрани. Это учебный шаблон: приложение только сохранит текст и не отправит его в игру.',target:'#commandModalContent input',wait:'#commandModalContent .modal-buttons button.primary-action',snapshot:true},
+ {screen:'detail',title:'Как подставляется ID',voiceId:42,text:'Команда сохранена. Переменная {id} — это место для ID игрока. При использовании клавиатура попросит ввести ID и подставит его в текст. Команда не отправляется автоматически.',target:'#detailContent .command-item:last-child',manual:true},
+ {screen:'detail',title:'Как удалить команду',voiceId:40,text:'Нажми на красную кнопку удаления у временной учебной команды. Она будет удалена после демонстрации.',target:'#detailContent .command-item:last-child .command-delete',wait:'target',deleteDemo:true},
+ {screen:'tools',title:'Открой Chat Tracker',voiceId:46,text:'Теперь открой Chat Tracker. Я объясню, где включается отслеживание репортов и какие разрешения нужны.',target:'#tools .tool-row[onclick*="chattracker"]',wait:'target'},
+ {screen:'detail',tool:'chattracker',title:'Включение Chat Tracker',voiceId:46,text:'Здесь находятся параметры трекера. Для распознавания чата iOS требует вручную запустить системную трансляцию экрана. Ассистент не может включить её вместо тебя. Прочитай настройки и нажми «Продолжить».',target:'#detailContent .tracker-setting-panel',manual:true},
+ {screen:'keyboardLab',title:'Переходим к клавиатуре',voiceId:31,text:'Теперь изучим категории клавиатуры. Предпросмотр показывает сохранённые кнопки приложения и пользователя. Сам дизайн настоящей клавиатуры не меняем.',target:'#gtiKeyboardPreview',manual:true},
+ {screen:'keyboardLab',title:'Обычный',voiceId:32,text:'Нажми вкладку «Обычный». Здесь находятся обычные команды и текстовые кнопки.',target:'#gtiKeyboardTabs button[data-category="normal"]',wait:'target'},
+ {screen:'keyboardLab',title:'Admin',voiceId:33,text:'Нажми вкладку Admin. Здесь собраны административные команды. Перед использованием проверь ID и необходимые параметры.',target:'#gtiKeyboardTabs button[data-category="admin"]',wait:'target'},
+ {screen:'keyboardLab',title:'Наказание',voiceId:34,text:'Нажми «Наказание». Перед любым наказанием администратор обязан проверить ID, время и основание.',target:'#gtiKeyboardTabs button[data-category="punishment"]',wait:'target'},
+ {screen:'keyboardLab',title:'Fam-War',voiceId:35,text:'Нажми Fam-War, чтобы посмотреть отдельные команды семейных войн.',target:'#gtiKeyboardTabs button[data-category="famwar"]',wait:'target'},
+ {screen:'keyboardLab',title:'Teleport',voiceId:36,text:'Нажми Teleport. Здесь находятся карта и сохранённые точки. Проверяй выбранное место перед использованием.',target:'#gtiKeyboardTabs button[data-category="teleport"]',wait:'target'},
+ {screen:'keyboardLab',title:'Chat Tracker и быстрые ответы',voiceId:37,text:'Нажми вкладку трекера. Здесь доступны ответы для репортов. Команда только вставляет текст — отправку всегда выполняет администратор.',target:'#gtiKeyboardTabs button[data-category="tracker"]',wait:'target'},
+ {screen:'assistant',title:'Обучение завершено',voiceId:14,text:'Ты прошёл основные разделы. Теперь можно перейти к экзамену и проверить знания. Прогресс обучения будет сохранён.',manual:true,finish:true}
 ];
 function gtiTrainingGetCard(){let card=document.getElementById('gtiTrainingCard');if(card)return card;card=document.createElement('section');card.id='gtiTrainingCard';card.hidden=true;card.setAttribute('role','dialog');card.setAttribute('aria-live','polite');card.innerHTML='<div class="gti-training-kicker">GTI ASSISTANT · ОБУЧЕНИЕ</div><div class="gti-training-progress"><span id="gtiTrainingProgressBar"></span></div><h3 id="gtiTrainingTitle"></h3><p id="gtiTrainingText"></p><div class="gti-training-actions"><button type="button" id="gtiTrainingNext">Продолжить</button></div>';document.body.appendChild(card);card.querySelector('#gtiTrainingNext').addEventListener('click',()=>gtiTrainingAdvance());return card}
 function gtiTrainingNavigate(id){gtiTrainingInternal=true;try{window.navigate(id)}finally{gtiTrainingInternal=false}}
 function gtiTrainingOpenTool(id){gtiTrainingInternal=true;try{window.openTool(id)}finally{gtiTrainingInternal=false}}
 function gtiTrainingClearSpotlight(){document.querySelectorAll('.gti-training-spotlight').forEach(el=>el.classList.remove('gti-training-spotlight'));gtiTrainingTarget=null}
-function gtiTrainingRender(){if(!gtiTrainingActive)return;const step=gtiTrainingSteps[gtiTrainingIndex];if(!step)return gtiTrainingFinish();gtiTrainingClearSpotlight();if(step.screen==='detail'&&step.tool)gtiTrainingOpenTool(step.tool);else gtiTrainingNavigate(step.screen);if(step.snapshot)gtiTrainingBeforeIds=getCustomCommands('commands').map(x=>String(x.id));const card=gtiTrainingGetCard();card.hidden=false;document.getElementById('gtiTrainingTitle').textContent=step.title;document.getElementById('gtiTrainingText').textContent=step.text;document.getElementById('gtiTrainingProgressBar').style.width=((gtiTrainingIndex+1)/gtiTrainingSteps.length*100)+'%';speak(step.title+'. '+step.text,{manual:true});const next=card.querySelector('#gtiTrainingNext');next.textContent=step.finish?'Завершить обучение':'Продолжить';next.disabled=!!step.wait;if(step.target){const el=document.querySelector(step.target);if(el){el.classList.add('gti-training-spotlight');gtiTrainingTarget=step.target;el.scrollIntoView({block:'center',behavior:'smooth'})}else{document.getElementById('gtiTrainingText').textContent+=' Элемент пока не найден — нажми «Продолжить», чтобы попробовать этот этап ещё раз.';next.disabled=false}}}
+function gtiTrainingRender(){if(!gtiTrainingActive)return;const step=gtiTrainingSteps[gtiTrainingIndex];if(!step)return gtiTrainingFinish();gtiTrainingClearSpotlight();if(step.screen==='detail'&&step.tool)gtiTrainingOpenTool(step.tool);else gtiTrainingNavigate(step.screen);if(step.snapshot)gtiTrainingBeforeIds=getCustomCommands('commands').map(x=>String(x.id));const card=gtiTrainingGetCard();card.hidden=false;document.getElementById('gtiTrainingTitle').textContent=step.title;document.getElementById('gtiTrainingText').textContent=step.text;document.getElementById('gtiTrainingProgressBar').style.width=((gtiTrainingIndex+1)/gtiTrainingSteps.length*100)+'%';if(step.voiceId)gtiPlayVoiceLine(step.voiceId);else speak(step.title+'. '+step.text,{manual:true});const next=card.querySelector('#gtiTrainingNext');next.textContent=step.finish?'Завершить обучение':'Продолжить';next.disabled=!!step.wait;if(step.target){const el=document.querySelector(step.target);if(el){el.classList.add('gti-training-spotlight');gtiTrainingTarget=step.target;el.scrollIntoView({block:'center',behavior:'smooth'})}else{document.getElementById('gtiTrainingText').textContent+=' Элемент пока не найден — нажми «Продолжить», чтобы попробовать этот этап ещё раз.';next.disabled=false}}}
 function gtiTrainingAdvance(){if(!gtiTrainingActive)return;const step=gtiTrainingSteps[gtiTrainingIndex];if(step?.wait)return;gtiTrainingIndex++;gtiTrainingRender()}
 function gtiTrainingFinish(){if(gtiTrainingDemoId){const remaining=getCustomCommands('commands').filter(x=>String(x.id)!==String(gtiTrainingDemoId));saveCustomCommands('commands',remaining);const list=document.querySelector('[data-command-category="commands"]');if(list)drawCustomCommands('commands',list);gtiTrainingDemoId=null}gtiTrainingActive=false;gtiTrainingClearSpotlight();document.getElementById('gtiTrainingCard')?.setAttribute('hidden','');document.getElementById('gtiTrainingShade')?.setAttribute('hidden','');document.body.classList.remove('gti-training-active');document.documentElement.style.overflow='';document.body.style.overflow='';window.scrollTo(0,gtiTrainingScrollY);localStorage.setItem('gtiAssistantIntroSeen','1');localStorage.setItem('gtiAssistantGuideVersion',GTI_TRAINING_VERSION);const p=progress();['welcome','commands','tracker','keyboard','report','famwar','profile','updates'].forEach(k=>p[k]=true);p.exam=false;localStorage.setItem('gtiAssistantProgress',JSON.stringify(p));renderGuide();showMessage('Обучение завершено. Прогресс сохранён.')}
 function gtiTrainingClickCapture(event){if(!gtiTrainingActive)return;const card=document.getElementById('gtiTrainingCard');if(card?.contains(event.target))return;const step=gtiTrainingSteps[gtiTrainingIndex];const modal=document.getElementById('commandModal');const insideModal=modal?.contains(event.target);const target=step?.wait&&step.wait!=='target'?document.querySelector(step.wait):null;const isTarget=step?.target&&event.target.closest(step.target);const isExpected=step?.wait==='target'?!!isTarget:step?.wait?!!(target&&target.contains(event.target)):false;if(!isTarget&&!isExpected&&!insideModal){event.preventDefault();event.stopImmediatePropagation();return}if(isExpected){gtiTrainingClickAllowed=true;setTimeout(()=>{gtiTrainingClickAllowed=false;if(step.snapshot){setTimeout(()=>{const created=getCustomCommands('commands').find(x=>!gtiTrainingBeforeIds.includes(String(x.id)));if(created){gtiTrainingDemoId=String(created.id);gtiTrainingIndex++;gtiTrainingRender()}else{const t=document.getElementById('gtiTrainingText');if(t)t.textContent='Не удалось подтвердить сохранение. Проверь название и шаблон, затем нажми «Сохранить кнопку» ещё раз.'}},900)}else if(step.deleteDemo){setTimeout(()=>{const stillExists=getCustomCommands('commands').some(x=>String(x.id)===String(gtiTrainingDemoId));if(!stillExists){gtiTrainingDemoId=null;gtiTrainingIndex++;gtiTrainingRender()}else{const t=document.getElementById('gtiTrainingText');if(t)t.textContent='Удаление пока не подтверждено. Попробуй нажать кнопку удаления ещё раз.'}},650)}else{gtiTrainingIndex++;gtiTrainingRender()}},180)}}

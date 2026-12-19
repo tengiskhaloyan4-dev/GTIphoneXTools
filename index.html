@@ -1702,6 +1702,7 @@ input,textarea,select{background:#071417!important;border:1px solid rgba(0,240,2
    <div class="card-icon" aria-hidden="true">🔧</div><strong>Клавиатура Инструменты</strong><p>Команды, быстрые ответы и полезные функции</p>
    <div class="card-footer"><span>Открыть</span><span>→</span></div>
   </div>
+  <div class="card gti-assistant-card" onclick="navigate('assistant')"><div class="card-icon" aria-hidden="true">🎙️</div><strong>GTI Assistant</strong><p>Помощь, инструкции и ответы на вопросы</p><div class="card-footer"><span>Открыть помощника</span><span>→</span></div></div>
   <div class="card gti-keyboard-card" onclick="navigate('keyboardLab')"><div class="card-icon" aria-hidden="true">⌨️</div><strong>Клавиатура</strong><p>Предпросмотр, категории и обучение</p><div class="card-footer"><span>Посмотреть</span><span>→</span></div></div>
   <div class="card" onclick="navigate('profile')">
    <div class="card-icon profile-emblem" aria-hidden="true">♙</div><strong>Профиль</strong><p>Ваша информация и статистика</p>
@@ -3126,7 +3127,7 @@ body.gti-holiday-theme .bottom-nav{border-top:1px solid #d5b45c!important;backgr
 <script id="GTI_ASSISTANT_RUNTIME">
 (function(){
 'use strict';
-const GUIDE_VERSION='1.0.0';
+const GUIDE_VERSION='1.1.0';
 const GUIDE=[
 {id:'welcome',title:'Знакомство с приложением',desc:'Главные разделы и навигация',text:'Добро пожаловать в GTIphoneXTools. Я GTI Assistant. Я буду сопровождать тебя внутри приложения, объяснять назначение разделов и кнопок. Начнём с главного экрана и основных инструментов.'},
 {id:'keyboard',title:'Клавиатура',desc:'Категории, команды и предпросмотр',text:'В разделе Клавиатура можно посмотреть демонстрацию системной клавиатуры, переключать категории и изучать назначение кнопок. Обычный раздел предназначен для букв и текста. Админ, Наказание и Fam-War содержат инструменты администратора. Быстрые ответы помогают вставлять подготовленные сообщения. Нажатие в демонстрации не отправляет команду в игру.'},

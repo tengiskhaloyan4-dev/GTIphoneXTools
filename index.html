@@ -3165,6 +3165,7 @@ function speak(message){
   const mode=localStorage.getItem('gtiAssistantExperience');
   u.rate=mode==='expert'?.98:mode==='regular'?.91:.87;
   u.pitch=1.12;u.volume=1;
+  u.onend=()=>{if(onboardingActive&&onboardingIndex>0)setTimeout(gtiTourStep,1300)};
   window.speechSynthesis.speak(u);
  }catch(_){}
 }

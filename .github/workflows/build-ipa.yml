@@ -20,6 +20,8 @@ on:
       - 'ios-native/**'
       - 'ios-broadcast/**'
       - 'scripts/**'
+      - 'Resources/Voice/**'
+      - 'voice-lines.js'
   push:
     branches: [main]
     paths:
@@ -35,6 +37,8 @@ on:
       - 'ios-native/**'
       - 'ios-broadcast/**'
       - 'scripts/**'
+      - 'Resources/Voice/**'
+      - 'voice-lines.js'
 
 permissions:
   contents: write
@@ -56,6 +60,12 @@ jobs:
 
       - name: Install dependencies
         run: npm install
+
+      - name: Install FFmpeg for voice clips
+        run: brew install ffmpeg
+
+      - name: Generate and validate 90 voice clips
+        run: node scripts/split-voice-lines.js
 
       - name: Validate inline app JavaScript
         run: node scripts/check-inline-js.js
@@ -79,6 +89,10 @@ jobs:
         run: |
           mkdir -p www
           cp index.html www/index.html
+          cp voice-lines.js www/voice-lines.js
+          mkdir -p www/voice/Lines
+          cp Resources/Voice/Lines/*.mp3 www/voice/Lines/
+          test "$(find www/voice/Lines -maxdepth 1 -name '*.mp3' | wc -l | tr -d ' ')" = 90
           cp chat-tracker.js www/chat-tracker.js
           cp chat-tracker.json www/chat-tracker.json
           mkdir -p www/ios-tracker

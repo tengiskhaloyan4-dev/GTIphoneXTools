@@ -92,7 +92,7 @@ function createReportQueue(reports = []) {
   const unique = [];
   for (const report of reports) {
     if (!report || !report.id || !report.nickname || !report.text) continue;
-    if (!unique.some(item => isDuplicateReport(item, report))) unique.push({ ...report, status: report.status || (Number(report.skippedAt) > 0 ? "skipped" : "unanswered") });
+    if (!unique.some(item => isDuplicateReport(item, report))) unique.push({ ...report, status: report.status === "answered" ? "answered" : (report.status === "skipped" || Number(report.skippedAt) > 0 ? "skipped" : "unanswered") });
   }
   return unique.sort((a, b) => Number(Boolean(a.skippedAt)) - Number(Boolean(b.skippedAt)) || Number(a.createdAt) - Number(b.createdAt));
 }

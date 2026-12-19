@@ -71,7 +71,9 @@ jobs:
 
       # Use the npm-bundled FFmpeg binary; never invoke Homebrew here.
       - name: Verify bundled FFmpeg
-        run: node -e 'const fs=require("node:fs");const p=require("ffmpeg-static");if(!p||!fs.existsSync(p))throw new Error("ffmpeg-static binary missing");console.log("Using bundled FFmpeg: "+p)'
+        timeout-minutes: 5
+        run: |
+          node -e 'const fs=require("node:fs");const cp=require("node:child_process");const p=require("ffmpeg-static");if(!p||!fs.existsSync(p))throw new Error("ffmpeg-static binary missing");const r=cp.spawnSync(p,["-version"],{encoding:"utf8"});if(r.error)throw r.error;if(r.status!==0)throw new Error("Bundled FFmpeg failed: "+r.stderr);console.log(r.stdout.split("\\n")[0]);'
 
       - name: Generate and validate 90 voice clips
         run: node scripts/split-voice-lines.js

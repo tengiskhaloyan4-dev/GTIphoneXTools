@@ -3072,5 +3072,23 @@ body.gti-vip-active .home-vip,body.gti-vip-active .vip-nav{border-color:#e5c477!
 
 </style>
 
+
+<style id="gti-seasonal-christmas-theme">
+/* Seasonal layer: active every December, original theme returns automatically on Jan 1. */
+body.gti-holiday-theme{--red:#e52b43;--purple:#1f9b68;--bg:#06140f;background:#06140f!important}
+body.gti-holiday-theme:before{background:radial-gradient(ellipse at 50% 0%,#174b35aa,transparent 58%),linear-gradient(180deg,#06140f66,#06140fe8 72%),url("https://images.unsplash.com/photo-1418985991508-e47386d96a71?auto=format&fit=crop&w=1400&q=85") center/cover no-repeat!important}
+body.gti-holiday-theme:after{content:"";position:fixed;inset:-12vh 0 0;z-index:8;pointer-events:none;opacity:.5;background-image:radial-gradient(2px 2px at 18px 34px,#fff 98%,transparent),radial-gradient(2px 2px at 74px 92px,#dff8ff 98%,transparent),radial-gradient(3px 3px at 136px 48px,#fff 98%,transparent),radial-gradient(2px 2px at 198px 126px,#fff 98%,transparent);background-size:230px 170px;animation:gtiSnowfall 12s linear infinite}
+@keyframes gtiSnowfall{from{transform:translateY(-8vh)}to{transform:translateY(18vh)}}
+body.gti-holiday-theme header{background:#071b13eF!important;border-bottom:1px solid #d5b45c!important;box-shadow:0 0 18px #d5b45c22}
+body.gti-holiday-theme .logo span,body.gti-holiday-theme .section-title:before{color:#e8c66a!important;background:#e8c66a!important}
+body.gti-holiday-theme .hero,body.gti-holiday-theme .welcome,body.gti-holiday-theme .tool-banner,body.gti-holiday-theme .tool-row,body.gti-holiday-theme .card,body.gti-holiday-theme .profile-box{border-color:#d5b45c!important;box-shadow:0 0 17px #d5b45c25,inset 0 1px #fff2!important}
+body.gti-holiday-theme .welcome,body.gti-holiday-theme .tool-banner,body.gti-holiday-theme .tool-row,body.gti-holiday-theme .card,body.gti-holiday-theme .profile-box{background:linear-gradient(135deg,#123b2bF2,#091b16F5)!important}
+body.gti-holiday-theme .round-arrow{background:linear-gradient(135deg,#e9c96f,#a77b2b)!important;color:#142017!important}
+body.gti-holiday-theme .bottom-nav{border-top:1px solid #d5b45c!important;background:#071b13f2!important}
+@media(prefers-reduced-motion:reduce){body.gti-holiday-theme:after{animation:none!important}}
+</style>
+<script id="gti-seasonal-theme-switch">
+(()=>{const now=new Date();document.body.classList.toggle('gti-holiday-theme',now.getMonth()===11);})();
+</script>
 </body>
 </html>

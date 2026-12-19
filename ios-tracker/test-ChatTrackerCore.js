@@ -77,7 +77,7 @@ const skipped = core.skipVisibleReport(result.queue, core.reportFingerprint(firs
 assert.equal(skipped.length, 2, "skip must not delete an unanswered report");
 assert.equal(skipped.find(item => item.id === "523").status, "skipped");
 assert.equal(core.currentUnanswered(skipped).id, "524", "skip must reveal the next unanswered report");
-assert.equal(core.currentUnanswered(skipped.filter(item => item.id === "523")).id, undefined, "a skipped report must never become active again");
+assert.equal(core.currentUnanswered(skipped.filter(item => item.id === "523")), null, "a skipped report must never become active again");
 
 const uncertain = core.confirmReportAnswer(result.queue, {
   confident: false, reportId: "523", timestamp: 3000, kind: "ans-command"

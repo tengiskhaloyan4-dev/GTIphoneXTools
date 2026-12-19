@@ -286,9 +286,10 @@ final class KeyboardViewController: UIInputViewController {
                let json = String(data: data, encoding: .utf8) {
                 return json
             }
-            // The app may already have mirrored the active report while the
-            // native queue is temporarily empty or has not been hydrated yet.
-            // Do not let an empty-but-present queue mask that shared payload.
+            // The native queue is authoritative once it exists. An empty queue
+            // means there is no active report; never resurrect a stale mirrored
+            // trackerReport from an earlier event.
+            return ""
         }
 
         let active = defaults.string(forKey: "gtiTrackerActiveReport") ?? ""
@@ -839,6 +840,28 @@ final class KeyboardViewController: UIInputViewController {
             return
         }
 
+        // ID and Time are quick-entry fields for command categories. Selecting
+        // a field routes the custom key presses into that value.
+        if ["admin", "punishment", "famwar"].contains(selectedCategory) {
+            let fields = UIStackView()
+            fields.axis = .horizontal
+            fields.spacing = 6
+            fields.distribution = .fillEqually
+            for (key, title) in [("id", "ID: "), ("time", "Time: ")] {
+                let value = quickValues[key] ?? ""
+                let button = makeKey(title + (value.isEmpty ? "Нажми для ввода" : value), special: activeQuickField == key) { [weak self] in
+                    guard let self else { return }
+                    self.activeQuickField = self.activeQuickField == key ? "" : key
+                    self.buildKeyboard()
+                }
+                button.titleLabel?.font = .systemFont(ofSize: 11, weight: .bold)
+                button.titleLabel?.adjustsFontSizeToFitWidth = true
+                button.heightAnchor.constraint(equalToConstant: 27).isActive = true
+                fields.addArrangedSubview(button)
+            }
+            stack.addArrangedSubview(fields)
+        }
+
         // Dedicated report workflow: decide first, then expose review actions and replies.
         if selectedCategory == "tracker" {
             trackerAnsweredButton = nil
@@ -865,7 +888,7 @@ final class KeyboardViewController: UIInputViewController {
                 details.textAlignment = .center
                 details.textColor = .white
                 details.font = .systemFont(ofSize: 11, weight: .semibold)
-                details.text = "[🟢 НОВЫЙ РЕПОРТ]\n\(nickname) · ID: \(playerID)\n\(reportText)"
+                details.text = "[🟢 НОВЫЙ РЕПОРТ]\n\(nickname) [\(playerID)]\n\(reportText)"
                 details.translatesAutoresizingMaskIntoConstraints = false
                 card.addSubview(details)
                 NSLayoutConstraint.activate([
@@ -1067,6 +1090,7 @@ final class KeyboardViewController: UIInputViewController {
             stack.addArrangedSubview(actions)
         }
 
+        if selectedCategory != "tracker" {
         let rows = isNumbers ? numbers : letters
 
         for keys in rows {
@@ -1080,7 +1104,7 @@ final class KeyboardViewController: UIInputViewController {
             ).isActive = true
 
             for key in keys {
-                let shown = isNumbers ? key : (key.uppercased())
+                let shown = isNumbers ? key : (isShifted ? key.uppercased() : key.lowercased())
 
                 row.addArrangedSubview(
                     makeKey(
@@ -1124,6 +1148,7 @@ final class KeyboardViewController: UIInputViewController {
         }
 
         stack.addArrangedSubview(bottom)
+        }
     }
 
     // Загрузка новой карты из ресурсов клавиатуры.

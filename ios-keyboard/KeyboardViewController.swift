@@ -45,7 +45,9 @@ final class KeyboardViewController: UIInputViewController {
         ("Трекер", "tracker")
     ]
 
-    private var isHolidayTheme: Bool { Calendar.current.component(.month, from: Date()) == 12 }\n\n    private var selectedCategory = "commands"
+    private var isHolidayTheme: Bool { Calendar.current.component(.month, from: Date()) == 12 }
+
+    private var selectedCategory = "commands"
     private var quickValues: [String: String] = [
         "id": "", "time": "", "inicial": ""
     ]

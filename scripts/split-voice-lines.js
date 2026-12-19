@@ -1,6 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
+const ffmpeg = require("ffmpeg-static");
 
 const root = path.resolve(__dirname, "..");
 const source = path.join(root, "Resources", "Voice", "audio_compressed.mp3");
@@ -26,6 +27,7 @@ function parseCsv(input) {
   return rows;
 }
 
+if (!ffmpeg || !fs.existsSync(ffmpeg)) throw new Error("Bundled ffmpeg-static binary is unavailable for this runner");
 if (!fs.existsSync(source) || !fs.statSync(source).size) throw new Error("Missing source recording: " + source);
 if (!fs.existsSync(csvPath)) throw new Error("Missing voice timing CSV: " + csvPath);
 const rows = parseCsv(fs.readFileSync(csvPath, "utf8").replace(/^\uFEFF/, ""));
@@ -54,7 +56,7 @@ fs.mkdirSync(outputDir, { recursive: true });
 for (const entry of entries) {
   const output = path.join(outputDir, entry.filename);
   const duration = (entry.end_s - entry.start_s).toFixed(3);
-  const result = spawnSync("ffmpeg", [
+  const result = spawnSync(ffmpeg, [
     "-hide_banner", "-loglevel", "error", "-y",
     "-ss", entry.start_s.toFixed(3), "-i", source,
     "-t", duration, "-map", "0:a:0", "-vn",

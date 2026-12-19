@@ -62,6 +62,10 @@ jobs:
         run: npm install
 
       - name: Install FFmpeg for voice clips
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_ASK: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
         run: brew install ffmpeg
 
       - name: Generate and validate 90 voice clips

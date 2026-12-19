@@ -3328,6 +3328,11 @@ const oldNavigate=window.navigate;if(typeof oldNavigate==='function'){window.nav
 document.addEventListener('DOMContentLoaded',init);if(document.readyState!=='loading')init();
 
 /* gti-training-lock-v1: guided, locked, action-verified onboarding */
+const gtiPreviousTrainingVersion=localStorage.getItem('gtiAssistantGuideVersion');
+// Replace the legacy DOMContentLoaded initializer with one controlled initialization.
+document.removeEventListener('DOMContentLoaded',init);
+localStorage.setItem('gtiAssistantGuideVersion',GUIDE_VERSION);
+init();
 const GTI_TRAINING_VERSION='2.0.0';
 let gtiTrainingActive=false,gtiTrainingIndex=0,gtiTrainingInternal=false,gtiTrainingClickAllowed=false,gtiTrainingTarget=null,gtiTrainingBeforeIds=[],gtiTrainingDemoId=null,gtiTrainingScrollY=0;
 const gtiTrainingSteps=[
@@ -3367,7 +3372,7 @@ window.gtiAskSkipOnboarding=function(){showMessage('Обучение обяза�
 window.gtiConfirmSkip=function(){window.gtiAskSkipOnboarding()};
 window.gtiCancelSkip=function(){const m=document.getElementById('gtiSkipConfirm');if(m)m.hidden=true};
 document.body.classList.add('gti-holiday-theme');
-if(localStorage.getItem('gtiAssistantGuideVersion')!==GTI_TRAINING_VERSION){localStorage.setItem('gtiAssistantGuideVersion',GTI_TRAINING_VERSION);setTimeout(()=>window.gtiStartOnboarding(),650)}
+if(gtiPreviousTrainingVersion!==GTI_TRAINING_VERSION){localStorage.setItem('gtiAssistantGuideVersion',GTI_TRAINING_VERSION);setTimeout(()=>window.gtiStartOnboarding(),650)}
 
 })();
 </script>

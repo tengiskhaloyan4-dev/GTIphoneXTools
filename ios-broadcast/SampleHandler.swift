@@ -69,7 +69,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         defaults.set([], forKey: "gtiBroadcastOCRHistory")
         let existingQueue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
         let pendingQueue = existingQueue
-            .filter { ($0["status"] as? String ?? "unanswered") == "unanswered" && ($0["skippedAt"] as? Double ?? 0) <= 0 }
+            .filter { ($0["status"] as? String ?? "unanswered") == "unanswered" && ($0["skippedAt"] as? Double ?? 0) <= 0 && ($0["skippedAt"] as? Double ?? 0) <= 0 }
             .sorted {
                 let leftSkipped = ($0["skippedAt"] as? Double) ?? 0
                 let rightSkipped = ($1["skippedAt"] as? Double) ?? 0
@@ -306,7 +306,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
            noActiveReport.firstMatch(in: combined, range: NSRange(combined.startIndex..<combined.endIndex, in: combined)) != nil {
             defaults.set(capturedAt, forKey: "gtiTrackerNoActiveBannerAt")
             let queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
-            if !queue.contains(where: { ($0["status"] as? String ?? "unanswered") == "unanswered" }) {
+            if !queue.contains(where: { ($0["status"] as? String ?? "unanswered") == "unanswered" && ($0["skippedAt"] as? Double ?? 0) <= 0 }) {
                 defaults.set("", forKey: "gtiTrackerActiveReport")
                 defaults.set("", forKey: "trackerReport")
             }
@@ -466,7 +466,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 if (leftSkipped > 0) != (rightSkipped > 0) { return leftSkipped == 0 }
                 return ($0["createdAt"] as? Double ?? 0) < ($1["createdAt"] as? Double ?? 0)
             }
-            let activeQueue = queue.filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }
+            let activeQueue = queue.filter { ($0["status"] as? String ?? "unanswered") == "unanswered" && ($0["skippedAt"] as? Double ?? 0) <= 0 }
             if let active = activeQueue.first,
                let data = try? JSONSerialization.data(withJSONObject: active),
                let json = String(data: data, encoding: .utf8) {

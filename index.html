@@ -177,6 +177,8 @@ body[data-role-theme] .danger{border-color:var(--role-border)!important}
 .avatar img,.home-avatar img,.avatar>img,.home-avatar>img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%!important}
 .avatar img,.home-avatar img{aspect-ratio:1/1}
 
+
+.gti-onboarding-controls{position:fixed;z-index:90;top:70px;left:12px;right:12px;max-width:520px;margin:auto;padding:10px 12px;border:1px solid #48d7ff;border-radius:13px;background:rgba(3,14,27,.96);box-shadow:0 0 18px #00bfff44;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px}.gti-onboarding-controls[hidden],.gti-skip-confirm[hidden]{display:none}.gti-onboarding-controls button{border:1px solid #ff5575;border-radius:10px;background:#35101f;padding:9px 11px;color:#fff;font-size:11px;font-weight:800;white-space:nowrap}.gti-skip-confirm{position:fixed;inset:0;z-index:120;background:#000d;display:flex;align-items:center;justify-content:center;padding:20px}.gti-skip-card{width:100%;max-width:390px;padding:22px;border-radius:19px;border:1px solid #ff5575;background:#120d19;box-shadow:0 0 28px #ff315b33}.gti-skip-card h3{font-size:18px;margin-bottom:10px}.gti-skip-card p{font-size:13px;line-height:1.55;color:#d6ccdc;margin-bottom:18px}.gti-skip-card>div{display:grid;grid-template-columns:1fr 1fr;gap:9px}.gti-skip-card button{padding:12px 8px;border-radius:11px;border:1px solid #ff5575;background:#3a1022;color:#fff;font-size:12px;font-weight:800}.gti-skip-card button.continue{background:linear-gradient(120deg,#087a8e,#075b71);border-color:#36d8f4}
 </style>
 <style id="gti-cyber-redesign">
 :root{
@@ -1700,7 +1702,6 @@ input,textarea,select{background:#071417!important;border:1px solid rgba(0,240,2
    <div class="card-icon" aria-hidden="true">🔧</div><strong>Клавиатура Инструменты</strong><p>Команды, быстрые ответы и полезные функции</p>
    <div class="card-footer"><span>Открыть</span><span>→</span></div>
   </div>
-  <div class="card gti-assistant-card" onclick="navigate('assistant')"><div class="card-icon" aria-hidden="true">🎙️</div><strong>GTI Assistant</strong><p>Голосовое обучение и помощь администратору</p><div class="card-footer"><span>Начать обучение</span><span>→</span></div></div>
   <div class="card gti-keyboard-card" onclick="navigate('keyboardLab')"><div class="card-icon" aria-hidden="true">⌨️</div><strong>Клавиатура</strong><p>Предпросмотр, категории и обучение</p><div class="card-footer"><span>Посмотреть</span><span>→</span></div></div>
   <div class="card" onclick="navigate('profile')">
    <div class="card-icon profile-emblem" aria-hidden="true">♙</div><strong>Профиль</strong><p>Ваша информация и статистика</p>
@@ -1836,7 +1837,7 @@ input,textarea,select{background:#071417!important;border:1px solid rgba(0,240,2
  <button class="nav-btn" onclick="navigate('settings',this)"><span class="nav-icon">⚙</span>Настройки</button>
 </nav>
 
-<div id="chatTrackerWidget" class="chat-tracker-widget" aria-live="polite"></div><div id="gtiAssistantBubble" class="gti-assistant-bubble" aria-live="polite"><strong>GTI Assistant</strong><span id="gtiAssistantBubbleText"></span></div><div class="modal-bg" id="modal" onclick="if(event.target===this)closeModal()">
+<div id="gtiOnboardingControls" class="gti-onboarding-controls" hidden><span>Знакомство с GTIphoneXTools</span><button type="button" onclick="gtiAskSkipOnboarding()">Пропустить обучение</button></div><div id="gtiSkipConfirm" class="gti-skip-confirm" hidden role="dialog" aria-modal="true" aria-labelledby="gtiSkipTitle"><div class="gti-skip-card"><h3 id="gtiSkipTitle">Точно хотите пропустить обучение?</h3><p>Вы пропустите важную информацию о разделах, кнопках и инструментах GTIphoneXTools. Без обучения вам будет сложнее разобраться в приложении.</p><div><button type="button" onclick="gtiConfirmSkip()">Пропустить</button><button type="button" class="continue" onclick="gtiCancelSkip()">Продолжить обучение</button></div></div></div><div id="chatTrackerWidget" class="chat-tracker-widget" aria-live="polite"></div><div id="gtiAssistantBubble" class="gti-assistant-bubble" aria-live="polite"><strong>GTI Assistant</strong><span id="gtiAssistantBubbleText"></span></div><div class="modal-bg" id="modal" onclick="if(event.target===this)closeModal()">
  <div class="modal"><h3>GTIphonexTools</h3><p id="modalText"></p><button onclick="closeModal()">Понятно</button></div>
 </div>
 
@@ -3153,7 +3154,18 @@ function speak(message){
  if(out)out.textContent=message;if(bubble)bubble.classList.add('show');
  clearTimeout(speakTimer);speakTimer=setTimeout(()=>bubble&&bubble.classList.remove('show'),Math.min(9000,Math.max(3000,message.length*55)));
  if(!window.speechSynthesis||typeof SpeechSynthesisUtterance==='undefined')return;
- try{window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(message);u.lang='ru-RU';u.rate=localStorage.getItem('gtiAssistantExperience')==='expert'?1.12:.96;u.pitch=1;window.speechSynthesis.speak(u)}catch(_){}
+ try{
+  window.speechSynthesis.cancel();
+  const voices=window.speechSynthesis.getVoices()||[];
+  const ru=voices.filter(v=>/^ru([-_]|$)/i.test(v.lang||''));
+  const preferred=ru.find(v=>/milena|алёна|alyona|elena|ирина|irina|татьяна|tatiana|svetlana/i.test(v.name||''))||ru.find(v=>/enhanced|premium|natural|настроенн/i.test(v.name||''))||ru[0];
+  const u=new SpeechSynthesisUtterance(message);u.lang='ru-RU';
+  if(preferred)u.voice=preferred;
+  const mode=localStorage.getItem('gtiAssistantExperience');
+  u.rate=mode==='expert'?.98:mode==='regular'?.91:.87;
+  u.pitch=1.12;u.volume=1;
+  window.speechSynthesis.speak(u);
+ }catch(_){}
 }
 function renderGuide(){
  const root=document.getElementById('gtiGuideList');if(!root)return;root.innerHTML='';const p=progress(),done=GUIDE.filter(x=>p[x.id]).length;
@@ -3191,12 +3203,28 @@ window.gtiHighlight=function(selector,message){document.querySelectorAll('.gti-s
 window.gtiAssistantExplainScreen=function(id){
  const map={home:'Ты на главном экране GTIphoneXTools. Здесь находятся основные разделы приложения.',tools:'Ты открыл инструменты. Здесь доступны обычные команды, административные команды, Fam-War, Телепорт, Chat Tracker и клавиатура.',promo:'Ты открыл VIP-раздел. Здесь можно посмотреть статус VIP и активировать промокод.',updates:'Ты открыл Новости. Здесь отображаются объявления и информация о новых возможностях.',profile:'Ты открыл профиль. Здесь находятся игровые данные и сведения об аккаунте.',settings:'Ты открыл настройки. Здесь можно настроить приложение, Chat Tracker, высоту клавиатуры и уровень администрации.',assistant:'Ты открыл GTI Assistant. Здесь находится обучение, ответы на вопросы и экзамен.',keyboardLab:'Ты открыл раздел Клавиатура. Здесь можно изучить категории и посмотреть демонстрацию клавиатуры.'};if(map[id])speak(map[id]);
 };
+let onboardingActive=false,onboardingIndex=0,onboardingTimer=null;
+const TOUR=[
+ {id:'home',title:'Главная',text:'Это главный экран. Здесь собраны основные входы в инструменты, VIP, новости, профиль и настройки. Нижняя панель позволяет быстро переходить между основными разделами.'},
+ {id:'tools',title:'Инструменты',text:'Здесь расположены шесть групп инструментов. Обычный — ваши текстовые команды. Админ — административные команды. Fam-War — инструменты для семейных войн. Телепорт — сохранённые места и координаты. Трекер — очередь репортов и ответы. T9-клавиатура — настройка и подключение клавиатуры.'},
+ {id:'promo',title:'VIP',text:'В VIP-разделе показаны преимущества доступа, текущий статус и поле для активации промокода. Введите код и нажмите «Активировать промокод». Перед активацией проверьте, что код введён без ошибок.'},
+ {id:'updates',title:'Новости',text:'Здесь публикуются новости проекта, объявления и описание изменений. Кнопка проверки загружает новые публикации. После обновления приложения я отдельно расскажу о новых возможностях.'},
+ {id:'profile',title:'Профиль',text:'В профиле отображаются игровой ник, роль, VIP-статус, ID и дата регистрации. Здесь же можно перейти к настройкам приложения и посмотреть доступные действия аккаунта.'},
+ {id:'settings',title:'Настройки',text:'Здесь можно включать тёмную тему и Chat Tracker, открывать настройки трекера, синхронизировать клавиатуру, менять её высоту, выбирать уровень администрации и язык приложения.'},
+ {id:'keyboardLab',title:'Предпросмотр клавиатуры',text:'Здесь можно переключать категории клавиатуры и смотреть расположение клавиш. Это демонстрация: нажатия здесь не отправляют команды в Grand Mobile. Реальная клавиатура настраивается отдельно в параметрах iPhone и приложения.'},
+ {id:'assistant',title:'GTI Assistant',text:'В этом разделе находятся мои уроки, ответы на вопросы и проверка знаний. Уровень опыта меняет подробность объяснений. Можно вернуться к любой теме, если понадобится повторить инструкцию.'}
+];
+function gtiTourStep(){if(!onboardingActive)return;if(onboardingIndex>=TOUR.length){onboardingActive=false;localStorage.setItem('gtiAssistantIntroSeen','1');const c=document.getElementById('gtiOnboardingControls');if(c)c.hidden=true;speak('Знакомство завершено. Теперь ты знаешь, где находятся основные разделы GTIphoneXTools. Если понадобится помощь, открой GTI Assistant.');return}const item=TOUR[onboardingIndex++];window.navigate(item.id);speak(item.title+'. '+item.text);}
+window.gtiAskSkipOnboarding=function(){if(!onboardingActive)return;const m=document.getElementById('gtiSkipConfirm');if(m)m.hidden=false};
+window.gtiCancelSkip=function(){const m=document.getElementById('gtiSkipConfirm');if(m)m.hidden=true;speak('Хорошо, продолжаем обучение с того места, где остановились.');};
+window.gtiConfirmSkip=function(){const m=document.getElementById('gtiSkipConfirm');if(m)m.hidden=true;onboardingActive=false;clearTimeout(onboardingTimer);localStorage.setItem('gtiAssistantIntroSeen','skipped');const c=document.getElementById('gtiOnboardingControls');if(c)c.hidden=true;window.navigate('home');speak('Обучение пропущено. Если захочешь разобраться в функциях, GTI Assistant доступен в меню приложения.');};
+window.gtiContinueOnboarding=function(){if(!onboardingActive)return;gtiTourStep()};
 function init(){
  renderGuide();const exp=document.getElementById('gtiAssistantExperience');if(exp)exp.value=localStorage.getItem('gtiAssistantExperience')||'beginner';gtiRenderKeyboardPreview();
- const old=localStorage.getItem('gtiAssistantGuideVersion');if(old!==GUIDE_VERSION){localStorage.setItem('gtiAssistantGuideVersion',GUIDE_VERSION);if(old){speak('В GTIphoneXTools появились изменения. Открой GTI Assistant, чтобы познакомиться с новыми возможностями.')}else{localStorage.setItem('gtiAssistantIntroSeen','1');setTimeout(()=>{if(typeof window.navigate==='function')window.navigate('assistant');speak('Привет! Я GTI Assistant. Добро пожаловать в GTIphoneXTools. Сейчас я познакомлю тебя с приложением и объясню основные функции.')},1200)}}
+ const old=localStorage.getItem('gtiAssistantGuideVersion');if(old!==GUIDE_VERSION){localStorage.setItem('gtiAssistantGuideVersion',GUIDE_VERSION);if(old){speak('В GTIphoneXTools появились изменения. Я расскажу о них отдельно, когда ты откроешь обновлённый раздел.')}else if(localStorage.getItem('gtiAssistantIntroSeen')!=='skipped'){onboardingActive=true;onboardingIndex=0;const c=document.getElementById('gtiOnboardingControls');if(c)c.hidden=false;setTimeout(()=>{speak('Привет! Я GTI Assistant. Давай познакомимся с приложением. Я буду по очереди открывать разделы и объяснять, для чего они нужны. В любой момент обучение можно пропустить.');setTimeout(gtiTourStep,5200)},1000)}}
 }
 const oldNavigate=window.navigate;if(typeof oldNavigate==='function'){window.navigate=function(id,btn){const result=oldNavigate.call(this,id,btn);gtiAssistantExplainScreen(id);if(id==='assistant')renderGuide();if(id==='keyboardLab')gtiRenderKeyboardPreview();return result}}
-document.addEventListener('click',event=>{const target=event.target?.closest?.('button,.card,.tool-row,.info-row');if(!target||target.closest('#gtiAssistantExam')||target.closest('#gtiKeyboardPreview')||target.closest('#gtiKeyboardTabs'))return;const label=(target.innerText||target.getAttribute('aria-label')||'').replace(/\s+/g,' ').trim();const explanations=[['РАССМОТРЕТЬ РЕПОРТ','Эта кнопка открывает работу с текущим репортом.'],['НЕ РАССМАТРИВАТЬ','Эта кнопка пропускает текущий репорт и переводит к следующему.'],['ПОМОГИТЕ ИГРОКУ','Эта кнопка по очереди вставляет три подготовленных сообщения.'],['ОТВЕТИЛ','Эта кнопка отмечает текущий репорт обработанным.'],['Следить за игроком','Эта кнопка подготавливает команду слежки.'],['Прекратить слежку','Эта кнопка подготавливает команду остановки слежки.']];const item=explanations.find(x=>label.toLowerCase().includes(x[0].toLowerCase()));if(item)speak(item[1])},true);
+document.addEventListener('click',event=>{const target=event.target?.closest?.('button,.card,.tool-row,.info-row');if(!target||target.closest('#gtiAssistantExam')||target.closest('#gtiKeyboardPreview')||target.closest('#gtiKeyboardTabs'))return;const label=(target.innerText||target.getAttribute('aria-label')||'').replace(/\s+/g,' ').trim();const explanations=[['РАССМОТРЕТЬ РЕПОРТ','Эта кнопка открывает работу с текущим репортом.'],['НЕ РАССМАТРИВАТЬ','Эта кнопка пропускает текущий репорт и переводит к следующему.'],['ПОМОГИТЕ ИГРОКУ','Эта кнопка по очереди вставляет три подготовленных сообщения.'],['ОТВЕТИЛ','Эта кнопка отмечает текущий репорт обработанным.'],['Следить за игроком','Эта кнопка подготавливает команду слежки.'],['Прекратить слежку','Эта кнопка подготавливает команду остановки слежки.']];const item=explanations.find(x=>label.toLowerCase().includes(x[0].toLowerCase()));if(item)speak(item[1]);else if(label&&target.closest('.screen.active')&&!target.closest('.topbar')){const clean=label.replace(/[›→]+$/,'').trim();if(clean.length>1&&clean.length<100)speak(clean+'. Эта кнопка открывает соответствующий инструмент или выполняет действие, указанное в её названии. Перед нажатием проверь выбранный раздел и данные.');}},true);
 document.addEventListener('DOMContentLoaded',init);if(document.readyState!=='loading')init();
 })();
 </script>

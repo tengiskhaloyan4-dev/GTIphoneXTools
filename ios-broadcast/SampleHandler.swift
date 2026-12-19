@@ -314,6 +314,22 @@ final class SampleHandler: RPBroadcastSampleHandler {
             return
         }
 
+        // A nickname/ID chat line is not enough to prove a report exists.
+        // Require the visible Grand Mobile report screen/header in the same OCR frame.
+        let reportContextPattern = try? NSRegularExpression(
+            pattern: "(?im)^\\s*(?:новый\\s+)?репорт(?:ы|а|ов)?\\s*$|активные\\s+репорты|репорт\\s+от\\s+игрока",
+            options: [.caseInsensitive]
+        )
+        let hasReportContext = reportContextPattern?.firstMatch(
+            in: combined,
+            range: NSRange(combined.startIndex..<combined.endIndex, in: combined)
+        ) != nil
+        guard hasReportContext else {
+            // Clear unstable OCR candidates when the user leaves the report screen.
+            reportStability.removeAll()
+            return
+        }
+
         let legacyPattern = try? NSRegularExpression(
             pattern: "\\[\\s*🟢?\\s*вы не ответили на репорт\\s*\\]\\s*[:：-]\\s*\\[\\s*([\\p{L}\\p{N}_.-]{1,32})\\s*\\]\\s*\\[\\s*(\\d{1,12})\\s*\\]\\s*[:：;-]\\s*\\[\\s*(.{1,500}?)\\s*\\]",
             options: [.caseInsensitive]
@@ -424,7 +440,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         parsedReports = freshStableReports
         guard !parsedReports.isEmpty else { return }
         let now = Date().timeIntervalSince1970
-        let handled = (defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []).filter { now - ($0["timestamp"] as? Double ?? 0) < 3.0 }
+        let handled = (defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []).filter { now - ($0["timestamp"] as? Double ?? 0) < 7 * 24 * 60 * 60 }
         var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
         var newReports: [[String: Any]] = []
         var queueChanged = false
@@ -450,7 +466,16 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 continue
             }
             let recentlyHandled = handled.contains { ($0["hash"] as? String) == hash }
-            guard !recentlyHandled else { continue }
+            // Keep answered/skipped items as deduplication records too. Otherwise
+            // the same still-visible OCR line is queued again on the next frames.
+            let alreadyQueued = queue.contains { item in
+                reportHash(
+                    id: item["id"] as? String ?? "",
+                    nickname: item["nickname"] as? String ?? "",
+                    text: item["text"] as? String ?? ""
+                ) == hash
+            }
+            guard !recentlyHandled && !alreadyQueued else { continue }
             var item = report
             item["status"] = "unanswered"
             if item["eventId"] == nil { item["eventId"] = UUID().uuidString }

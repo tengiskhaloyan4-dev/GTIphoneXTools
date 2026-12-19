@@ -92,7 +92,7 @@ function createReportQueue(reports = []) {
   const unique = [];
   for (const report of reports) {
     if (!report || !report.id || !report.nickname || !report.text) continue;
-    if (!unique.some(item => isDuplicateReport(item, report))) unique.push({ ...report, status: report.status || "unanswered" });
+    if (!unique.some(item => isDuplicateReport(item, report))) unique.push({ ...report, status: report.status || (Number(report.skippedAt) > 0 ? "skipped" : "unanswered") });
   }
   return unique.sort((a, b) => Number(Boolean(a.skippedAt)) - Number(Boolean(b.skippedAt)) || Number(a.createdAt) - Number(b.createdAt));
 }
@@ -123,7 +123,7 @@ function skipVisibleReport(queue, reportFingerprintToSkip) {
   const first = normalized.find(item => item.status === "unanswered");
   if (!first) return normalized;
   if (reportFingerprintToSkip && reportFingerprint(first) !== reportFingerprintToSkip) return normalized;
-  return normalized.map(item => item === first ? { ...item, skippedAt: Date.now() } : item)
+  return normalized.map(item => item === first ? { ...item, status: "skipped", skippedAt: Date.now() } : item)
     .sort((a, b) => {
       const aSkipped = a.skippedAt ? 1 : 0;
       const bSkipped = b.skippedAt ? 1 : 0;

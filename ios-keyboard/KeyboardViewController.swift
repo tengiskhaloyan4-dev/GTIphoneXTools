@@ -460,9 +460,9 @@ final class KeyboardViewController: UIInputViewController {
         defaults.set(queue, forKey: "gtiTrackerNativeQueue")
         syncTrackerActiveReport(defaults, queue: queue)
         defaults.synchronize()
-        lastTrackerReport = ""
-        trackerReport = nil
-        buildKeyboard()
+        // Let the shared-state watcher rebuild the keyboard after this tap returns.
+        // Replacing the input view synchronously inside a key action can interrupt
+        // the keyboard's current touch/typing session.
     }
 
     private func skipTrackerReport() {
@@ -483,9 +483,9 @@ final class KeyboardViewController: UIInputViewController {
         defaults.set(queue, forKey: "gtiTrackerNativeQueue")
         syncTrackerActiveReport(defaults, queue: queue)
         defaults.synchronize()
-        lastTrackerReport = ""
-        trackerReport = nil
-        buildKeyboard()
+        // Keep the previous payload until the watcher reads the next report (or
+        // the empty state). This guarantees the change is detected and avoids
+        // rebuilding the input view during the button's touch callback.
     }
 
     private func decodeTrackerReport(_ raw: String) -> [String: Any]? {

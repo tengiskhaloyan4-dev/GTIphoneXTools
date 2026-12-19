@@ -1144,7 +1144,7 @@ header{background:rgba(2,8,23,.96)!important;border-bottom:1px solid #087cff!imp
 }
 </style>
 
-<style id="gti-neon-reference-v2">
+<style id="gti-neon-reference-v2-base">
 :root{--red:#00d9ff!important;--purple:#087cff!important;--bg:#020817!important;--panel:#06152d!important;--blue:#078cff;--cyan:#00e5ff;--gold:#ffd83d}
 html,body{background:#020817!important;color:#f5fbff!important}
 body:before{background:radial-gradient(ellipse at 50% 20%,rgba(0,92,255,.32),transparent 48%),linear-gradient(180deg,#010611 0%,#020817 55%,#01040b 100%)!important}
@@ -1641,7 +1641,7 @@ input,textarea,select{background:#071417!important;border:1px solid rgba(0,240,2
   <div class="brand-copy"><div class="brand-name">GTIphone<span>X</span>Tools</div><div class="online"><i></i>Онлайн</div></div>
  </div>
  <div class="header-actions">
-  <button class="vip-button" onclick="navigate('promo')"><span>♛</span> VIP</button>
+
   
  </div>
 </header>
@@ -1780,7 +1780,6 @@ input,textarea,select{background:#071417!important;border:1px solid rgba(0,240,2
   <div class="setting" onclick="openLanguagePicker()"><span class="symbol">🌐</span><strong>Язык приложения</strong><span class="setting-value" id="languageSettingValue">Русский　›</span></div>
   <div class="setting" onclick="showMessage('GTIphonexTools — инструменты для iPhone.')"><span class="symbol">ⓘ</span><strong>О приложении</strong><span class="setting-value">›</span></div>
  </div>
- <button class="danger" onclick="showMessage('Очистка данных пока не подключена.')">▤　Очистить данные</button>
  <button class="logout-button" type="button" onclick="if(!gtiCurrentUser){showMessage('Вы уже вышли из аккаунта.')}else if(confirm('Выйти из аккаунта GTIphoneXTools?')){localStorage.removeItem('gtiAuthToken');gtiCurrentUser=null;applyRoleTheme(null);updateAccountHome();closeAccountModal();navigate('home');showMessage('Вы вышли из аккаунта.')}">↪　Выйти из аккаунта</button>
 </section>
 

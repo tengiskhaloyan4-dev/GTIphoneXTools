@@ -271,12 +271,22 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func latestTrackerReportPayload(from defaults: UserDefaults) -> String {
+        // Never surface cached reports unless the user explicitly enabled Chat
+        // Tracker and a live ReplayKit broadcast is delivering fresh frames.
+        let broadcastStatus = defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting"
+        let lastFrameAt = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
+        let hasFreshTrackerSession = defaults.bool(forKey: "gtiTrackerEnabled") &&
+            broadcastStatus == "broadcasting" &&
+            lastFrameAt > 0 &&
+            Date().timeIntervalSince1970 - lastFrameAt < 12
+        guard hasFreshTrackerSession else { return "" }
+
         // The native ReplayKit queue is the source of truth. Derive the
         // oldest unanswered report here so the keyboard doesn't depend on
         // the app screen's slower WebView refresh cycle.
         if let queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] {
             let pending = queue
-                .filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }
+                .filter { ($0["status"] as? String ?? "unanswered") == "unanswered" && ($0["skippedAt"] as? Double ?? 0) <= 0 }
                 .sorted {
                     let leftSkipped = ($0["skippedAt"] as? Double ?? 0) > 0
                     let rightSkipped = ($1["skippedAt"] as? Double ?? 0) > 0
@@ -543,7 +553,10 @@ final class KeyboardViewController: UIInputViewController {
             let sameLegacyEvent = (item["eventId"] as? String) == nil &&
                 trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "") == fingerprint &&
                 abs((item["createdAt"] as? Double ?? 0) - (report["createdAt"] as? Double ?? 0)) <= 3.0
-            if sameEvent || sameLegacyEvent { queue[index]["skippedAt"] = now }
+            if sameEvent || sameLegacyEvent {
+                queue[index]["status"] = "skipped"
+                queue[index]["skippedAt"] = now
+            }
         }
         defaults.set("", forKey: "gtiTrackerReviewingReportKey")
         defaults.set(queue, forKey: "gtiTrackerNativeQueue")

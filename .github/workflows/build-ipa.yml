@@ -2,7 +2,7 @@ name: Build GTIphoneXTools IPA (unsigned; permanent release)
 
 concurrency:
   group: ios-ipa-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 on:
   workflow_dispatch:
@@ -67,6 +67,7 @@ jobs:
             ${{ runner.os }}-npm-
 
       - name: Install dependencies
+        timeout-minutes: 10
         run: npm install --prefer-offline --no-audit --no-fund
 
       # Use the npm-bundled FFmpeg binary; never invoke Homebrew here.

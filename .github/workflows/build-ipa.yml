@@ -61,13 +61,9 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Install FFmpeg for voice clips
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: '1'
-          HOMEBREW_NO_ASK: '1'
-          HOMEBREW_NO_INSTALL_CLEANUP: '1'
-        run: brew install ffmpeg
-
+      - name: Verify bundled FFmpeg
+        run: node -e 'const fs=require("node:fs");const p=require("ffmpeg-static");if(!p||!fs.existsSync(p))throw new Error("ffmpeg-static binary missing");console.log("Using bundled FFmpeg: "+p)'
+        
       - name: Generate and validate 90 voice clips
         run: node scripts/split-voice-lines.js
 

@@ -67,7 +67,11 @@ assert.equal(core.currentUnanswered(result.queue).id, "523", "oldest report must
 
 const duplicate = core.enqueueReport(result.queue, first);
 assert.equal(duplicate.added, false);
-assert.equal(duplicate.reason, "duplicate");
+assert.equal(duplicate.reason, "duplicate", "same OCR event must not be queued twice");
+assert.equal(core.enqueueReport(result.queue, { ...first, createdAt: 1015 }).added, true, "same player may submit an identical new report later");
+assert.equal(core.isDuplicateReport({ ...first, createdAt: 1000 }, { ...first, createdAt: 1002 }), true);
+assert.equal(core.isDuplicateReport({ ...first, createdAt: 1000 }, { ...first, createdAt: 1020 }), false);
+assert.equal(core.enqueueReport([...result.queue, { ...first, eventId: "stable-1" }], { ...first, eventId: "stable-1", createdAt: 9000 }).added, false);
 
 const skipped = core.skipVisibleReport(result.queue, core.reportFingerprint(first));
 assert.equal(skipped.length, 2, "skip must not delete an unanswered report");

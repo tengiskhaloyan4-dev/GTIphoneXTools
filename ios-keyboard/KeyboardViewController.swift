@@ -67,6 +67,7 @@ final class KeyboardViewController: UIInputViewController {
     private var lastSharedCommands = ""
     private var lastTrackerReport = ""
     private var trackerReport: [String: Any]?
+    private var trackerAnsweredButton: UIButton?
     private weak var videoRecordingButton: UIButton?
     private weak var videoRecordingStatusLabel: UILabel?
     private weak var broadcastPickerView: RPSystemBroadcastPickerView?
@@ -408,6 +409,53 @@ final class KeyboardViewController: UIInputViewController {
         for byte in source.utf8 { hash ^= UInt32(byte); hash = hash &* 16777619 }
         return String(format: "%08x", hash)
     }
+    private func trackerEventKey(_ report: [String: Any]) -> String {
+        if let eventID = report["eventId"] as? String, !eventID.isEmpty { return "event:" + eventID }
+        return trackerFingerprint(id: report["id"] as? String ?? "", nickname: report["nickname"] as? String ?? "", text: report["text"] as? String ?? "") + "@" + String(format: "%.3f", report["createdAt"] as? Double ?? 0)
+    }
+    private func trackerIsReviewingCurrentReport() -> Bool {
+        guard let report = trackerReport, let defaults = UserDefaults(suiteName: appGroup) else { return false }
+        return defaults.string(forKey: "gtiTrackerReviewingReportKey") == trackerEventKey(report)
+    }
+    private func setTrackerReviewing(_ reviewing: Bool) {
+        guard let report = trackerReport, let defaults = UserDefaults(suiteName: appGroup) else { return }
+        defaults.set(reviewing ? trackerEventKey(report) : "", forKey: "gtiTrackerReviewingReportKey")
+        defaults.synchronize()
+    }
+    private func insertHelpPlayerMessage() {
+        guard let report = trackerReport, let id = report["id"] as? String, let nickname = report["nickname"] as? String, let text = report["text"] as? String, let defaults = UserDefaults(suiteName: appGroup) else { return }
+        let eventKey = trackerEventKey(report)
+        if defaults.string(forKey: "gtiTrackerHelpReportKey") != eventKey {
+            defaults.set(eventKey, forKey: "gtiTrackerHelpReportKey")
+            defaults.set(0, forKey: "gtiTrackerHelpStep")
+        }
+        if defaults.integer(forKey: "gtiTrackerHelpStep") == 0 {
+            textDocumentProxy.insertText("/a [ATOOLS]: Нужна помощь!")
+            defaults.set(1, forKey: "gtiTrackerHelpStep")
+        } else {
+            textDocumentProxy.insertText("/a [ATOOLS]: \(nickname)[\(id)]: \(text)")
+            defaults.set(0, forKey: "gtiTrackerHelpStep")
+        }
+        defaults.synchronize()
+    }
+    private func makeLargeTrackerButton(_ title: String, color: UIColor, action: @escaping () -> Void) -> UIButton {
+        let button = makeKey(title, special: true, action: action)
+        button.titleLabel?.font = .systemFont(ofSize: 13, weight: .heavy)
+        button.titleLabel?.numberOfLines = 2
+        button.titleLabel?.textAlignment = .center
+        button.titleLabel?.adjustsFontSizeToFitWidth = true
+        button.titleLabel?.minimumScaleFactor = 0.72
+        button.layer.cornerRadius = 13
+        button.layer.borderWidth = 2
+        button.backgroundColor = color.withAlphaComponent(0.34)
+        button.layer.borderColor = color.cgColor
+        button.layer.shadowColor = color.cgColor
+        button.layer.shadowRadius = 9
+        button.layer.shadowOpacity = 0.95
+        button.layer.shadowOffset = .zero
+        button.heightAnchor.constraint(equalToConstant: 43).isActive = true
+        return button
+    }
 
     private func syncTrackerActiveReport(_ defaults: UserDefaults, queue: [[String: Any]]) {
         let pending = queue.filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }
@@ -439,9 +487,9 @@ final class KeyboardViewController: UIInputViewController {
         let fingerprint = trackerFingerprint(id: id, nickname: nickname, text: text)
         let now = Date().timeIntervalSince1970
         var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
-        let identity = trackerIdentity(id: id, nickname: nickname)
-        if !handled.contains(where: { ($0["identity"] as? String) == identity || ($0["hash"] as? String) == fingerprint }) {
-            handled.append(["hash": fingerprint, "identity": identity, "timestamp": now])
+        let eventKey = trackerEventKey(report)
+        if !handled.contains(where: { ($0["eventKey"] as? String) == eventKey }) {
+            handled.append(["hash": fingerprint, "eventKey": eventKey, "timestamp": now])
             let today = trackerTodayKey()
             if defaults.string(forKey: "gtiTrackerAnsweredCountDate") != today {
                 defaults.set(today, forKey: "gtiTrackerAnsweredCountDate")
@@ -452,12 +500,19 @@ final class KeyboardViewController: UIInputViewController {
         defaults.set(Array(handled.suffix(300)), forKey: "gtiTrackerHandledFingerprints")
         for index in queue.indices {
             let item = queue[index]
-            if trackerIdentity(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "") == identity {
+            let sameEvent = (item["eventId"] as? String).map { !$0.isEmpty && eventKey == "event:" + $0 } ?? false
+            let sameLegacyEvent = (item["eventId"] as? String) == nil &&
+                trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "") == fingerprint &&
+                abs((item["createdAt"] as? Double ?? 0) - (report["createdAt"] as? Double ?? 0)) <= 3.0
+            if sameEvent || sameLegacyEvent {
                 queue[index]["status"] = "answered"
                 queue[index]["answeredAt"] = now
             }
         }
         defaults.set(queue, forKey: "gtiTrackerNativeQueue")
+        defaults.set("", forKey: "gtiTrackerReviewingReportKey")
+        defaults.set("", forKey: "gtiTrackerHelpReportKey")
+        defaults.set(0, forKey: "gtiTrackerHelpStep")
         syncTrackerActiveReport(defaults, queue: queue)
         defaults.synchronize()
         // Let the shared-state watcher rebuild the keyboard after this tap returns.
@@ -476,10 +531,13 @@ final class KeyboardViewController: UIInputViewController {
         let now = Date().timeIntervalSince1970
         for index in queue.indices {
             let item = queue[index]
-            if trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "") == fingerprint {
-                queue[index]["skippedAt"] = now
-            }
+            let sameEvent = (item["eventId"] as? String).map { !$0.isEmpty && eventKey == "event:" + $0 } ?? false
+            let sameLegacyEvent = (item["eventId"] as? String) == nil &&
+                trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "") == fingerprint &&
+                abs((item["createdAt"] as? Double ?? 0) - (report["createdAt"] as? Double ?? 0)) <= 3.0
+            if sameEvent || sameLegacyEvent { queue[index]["skippedAt"] = now }
         }
+        defaults.set("", forKey: "gtiTrackerReviewingReportKey")
         defaults.set(queue, forKey: "gtiTrackerNativeQueue")
         syncTrackerActiveReport(defaults, queue: queue)
         defaults.synchronize()
@@ -776,21 +834,16 @@ final class KeyboardViewController: UIInputViewController {
             return
         }
 
-        // Dedicated keyboard Tracker tab. It reads the same single current
-        // unanswered report delivered by the app through the shared App Group.
-        // The action only inserts /ans <id> into the game chat field; it never
-        // sends the message or marks the report answered.
+        // Dedicated report workflow: decide first, then expose review actions and replies.
         if selectedCategory == "tracker" {
+            trackerAnsweredButton = nil
             let heading = UILabel()
             heading.text = "◉ CHAT TRACKER"
             heading.textColor = UIColor(red: 0.12, green: 0.82, blue: 1.0, alpha: 1)
             heading.font = .systemFont(ofSize: 13, weight: .heavy)
             heading.textAlignment = .center
-            heading.heightAnchor.constraint(equalToConstant: 24).isActive = true
+            heading.heightAnchor.constraint(equalToConstant: 22).isActive = true
             stack.addArrangedSubview(heading)
-
-
-
             if let report = trackerReport,
                let playerID = report["id"] as? String,
                let reportText = report["text"] as? String,
@@ -799,16 +852,15 @@ final class KeyboardViewController: UIInputViewController {
                !reportText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 let card = UIView()
                 card.backgroundColor = UIColor(red: 0.015, green: 0.13, blue: 0.23, alpha: 1)
-                card.layer.cornerRadius = 10
+                card.layer.cornerRadius = 11
                 card.layer.borderWidth = 1.5
                 card.layer.borderColor = UIColor(red: 0.02, green: 0.72, blue: 1, alpha: 1).cgColor
-
                 let details = UILabel()
                 details.numberOfLines = 3
                 details.textAlignment = .center
                 details.textColor = .white
                 details.font = .systemFont(ofSize: 11, weight: .semibold)
-                details.text = "[🟢 НЕОТВЕЧЕННЫЙ РЕПОРТ]\n\(nickname) · ID: \(playerID)\n\(reportText)"
+                details.text = "[🟢 НОВЫЙ РЕПОРТ]\n\(nickname) · ID: \(playerID)\n\(reportText)"
                 details.translatesAutoresizingMaskIntoConstraints = false
                 card.addSubview(details)
                 NSLayoutConstraint.activate([
@@ -819,76 +871,50 @@ final class KeyboardViewController: UIInputViewController {
                 ])
                 card.heightAnchor.constraint(equalToConstant: 58).isActive = true
                 stack.addArrangedSubview(card)
-
+                if trackerIsReviewingCurrentReport() {
+                    let followRow = UIStackView()
+                    followRow.axis = .horizontal
+                    followRow.spacing = 6
+                    followRow.distribution = .fillEqually
+                    let follow = makeLargeTrackerButton("👀 СЛЕДИТЬ ЗА ИГРОКОМ", color: UIColor(red: 0.08, green: 0.55, blue: 1, alpha: 1)) { [weak self] in
+                        guard let self, let id = self.trackerReport?["id"] as? String else { return }
+                        self.textDocumentProxy.insertText("/sp \(id)")
+                    }
+                    let stop = makeLargeTrackerButton("🔎 ПРЕКРАТИТЬ СЛЕЖКУ", color: UIColor(red: 0.12, green: 0.42, blue: 0.95, alpha: 1)) { [weak self] in
+                        guard let self, let id = self.trackerReport?["id"] as? String else { return }
+                        self.textDocumentProxy.insertText("/spoff \(id)")
+                    }
+                    followRow.addArrangedSubview(follow)
+                    followRow.addArrangedSubview(stop)
+                    stack.addArrangedSubview(followRow)
+                    trackerAnsweredButton = makeLargeTrackerButton("🟢 ОТВЕТИЛ", color: UIColor(red: 0.05, green: 0.78, blue: 0.35, alpha: 1)) { [weak self] in
+                        self?.markTrackerReportAnswered()
+                    }
+                } else {
+                    stack.addArrangedSubview(makeLargeTrackerButton("✅ РАССМОТРЕТЬ РЕПОРТ", color: UIColor(red: 0.05, green: 0.78, blue: 0.35, alpha: 1)) { [weak self] in self?.setTrackerReviewing(true) })
+                    stack.addArrangedSubview(makeLargeTrackerButton("❌ НЕ РАССМАТРИВАТЬ", color: UIColor(red: 0.92, green: 0.16, blue: 0.27, alpha: 1)) { [weak self] in
+                        self?.setTrackerReviewing(false)
+                        self?.skipTrackerReport()
+                    })
+                    stack.addArrangedSubview(makeLargeTrackerButton("🛎️ ПОМОГИТЕ ИГРОКУ /A", color: UIColor(red: 0.08, green: 0.48, blue: 1, alpha: 1)) { [weak self] in self?.insertHelpPlayerMessage() })
+                }
             } else {
                 let empty = UILabel()
-                empty.text = "[🔴 нет активных репортов]\nОжидание нового обращения из Chat Tracker."
+                empty.text = "[🔴 нет активных репортов]"
                 empty.textColor = .white
-                empty.font = .systemFont(ofSize: 11, weight: .semibold)
+                empty.font = .systemFont(ofSize: 12, weight: .heavy)
                 empty.textAlignment = .center
-                empty.numberOfLines = 2
                 empty.backgroundColor = UIColor(red: 0.30, green: 0.04, blue: 0.09, alpha: 1)
-                empty.layer.cornerRadius = 9
+                empty.layer.cornerRadius = 11
                 empty.clipsToBounds = true
-                empty.heightAnchor.constraint(equalToConstant: 48).isActive = true
+                empty.heightAnchor.constraint(equalToConstant: 43).isActive = true
                 stack.addArrangedSubview(empty)
             }
-            let trackerActionRow = UIStackView()
-            trackerActionRow.axis = .horizontal
-            trackerActionRow.spacing = 5
-            trackerActionRow.alignment = .fill
-            trackerActionRow.distribution = .fill
-            trackerActionRow.heightAnchor.constraint(equalToConstant: 31).isActive = true
-
-            let countBox = UILabel()
-            let sharedDefaults = UserDefaults(suiteName: appGroup)
-            let today = trackerTodayKey()
-            let answeredCount = sharedDefaults?.string(forKey: "gtiTrackerAnsweredCountDate") == today
-                ? (sharedDefaults?.integer(forKey: "gtiTrackerAnsweredCount") ?? 0) : 0
-            countBox.text = "[📊 репорт: \(answeredCount)]"
-            countBox.textAlignment = .center
-            countBox.textColor = UIColor(red: 0.25, green: 1.0, blue: 0.68, alpha: 1)
-            countBox.font = .systemFont(ofSize: 10, weight: .heavy)
-            countBox.backgroundColor = UIColor(red: 0.02, green: 0.20, blue: 0.15, alpha: 1)
-            countBox.layer.cornerRadius = 7
-            countBox.layer.borderWidth = 1.3
-            countBox.layer.borderColor = UIColor(red: 0.20, green: 0.95, blue: 0.58, alpha: 1).cgColor
-            countBox.widthAnchor.constraint(equalToConstant: 112).isActive = true
-            trackerActionRow.addArrangedSubview(countBox)
-
-            if trackerReport != nil {
-                let answeredButton = makeKey("✓ ОТВЕТИЛ", special: true) { [weak self] in
-                    self?.markTrackerReportAnswered()
-                }
-                answeredButton.backgroundColor = UIColor(red: 0.02, green: 0.42, blue: 0.23, alpha: 1)
-                answeredButton.layer.borderColor = UIColor(red: 0.20, green: 1.0, blue: 0.55, alpha: 1).cgColor
-                answeredButton.titleLabel?.font = .systemFont(ofSize: 10, weight: .heavy)
-                trackerActionRow.addArrangedSubview(answeredButton)
-
-                let notAnsweredButton = makeKey("✕ НЕ ОТВЕТИЛ", special: true) { [weak self] in
-                    self?.skipTrackerReport()
-                }
-                notAnsweredButton.backgroundColor = UIColor(red: 0.40, green: 0.05, blue: 0.10, alpha: 1)
-                notAnsweredButton.layer.borderColor = UIColor(red: 1.0, green: 0.20, blue: 0.32, alpha: 1).cgColor
-                notAnsweredButton.titleLabel?.font = .systemFont(ofSize: 9, weight: .heavy)
-                trackerActionRow.addArrangedSubview(notAnsweredButton)
-            } else {
-                let waiting = UILabel()
-                waiting.text = "ОТВЕТОВ СЕГОДНЯ"
-                waiting.textColor = UIColor(white: 0.72, alpha: 1)
-                waiting.font = .systemFont(ofSize: 9, weight: .bold)
-                waiting.textAlignment = .center
-                trackerActionRow.addArrangedSubview(waiting)
-            }
-            stack.addArrangedSubview(trackerActionRow)
-
-            // Continue building the normal letter/number rows below so the
-            // Tracker tab remains a usable keyboard, not just a report panel.
         }
 
         // The Ordinary tab is a clean typing layout: only the standard
         // letter/number keys remain, with no custom fields or command buttons.
-        if selectedCategory != "commands" {
+        if selectedCategory != "commands" && (selectedCategory != "tracker" || trackerIsReviewingCurrentReport()) {
         // Render saved commands in a three-column grid on categories with custom buttons.
         // The vertical scroll view keeps every button reachable when a category
         // contains more than the two visible rows.
@@ -975,6 +1001,10 @@ final class KeyboardViewController: UIInputViewController {
         }
 
         stack.addArrangedSubview(commandsScroll)
+        if selectedCategory == "tracker", let answered = trackerAnsweredButton {
+            stack.addArrangedSubview(answered)
+            trackerAnsweredButton = nil
+        }
         }
 
 
@@ -1515,7 +1545,7 @@ final class KeyboardViewController: UIInputViewController {
         // After any Tracker reply is inserted, expose the /sp button for
         // that same report ID. iOS does not let a keyboard extension press
         // the game's Send button, so the admin sends the reply, then taps /sp.
-        let wantsSpec = selectedCategory == "tracker" || (item["spectate"] as? Bool ?? false)
+        let wantsSpec = selectedCategory != "tracker" && (item["spectate"] as? Bool ?? false)
 
         if wantsSpec && !smartFields.contains(
             where: { $0.key.lowercased() == "id" }

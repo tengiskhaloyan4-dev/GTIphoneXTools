@@ -12,6 +12,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var lastRecognizedText = ""
     // Keep changing OCR fragments out of the queue until the complete body stabilizes.
     private var reportStability: [String: (text: String, hits: Int, stableSince: TimeInterval)] = [:]
+    private var emittedReportEvents: [String: TimeInterval] = [:]
     private var frameCount = 0
     private var lastVideoFrameAt: TimeInterval = 0
     private var assetWriter: AVAssetWriter?
@@ -49,6 +50,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
     override func broadcastStarted(withSetupInfo setupInfo: [String : NSObject]?) {
         lastOCRAt = 0
         lastRecognizedText = ""
+        emittedReportEvents.removeAll()
+        reportStability.removeAll()
         frameCount = 0
         lastVideoFrameAt = 0
         guard let defaults = sharedDefaults() else { return }
@@ -406,19 +409,23 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 reportStability[key] = (body, 1, capturedAt)
             }
         }
-        parsedReports = stableReports
+        let visibleFingerprints = Set(stableReports.map { reportHash(id: $0["id"] as? String ?? "", nickname: $0["nickname"] as? String ?? "", text: $0["text"] as? String ?? "") })
+        for key in Array(emittedReportEvents.keys) {
+            if !visibleFingerprints.contains(key), capturedAt - (emittedReportEvents[key] ?? 0) > 3.0 { emittedReportEvents.removeValue(forKey: key) }
+        }
+        var freshStableReports: [[String: Any]] = []
+        for var report in stableReports {
+            let key = reportHash(id: report["id"] as? String ?? "", nickname: report["nickname"] as? String ?? "", text: report["text"] as? String ?? "")
+            if emittedReportEvents[key] != nil { emittedReportEvents[key] = capturedAt; continue }
+            emittedReportEvents[key] = capturedAt
+            report["eventId"] = UUID().uuidString
+            freshStableReports.append(report)
+        }
+        parsedReports = freshStableReports
         guard !parsedReports.isEmpty else { return }
         let now = Date().timeIntervalSince1970
-        let handled = (defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? [])
-            .filter { now - ($0["timestamp"] as? Double ?? 0) < 30 * 24 * 60 * 60 }
+        let handled = (defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []).filter { now - ($0["timestamp"] as? Double ?? 0) < 3.0 }
         var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
-        var knownHashes = Set(queue.map {
-            reportHash(
-                id: $0["id"] as? String ?? "",
-                nickname: $0["nickname"] as? String ?? "",
-                text: $0["text"] as? String ?? ""
-            )
-        })
         var newReports: [[String: Any]] = []
         var queueChanged = false
         for report in parsedReports {
@@ -431,23 +438,26 @@ final class SampleHandler: RPBroadcastSampleHandler {
             // second, truncated ticket.
             if let existingIndex = queue.firstIndex(where: { item in
                 let oldText = (item["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                return (item["status"] as? String ?? "unanswered") == "unanswered" &&
+                let age = now - (item["createdAt"] as? Double ?? 0)
+                return (item["status"] as? String ?? "unanswered") == "unanswered" && age >= 0 && age <= 8.0 &&
                     (item["id"] as? String ?? "") == id &&
                     (item["nickname"] as? String ?? "").caseInsensitiveCompare(nickname) == .orderedSame &&
                     body.count > oldText.count && body.hasPrefix(oldText)
             }) {
                 queue[existingIndex]["text"] = body
                 queue[existingIndex]["confidence"] = report["confidence"]
-                knownHashes.insert(hash)
                 queueChanged = true
                 continue
             }
-            let identity = reportIdentity(id: id, nickname: nickname)
-            guard !handled.contains(where: {
-                ($0["identity"] as? String) == identity || ($0["hash"] as? String) == hash
-            }), knownHashes.insert(hash).inserted else { continue }
+            let recentDuplicate = queue.contains { item in
+                abs(now - (item["createdAt"] as? Double ?? 0)) <= 3.0 &&
+                reportHash(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "") == hash
+            }
+            let recentlyHandled = handled.contains { ($0["hash"] as? String) == hash }
+            guard !recentlyHandled && !recentDuplicate else { continue }
             var item = report
             item["status"] = "unanswered"
+            if item["eventId"] == nil { item["eventId"] = UUID().uuidString }
             queue.append(item)
             newReports.append(item)
             queueChanged = true

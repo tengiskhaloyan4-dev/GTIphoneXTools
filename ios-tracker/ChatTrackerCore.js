@@ -73,16 +73,29 @@ function reportFingerprint(report) {
   ].join("|");
 }
 
+function reportEventKey(report) {
+  const eventId = String(report?.eventId || "").trim();
+  if (eventId) return "event:" + eventId;
+  const createdAt = Number(report?.createdAt) || 0;
+  return reportFingerprint(report) + "@" + (createdAt ? createdAt.toFixed(3) : "unknown");
+}
+function isDuplicateReport(a, b, windowSeconds = 3) {
+  if (!a || !b) return false;
+  const aEvent = String(a.eventId || "").trim(), bEvent = String(b.eventId || "").trim();
+  if (aEvent && bEvent) return aEvent === bEvent;
+  if (reportFingerprint(a) !== reportFingerprint(b)) return false;
+  const aTime = Number(a.createdAt) || 0, bTime = Number(b.createdAt) || 0;
+  if (!aTime || !bTime) return true;
+  return Math.abs(aTime - bTime) <= windowSeconds;
+}
 function createReportQueue(reports = []) {
-  const unique = new Map();
+  const unique = [];
   for (const report of reports) {
     if (!report || !report.id || !report.nickname || !report.text) continue;
-    const key = reportFingerprint(report);
-    if (!unique.has(key)) unique.set(key, { ...report, status: report.status || "unanswered" });
+    if (!unique.some(item => isDuplicateReport(item, report))) unique.push({ ...report, status: report.status || "unanswered" });
   }
-  return [...unique.values()].sort((a, b) => Number(Boolean(a.skippedAt)) - Number(Boolean(b.skippedAt)) || Number(a.createdAt) - Number(b.createdAt));
+  return unique.sort((a, b) => Number(Boolean(a.skippedAt)) - Number(Boolean(b.skippedAt)) || Number(a.createdAt) - Number(b.createdAt));
 }
-
 function enqueueReport(queue, report) {
   if (!report || !/^\d{1,12}$/.test(String(report.id || "")) || Number(report.id) <= 0) {
     return { queue: createReportQueue(queue), added: false, reason: "invalid-id" };
@@ -94,10 +107,7 @@ function enqueueReport(queue, report) {
     return { queue: createReportQueue(queue), added: false, reason: "empty-text" };
   }
   const normalized = createReportQueue(queue);
-  const fingerprint = reportFingerprint(report);
-  if (normalized.some(item => reportFingerprint(item) === fingerprint)) {
-    return { queue: normalized, added: false, reason: "duplicate" };
-  }
+  if (normalized.some(item => isDuplicateReport(item, report))) return { queue: normalized, added: false, reason: "duplicate" };
   normalized.push({ ...report, status: "unanswered", createdAt: Number(report.createdAt) || Date.now() });
   normalized.sort((a, b) => Number(Boolean(a.skippedAt)) - Number(Boolean(b.skippedAt)) || Number(a.createdAt) - Number(b.createdAt));
   return { queue: normalized, added: true, reason: "added" };
@@ -200,7 +210,7 @@ function classifyOCRConfidence(fields, sensitivity = "high") {
 }
 
 if (typeof window !== "undefined") window.ChatTrackerCore = {
-  parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport,
+  parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, reportEventKey, isDuplicateReport, createReportQueue, enqueueReport,
   currentUnanswered, skipVisibleReport, confirmReportAnswer,
   localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
   classifyOCRConfidence
@@ -208,7 +218,7 @@ if (typeof window !== "undefined") window.ChatTrackerCore = {
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport,
+    parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, reportEventKey, isDuplicateReport, createReportQueue, enqueueReport,
     currentUnanswered, skipVisibleReport, confirmReportAnswer,
     localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
     classifyOCRConfidence

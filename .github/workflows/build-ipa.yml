@@ -75,12 +75,6 @@ jobs:
       - name: Validate iOS project script
         run: ruby -c scripts/add_keyboard_extension.rb
 
-      - name: Test update system
-        run: node scripts/test-updates.js
-
-      - name: Stamp app version and build number
-        run: node scripts/release-update.js stamp "${GITHUB_RUN_NUMBER}"
-
       - name: Prepare web app
         run: |
           mkdir -p www
@@ -194,31 +188,11 @@ jobs:
           else
             RANGE="-20"
           fi
-          NOTES="$(git log $RANGE --no-merges --pretty='• %s' -- . ':!update-manifest.json' | head -30)"
+          NOTES="$(git log $RANGE --no-merges --pretty='• %s' | head -30)"
           [ -n "$NOTES" ] || NOTES="• Сборка приложения"
-          node scripts/release-update.js manifest build/GTIphoneXTools.ipa "${GITHUB_RUN_NUMBER}" "$NOTES"
-          gh release create "$TAG" build/GTIphoneXTools.ipa update-manifest.json \
+          gh release create "$TAG" build/GTIphoneXTools.ipa \
             --target "$GITHUB_SHA" \
             --title "GTiPhoneXTools build #${GITHUB_RUN_NUMBER}" \
             --notes "$NOTES" \
             --latest
 
-      - name: Commit update-manifest.json
-        if: github.ref == 'refs/heads/main'
-        run: |
-          git checkout -- index.html
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          cp update-manifest.json /tmp/update-manifest.json
-          git checkout -- . 2>/dev/null || true
-          for i in 1 2 3; do
-            git fetch origin main
-            git reset --hard origin/main
-            cp /tmp/update-manifest.json update-manifest.json
-            git add update-manifest.json
-            git diff --cached --quiet && exit 0
-            git commit -m "chore: update-manifest.json for build ${GITHUB_RUN_NUMBER}"
-            git push origin HEAD:main && exit 0
-            sleep 5
-          done
-          exit 1

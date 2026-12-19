@@ -12,6 +12,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3",
-    "@capacitor/ios": "^7.4.3"
+    "@capacitor/ios": "^7.4.3",
+    "ffmpeg-static": "5.2.0"
   }
 }

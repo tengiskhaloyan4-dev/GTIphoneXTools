@@ -94,6 +94,12 @@ jobs:
           npx cap add ios
           npx cap sync ios
 
+      - name: Select seasonal app icon
+        run: |
+          if [ "$(date +%m)" = "12" ]; then
+            swift -e 'import AppKit; import Foundation; let source = URL(fileURLWithPath: "assets/GTIphoneXTools-Christmas-AppIcon.svg"); guard let image = NSImage(contentsOf: source), let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { fatalError("Unable to render Christmas SVG icon") }; let bitmap = NSBitmapImageRep(cgImage: cg); guard let data = bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.94]) else { fatalError("Unable to encode Christmas icon") }; try data.write(to: URL(fileURLWithPath: "assets/GTIphoneXTools-AppIcon.jpg")); try data.write(to: URL(fileURLWithPath: "www/assets/GTIphoneXTools-AppIcon.jpg"))'
+          fi
+
       - name: Install app icon
         run: |
           node scripts/install-ios-app-icon.js

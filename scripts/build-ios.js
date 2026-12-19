@@ -54,11 +54,11 @@ fs.copyFileSync(
 fs.mkdirSync(webTrackerDir, { recursive: true });
 fs.mkdirSync(webVoiceDir, { recursive: true });
 for (const file of fs.readdirSync(path.join(process.cwd(), "Resources", "Voice", "Lines"))) {
-  if (/^\\d{3}\\.mp3$/.test(file)) {
+  if (/^\d{3}\.mp3$/.test(file)) {
     fs.copyFileSync(path.join(process.cwd(), "Resources", "Voice", "Lines", file), path.join(webVoiceDir, file));
   }
 }
-if (fs.readdirSync(webVoiceDir).filter(file => /^\\d{3}\\.mp3$/.test(file)).length !== 90) {
+if (fs.readdirSync(webVoiceDir).filter(file => /^\d{3}\.mp3$/.test(file)).length !== 90) {
   throw new Error("Expected 90 voice clips in the iOS web bundle");
 }
 for (const file of ["ChatTrackerCore.js", "ChatTrackerRuntime.js"]) {

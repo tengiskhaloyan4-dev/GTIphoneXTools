@@ -82,9 +82,16 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("App Group is unavailable")
             return
         }
-        defaults.set(object["id"] == nil ? "" : json, forKey: "trackerReport")
-        bumpTrackerSyncVersion(defaults)
-        call.resolve(["saved": true, "hasReport": object["id"] != nil])
+        let reportJSON = object["id"] == nil ? "" : json
+        if defaults.string(forKey: "trackerReport") != reportJSON {
+            defaults.set(reportJSON, forKey: "trackerReport")
+            bumpTrackerSyncVersion(defaults)
+        }
+        guard defaults.string(forKey: "trackerReport") == reportJSON else {
+            call.reject("Tracker report was not confirmed in the shared App Group")
+            return
+        }
+        call.resolve(["saved": true, "verified": true, "hasReport": object["id"] != nil])
     }
 
     @objc func saveTrackerQueue(_ call: CAPPluginCall) {
@@ -98,14 +105,47 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("App Group is unavailable")
             return
         }
-        defaults.set(queue, forKey: "gtiTrackerNativeQueue")
-        bumpTrackerSyncVersion(defaults)
+        let existing = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
+        var merged = existing
+        for item in queue {
+            let id = item["id"] as? String ?? ""
+            let nickname = item["nickname"] as? String ?? ""
+            let text = item["text"] as? String ?? ""
+            guard let index = merged.firstIndex(where: { existingItem in
+                let sameIdentity = trackerReportIdentity(
+                    id: existingItem["id"] as? String ?? "",
+                    nickname: existingItem["nickname"] as? String ?? ""
+                ) == trackerReportIdentity(id: id, nickname: nickname)
+                let existingText = existingItem["text"] as? String ?? ""
+                return sameIdentity && trackerReportBodiesMatch(existingText, text)
+            }) else {
+                merged.append(item)
+                continue
+            }
+            let old = merged[index]
+            var combined = old
+            if text.count > (old["text"] as? String ?? "").count {
+                for (key, value) in item { combined[key] = value }
+            }
+            if old["status"] as? String == "answered" || item["status"] as? String == "answered" {
+                combined["status"] = "answered"
+                combined["answeredAt"] = old["answeredAt"] ?? item["answeredAt"] ?? Date().timeIntervalSince1970
+            }
+            let skippedAt = max(old["skippedAt"] as? Double ?? 0, item["skippedAt"] as? Double ?? 0)
+            if skippedAt > 0 { combined["skippedAt"] = skippedAt }
+            merged[index] = combined
+        }
+        if !NSDictionary(dictionary: ["queue": existing]).isEqual(to: ["queue": merged]) {
+            defaults.set(merged, forKey: "gtiTrackerNativeQueue")
+            bumpTrackerSyncVersion(defaults)
+        }
         let saved = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
-        guard saved.count == queue.count else {
+        guard saved.count == merged.count,
+              NSDictionary(dictionary: ["queue": saved]).isEqual(to: ["queue": merged]) else {
             call.reject("Tracker queue was not confirmed in the shared App Group")
             return
         }
-        call.resolve(["saved": true, "count": saved.count])
+        call.resolve(["saved": true, "verified": true, "count": saved.count])
     }
 
     @objc func clearTrackerReports(_ call: CAPPluginCall) {
@@ -129,10 +169,35 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         let now = Date().timeIntervalSince1970
         var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
-        handled = handled.filter { now - ($0["timestamp"] as? Double ?? 0) < 7 * 24 * 60 * 60 }
-        let wasAlreadyHandled = handled.contains(where: { ($0["hash"] as? String) == fingerprint })
+        handled = handled.filter { now - ($0["timestamp"] as? Double ?? 0) < 30 * 24 * 60 * 60 }
+        var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
+        let matchingReport = queue.first(where: {
+            trackerReportHash(
+                id: $0["id"] as? String ?? "",
+                nickname: $0["nickname"] as? String ?? "",
+                text: $0["text"] as? String ?? ""
+            ) == fingerprint
+        })
+        let report = matchingReport ?? (defaults.string(forKey: "trackerReport")?.data(using: .utf8)
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] })
+        let identity = report.map {
+            trackerReportIdentity(id: $0["id"] as? String ?? "", nickname: $0["nickname"] as? String ?? "")
+        } ?? ""
+        let reportText = report?["text"] as? String ?? ""
+        let wasAlreadyHandled = handled.contains(where: { ($0["hash"] as? String) == fingerprint }) ||
+            queue.contains(where: { item in
+                identity == trackerReportIdentity(
+                    id: item["id"] as? String ?? "",
+                    nickname: item["nickname"] as? String ?? ""
+                ) &&
+                (item["status"] as? String) == "answered" &&
+                trackerReportBodiesMatch(item["text"] as? String ?? "", reportText)
+            })
         if !wasAlreadyHandled {
-            handled.append(["hash": fingerprint, "timestamp": now])
+            var entry: [String: Any] = ["hash": fingerprint, "timestamp": now]
+            if !identity.isEmpty { entry["identity"] = identity }
+            if let text = report?["text"] as? String { entry["text"] = text }
+            handled.append(entry)
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: "en_US_POSIX")
             formatter.timeZone = TimeZone.current
@@ -145,7 +210,6 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             defaults.set(defaults.integer(forKey: "gtiTrackerAnsweredCount") + 1, forKey: "gtiTrackerAnsweredCount")
         }
         defaults.set(Array(handled.suffix(300)), forKey: "gtiTrackerHandledFingerprints")
-        var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
         for index in queue.indices {
             let item = queue[index]
             let hash = trackerReportHash(
@@ -153,13 +217,19 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
                 nickname: item["nickname"] as? String ?? "",
                 text: item["text"] as? String ?? ""
             )
-            if hash == fingerprint {
+            if (!identity.isEmpty &&
+                trackerReportIdentity(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "") == identity &&
+                trackerReportBodiesMatch(item["text"] as? String ?? "", reportText)) ||
+                hash == fingerprint {
                 queue[index]["status"] = "answered"
                 queue[index]["answeredAt"] = now
             }
         }
         defaults.set(queue, forKey: "gtiTrackerNativeQueue")
-        let pending = queue.filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }.sorted { ($0["createdAt"] as? Double ?? 0) < ($1["createdAt"] as? Double ?? 0) }
+        let pending = queue.filter {
+            ($0["status"] as? String ?? "unanswered") == "unanswered" &&
+                ($0["skippedAt"] as? Double ?? 0) <= 0
+        }.sorted { ($0["createdAt"] as? Double ?? 0) < ($1["createdAt"] as? Double ?? 0) }
         if let next = pending.first, let data = try? JSONSerialization.data(withJSONObject: next), let json = String(data: data, encoding: .utf8) {
             defaults.set(json, forKey: "gtiTrackerActiveReport")
             defaults.set(json, forKey: "trackerReport")
@@ -179,10 +249,26 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             let cleaned = compatible.replacingOccurrences(of: "[^\\p{L}\\p{N}_]+", with: " ", options: .regularExpression)
             return cleaned.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         }
-        let source = "\(id.trimmingCharacters(in: .whitespacesAndNewlines))|\(normalize(nickname))|\(normalize(text))"
+        let normalizedNickname = nickname.precomposedStringWithCompatibilityMapping
+            .lowercased()
+            .replacingOccurrences(of: "ё", with: "е")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let source = "\(id.trimmingCharacters(in: .whitespacesAndNewlines))|\(normalizedNickname)|\(normalize(text))"
         var hash: UInt32 = 2166136261
         for byte in source.utf8 { hash ^= UInt32(byte); hash = hash &* 16777619 }
         return String(format: "%08x", hash)
+    }
+
+    private func trackerReportIdentity(id: String, nickname: String) -> String {
+        let normalizedNickname = nickname.precomposedStringWithCompatibilityMapping
+            .lowercased()
+            .replacingOccurrences(of: "ё", with: "е")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return "\(id.trimmingCharacters(in: .whitespacesAndNewlines))|\(normalizedNickname)"
+    }
+
+    private func trackerReportBodiesMatch(_ left: String, _ right: String) -> Bool {
+        left == right || left.hasPrefix(right) || right.hasPrefix(left)
     }
     @objc func saveTrackerQuickReplies(_ call: CAPPluginCall) {
         let json = call.getString("json") ?? "[]"
@@ -233,6 +319,11 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
                 "latestOCRConfidence": 0,
                 "lastError": "",
                 "trackerEnabled": false,
+                "trackerSyncVersion": "",
+                "keyboardTrackerAckVersion": "",
+                "keyboardTrackerLastReadAt": 0,
+                "keyboardTrackerLastReadReportID": "",
+                "performanceEvents": [],
                 "events": []
             ])
             return
@@ -252,6 +343,11 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             "latestOCRConfidence": defaults.double(forKey: "gtiBroadcastLatestOCRConfidence"),
             "lastError": defaults.string(forKey: "gtiBroadcastLastError") ?? "",
             "trackerEnabled": defaults.bool(forKey: "gtiTrackerEnabled") && effectiveStatus == "broadcasting",
+            "trackerSyncVersion": defaults.string(forKey: "trackerSyncVersion") ?? "",
+            "keyboardTrackerAckVersion": defaults.string(forKey: "keyboardTrackerAckVersion") ?? "",
+            "keyboardTrackerLastReadAt": defaults.double(forKey: "keyboardTrackerLastReadAt"),
+            "keyboardTrackerLastReadReportID": defaults.string(forKey: "keyboardTrackerLastReadReportID") ?? "",
+            "performanceEvents": defaults.array(forKey: "gtiTrackerPerformanceEvents") as? [[String: Any]] ?? [],
             "videoRecordingEnabled": defaults.bool(forKey: "gtiVideoRecordingEnabled"),
             "recordingStatus": defaults.string(forKey: "gtiRecordingStatus") ?? "waiting",
             "recordingLastError": defaults.string(forKey: "gtiRecordingLastError") ?? "",
@@ -504,6 +600,10 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
                 "commandsValid": false,
                 "syncVersion": "",
                 "keyboardAckVersion": "",
+                "trackerSyncVersion": "",
+                "keyboardTrackerAckVersion": "",
+                "keyboardTrackerLastReadAt": 0,
+                "keyboardTrackerLastReadReportID": "",
                 "keyboardBundleIdentifier": "",
                 "keyboardAppGroupIdentifier": "",
                 "keyboardContainerAvailable": false,
@@ -526,6 +626,10 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             "commandsValid": parsed is [String: [[String: Any]]],
             "syncVersion": defaults.string(forKey: "syncVersion") ?? "",
             "keyboardAckVersion": defaults.string(forKey: "keyboardAckVersion") ?? "",
+            "trackerSyncVersion": defaults.string(forKey: "trackerSyncVersion") ?? "",
+            "keyboardTrackerAckVersion": defaults.string(forKey: "keyboardTrackerAckVersion") ?? "",
+            "keyboardTrackerLastReadAt": defaults.double(forKey: "keyboardTrackerLastReadAt"),
+            "keyboardTrackerLastReadReportID": defaults.string(forKey: "keyboardTrackerLastReadReportID") ?? "",
             "keyboardLastReadAt": defaults.double(forKey: "keyboardLastReadAt"),
             "keyboardLastReadLevel": defaults.integer(forKey: "keyboardLastReadLevel"),
             "keyboardBundleIdentifier": defaults.string(forKey: "keyboardBundleIdentifier") ?? "",

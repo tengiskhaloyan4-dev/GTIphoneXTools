@@ -135,9 +135,15 @@ jobs:
           test -d "$BROADCAST"
           cp ios-keyboard/GrandMap.jpg "$KEYBOARD/GrandMap.jpg"
           test -s "$KEYBOARD/GrandMap.jpg"
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$KEYBOARD/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")" = "com.gtiphonextools.app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$KEYBOARD/Info.plist")" = "com.gtiphonextools.app.keyboard"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$BROADCAST/Info.plist")" = "com.gtiphonextools.app.broadcast"
+          APP_VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")
+          APP_BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")
+          test -n "$APP_VERSION"
+          test -n "$APP_BUILD"
+          echo "Unsigned IPA version: $APP_VERSION ($APP_BUILD)"
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$KEYBOARD/Info.plist"
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$BROADCAST/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$BROADCAST/Info.plist"
           grep -q 'GTBridgeViewController' ios/App/App/Base.lproj/Main.storyboard || grep -R -q 'GTBridgeViewController' ios/App/App
 

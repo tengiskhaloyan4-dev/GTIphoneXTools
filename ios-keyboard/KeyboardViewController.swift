@@ -3,6 +3,7 @@ import UIKit
 import ReplayKit
 
 final class KeyboardViewController: UIInputViewController {
+    private var keyActions: [ObjectIdentifier: () -> Void] = [:]
     // BariStore provisions App Groups with the Apple Team ID appended.
     // Resolve the installed identifier from this extension's signed bundle ID.
     private var appGroup: String {
@@ -151,6 +152,7 @@ final class KeyboardViewController: UIInputViewController {
             let height = defaults.integer(forKey: "keyboardHeight")
             let storedLevel = defaults.integer(forKey: "adminLevel")
             let normalizedLevel = min(max(storedLevel == 0 ? 1 : storedLevel, 1), 5)
+            let trackerVersionBeforeRead = defaults.string(forKey: "trackerSyncVersion") ?? ""
             let report = self.latestTrackerReportPayload(from: defaults)
             let trackerVersion = defaults.string(forKey: "trackerSyncVersion") ?? ""
             let videoRecordingEnabled = defaults.bool(forKey: "gtiVideoRecordingEnabled")
@@ -213,15 +215,29 @@ final class KeyboardViewController: UIInputViewController {
             )
 
             let reportChanged = report != self.lastTrackerReport
+            var reportForPerformance: [String: Any]?
 
             if reportChanged {
                 self.lastTrackerReport = report
                 self.trackerReport = self.decodeTrackerReport(report)
+                if var decodedReport = self.trackerReport {
+                    self.selectedCategory = "tracker"
+                    decodedReport["keyboardReceivedAtMs"] = Date().timeIntervalSince1970 * 1000
+                    self.trackerReport = decodedReport
+                    reportForPerformance = decodedReport
+                }
             }
 
             // Acknowledge only after this keyboard instance has read the
             // current Tracker payload from the shared App Group.
-            if !trackerVersion.isEmpty,
+            let hasPendingTrackerReport = (defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? [])
+                .contains {
+                    ($0["status"] as? String ?? "unanswered") == "unanswered" &&
+                        ($0["skippedAt"] as? Double ?? 0) <= 0
+                }
+            if (!hasPendingTrackerReport || self.trackerReport != nil),
+               trackerVersionBeforeRead == trackerVersion,
+               !trackerVersion.isEmpty,
                defaults.string(forKey: "keyboardTrackerAckVersion") != trackerVersion {
                 defaults.set(trackerVersion, forKey: "keyboardTrackerAckVersion")
                 defaults.set(Date().timeIntervalSince1970, forKey: "keyboardTrackerLastReadAt")
@@ -250,7 +266,18 @@ final class KeyboardViewController: UIInputViewController {
             }
 
             if commandsChanged || heightChanged || reportChanged || adminLevelChanged {
+                if let reportForPerformance {
+                    CATransaction.begin()
+                    CATransaction.setCompletionBlock { [weak self] in
+                        guard let self else { return }
+                        self.recordTrackerPerformanceDisplay(reportForPerformance, defaults: defaults)
+                    }
+                }
                 self.buildKeyboard()
+                if reportForPerformance != nil {
+                    self.view.layoutIfNeeded()
+                    CATransaction.commit()
+                }
             }
         }
         // Common run-loop mode keeps synchronization active while the user
@@ -269,7 +296,10 @@ final class KeyboardViewController: UIInputViewController {
         // the app screen's slower WebView refresh cycle.
         if let queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] {
             let pending = queue
-                .filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }
+                .filter {
+                    ($0["status"] as? String ?? "unanswered") == "unanswered" &&
+                        ($0["skippedAt"] as? Double ?? 0) <= 0
+                }
                 .sorted {
                     let leftSkipped = ($0["skippedAt"] as? Double ?? 0) > 0
                     let rightSkipped = ($1["skippedAt"] as? Double ?? 0) > 0
@@ -281,9 +311,7 @@ final class KeyboardViewController: UIInputViewController {
                let json = String(data: data, encoding: .utf8) {
                 return json
             }
-            // The app may already have mirrored the active report while the
-            // native queue is temporarily empty or has not been hydrated yet.
-            // Do not let an empty-but-present queue mask that shared payload.
+            return ""
         }
 
         let active = defaults.string(forKey: "gtiTrackerActiveReport") ?? ""
@@ -291,6 +319,41 @@ final class KeyboardViewController: UIInputViewController {
             return active
         }
         return defaults.string(forKey: "trackerReport") ?? ""
+    }
+
+    private func recordTrackerPerformanceDisplay(_ report: [String: Any], defaults: UserDefaults) {
+        guard let performanceID = report["performanceID"] as? String,
+              var timing = report["timing"] as? [String: Double],
+              let keyboardReceivedAtMs = report["keyboardReceivedAtMs"] as? Double else { return }
+        timing["keyboardReceivedAtMs"] = keyboardReceivedAtMs
+        timing["keyboardDisplayedAtMs"] = Date().timeIntervalSince1970 * 1000
+        var events = defaults.array(forKey: "gtiTrackerPerformanceEvents") as? [[String: Any]] ?? []
+        let index = events.firstIndex(where: {
+            ($0["performanceID"] as? String) == performanceID
+        })
+        if let index,
+           let persistedTiming = events[index]["timing"] as? [String: Double] {
+            timing.merge(persistedTiming) { current, persisted in
+                current == 0 ? persisted : current
+            }
+        }
+        var event: [String: Any] = [
+            "performanceID": performanceID,
+            "id": report["id"] as? String ?? "",
+            "nickname": report["nickname"] as? String ?? "",
+            "createdAt": report["createdAt"] as? Double ?? 0,
+            "timing": timing
+        ]
+        if let index {
+            var mergedTiming = events[index]["timing"] as? [String: Double] ?? [:]
+            mergedTiming.merge(timing) { _, new in new }
+            event["timing"] = mergedTiming
+            events[index] = event
+        } else {
+            events.append(event)
+        }
+        defaults.set(Array(events.suffix(20)), forKey: "gtiTrackerPerformanceEvents")
+        defaults.synchronize()
     }
 
     private func updateVideoRecordingUI(enabled: Bool, live: Bool) {
@@ -399,7 +462,15 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func trackerIdentity(id: String, nickname: String) -> String {
-        return "\(id.trimmingCharacters(in: .whitespacesAndNewlines))|\(trackerNormalize(nickname))"
+        let normalizedNickname = nickname.precomposedStringWithCompatibilityMapping
+            .lowercased()
+            .replacingOccurrences(of: "ё", with: "е")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return "\(id.trimmingCharacters(in: .whitespacesAndNewlines))|\(normalizedNickname)"
+    }
+
+    private func trackerBodiesMatch(_ left: String, _ right: String) -> Bool {
+        left == right || left.hasPrefix(right) || right.hasPrefix(left)
     }
 
     private func trackerFingerprint(id: String, nickname: String, text: String) -> String {
@@ -411,6 +482,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func syncTrackerActiveReport(_ defaults: UserDefaults, queue: [[String: Any]]) {
         let pending = queue.filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }
+            .filter { ($0["skippedAt"] as? Double ?? 0) <= 0 }
             .sorted {
                 let leftSkipped = ($0["skippedAt"] as? Double ?? 0) > 0
                 let rightSkipped = ($1["skippedAt"] as? Double ?? 0) > 0
@@ -440,8 +512,8 @@ final class KeyboardViewController: UIInputViewController {
         let now = Date().timeIntervalSince1970
         var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
         let identity = trackerIdentity(id: id, nickname: nickname)
-        if !handled.contains(where: { ($0["identity"] as? String) == identity || ($0["hash"] as? String) == fingerprint }) {
-            handled.append(["hash": fingerprint, "identity": identity, "timestamp": now])
+        if !handled.contains(where: { ($0["hash"] as? String) == fingerprint }) {
+            handled.append(["hash": fingerprint, "identity": identity, "text": text, "timestamp": now])
             let today = trackerTodayKey()
             if defaults.string(forKey: "gtiTrackerAnsweredCountDate") != today {
                 defaults.set(today, forKey: "gtiTrackerAnsweredCountDate")
@@ -452,17 +524,30 @@ final class KeyboardViewController: UIInputViewController {
         defaults.set(Array(handled.suffix(300)), forKey: "gtiTrackerHandledFingerprints")
         for index in queue.indices {
             let item = queue[index]
-            if trackerIdentity(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "") == identity {
+            let queuedText = item["text"] as? String ?? ""
+            if (item["status"] as? String ?? "unanswered") == "unanswered",
+               trackerIdentity(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "") == identity,
+               trackerBodiesMatch(text, queuedText) {
                 queue[index]["status"] = "answered"
                 queue[index]["answeredAt"] = now
             }
         }
         defaults.set(queue, forKey: "gtiTrackerNativeQueue")
         syncTrackerActiveReport(defaults, queue: queue)
+        defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
         defaults.synchronize()
         lastTrackerReport = ""
         trackerReport = nil
-        buildKeyboard()
+        rebuildKeyboardAfterTrackerAction()
+    }
+
+    // Let UIKit finish delivering the current button touch before replacing
+    // the keyboard view hierarchy. Rebuilding synchronously from touchUpInside
+    // can interrupt the input view's touch sequence and leave keys unresponsive.
+    private func rebuildKeyboardAfterTrackerAction() {
+        DispatchQueue.main.async { [weak self] in
+            self?.buildKeyboard()
+        }
     }
 
     private func skipTrackerReport() {
@@ -472,20 +557,24 @@ final class KeyboardViewController: UIInputViewController {
               let text = report["text"] as? String,
               let defaults = UserDefaults(suiteName: appGroup) else { return }
         var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
-        let fingerprint = trackerFingerprint(id: id, nickname: nickname, text: text)
+        let identity = trackerIdentity(id: id, nickname: nickname)
         let now = Date().timeIntervalSince1970
         for index in queue.indices {
             let item = queue[index]
-            if trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "") == fingerprint {
+            let queuedText = item["text"] as? String ?? ""
+            if (item["status"] as? String ?? "unanswered") == "unanswered",
+               trackerIdentity(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "") == identity,
+               trackerBodiesMatch(text, queuedText) {
                 queue[index]["skippedAt"] = now
             }
         }
         defaults.set(queue, forKey: "gtiTrackerNativeQueue")
         syncTrackerActiveReport(defaults, queue: queue)
+        defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
         defaults.synchronize()
         lastTrackerReport = ""
         trackerReport = nil
-        buildKeyboard()
+        rebuildKeyboardAfterTrackerAction()
     }
 
     private func decodeTrackerReport(_ raw: String) -> [String: Any]? {
@@ -509,7 +598,11 @@ final class KeyboardViewController: UIInputViewController {
 
         // Never render placeholder reports such as "Игрок / 0".
         // A report is actionable only when all three OCR fields are valid.
-        return ["id": String(numericID), "nickname": nickname, "text": text]
+        var report: [String: Any] = ["id": String(numericID), "nickname": nickname, "text": text]
+        report["performanceID"] = object["performanceID"] as? String
+        report["createdAt"] = object["createdAt"] as? Double
+        report["timing"] = object["timing"] as? [String: Double]
+        return report
     }
 
     private func showKeyboardNotice(_ message: String) {
@@ -555,6 +648,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func buildKeyboard() {
+        keyActions.removeAll(keepingCapacity: true)
         mapCoordinateLabel = nil
         mapInsertButton = nil
 
@@ -804,7 +898,7 @@ final class KeyboardViewController: UIInputViewController {
                 card.layer.borderColor = UIColor(red: 0.02, green: 0.72, blue: 1, alpha: 1).cgColor
 
                 let details = UILabel()
-                details.numberOfLines = 3
+                details.numberOfLines = 0
                 details.textAlignment = .center
                 details.textColor = .white
                 details.font = .systemFont(ofSize: 11, weight: .semibold)
@@ -817,7 +911,7 @@ final class KeyboardViewController: UIInputViewController {
                     details.topAnchor.constraint(equalTo: card.topAnchor, constant: 5),
                     details.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -5)
                 ])
-                card.heightAnchor.constraint(equalToConstant: 58).isActive = true
+                card.heightAnchor.constraint(greaterThanOrEqualToConstant: 58).isActive = true
                 stack.addArrangedSubview(card)
 
             } else {
@@ -1347,6 +1441,16 @@ final class KeyboardViewController: UIInputViewController {
         mapInsertButton?.alpha = 1
     }
 
+    private func registerKeyAction(_ action: @escaping () -> Void, for button: UIButton) {
+        keyActions[ObjectIdentifier(button)] = action
+        button.addTarget(self, action: #selector(handleRegisteredKeyAction(_:)), for: .touchUpInside)
+    }
+
+    @objc private func handleRegisteredKeyAction(_ sender: UIButton) {
+        guard let action = keyActions[ObjectIdentifier(sender)] else { return }
+        action()
+    }
+
     private func makeTrackerKey(
         _ title: String,
         action: @escaping () -> Void
@@ -1392,10 +1496,7 @@ final class KeyboardViewController: UIInputViewController {
                 )
             }
         } else {
-            button.addAction(
-                UIAction { _ in action() },
-                for: .touchUpInside
-            )
+            registerKeyAction(action, for: button)
         }
 
         return button
@@ -1451,10 +1552,7 @@ final class KeyboardViewController: UIInputViewController {
                 )
             }
         } else {
-            button.addAction(
-                UIAction { _ in action() },
-                for: .touchUpInside
-            )
+            registerKeyAction(action, for: button)
         }
 
         return button
@@ -1658,7 +1756,7 @@ final class KeyboardViewController: UIInputViewController {
 
             default:
                 smartInput.append(
-                    isShifted ? key.lowercased() : key.uppercased()
+                    isShifted ? key.uppercased() : key.lowercased()
                 )
 
                 if isShifted {

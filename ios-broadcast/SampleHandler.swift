@@ -69,7 +69,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         defaults.set([], forKey: "gtiBroadcastOCRHistory")
         let existingQueue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
         let pendingQueue = existingQueue
-            .filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }
+            .filter { ($0["status"] as? String ?? "unanswered") == "unanswered" && ($0["skippedAt"] as? Double ?? 0) <= 0 }
             .sorted {
                 let leftSkipped = ($0["skippedAt"] as? Double) ?? 0
                 let rightSkipped = ($1["skippedAt"] as? Double) ?? 0

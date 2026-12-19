@@ -1816,7 +1816,7 @@ input,textarea,select{background:#071417!important;border:1px solid rgba(0,240,2
 <section id="assistant" class="screen">
  <div class="topbar"><button class="back" onclick="goBack()">‹</button><div class="screen-title">GTI Assistant</div><div style="width:25px"></div></div>
  <div class="gti-assistant-panel"><div style="display:flex;align-items:center;gap:12px"><div style="font-size:36px">🎙️</div><div style="flex:1"><h3>Твой голосовой наставник</h3><span class="gti-voice-indicator">Русская озвучка активна</span></div></div><p style="margin-top:10px">Я буду сопровождать тебя внутри GTIphoneXTools, объяснять разделы и кнопки, показывать нужные элементы и помогать освоить приложение.</p><div class="gti-assistant-progress"><span id="gtiAssistantProgressBar"></span></div><p id="gtiAssistantProgressText">Изучено 0 из 8 тем</p></div>
- <div class="gti-assistant-panel"><h3>📚 Обучение по разделам</h3><p>Выбери тему — помощник откроет объяснение и озвучит его. При первом запуске обучение начинается автоматически.</p><div class="gti-guide-list" id="gtiGuideList"></div></div>
+ <div class="gti-assistant-panel"><h3>📚 Обучение по разделам</h3><p>Выбери тему — помощник откроет объяснение и озвучит его. При первом запуске обучение начинается автоматически.</p><button class="primary" type="button" onclick="gtiStartOnboarding()">▶ Начать / повторить обучение с озвучкой</button><div class="gti-guide-list" id="gtiGuideList"></div></div>
  <div class="gti-assistant-panel"><h3>🧠 Спроси помощника</h3><p>Напиши вопрос о функциях приложения. Помощник найдёт подходящую инструкцию и объяснит её голосом.</p><input id="gtiAssistantQuestion" type="text" placeholder="Например: как рассмотреть репорт?"><button class="primary" onclick="gtiAssistantAsk()">Задать вопрос</button><div id="gtiAssistantAnswer" class="keyboard-guide" style="display:none"></div></div>
  <div class="gti-assistant-panel"><h3>🎓 Проверка знаний администратора</h3><p>Небольшой экзамен по основным функциям GTIphoneXTools.</p><button class="primary" onclick="gtiStartExam()">Начать экзамен</button><div id="gtiAssistantExam"></div></div>
  <div class="gti-assistant-panel"><h3>🧑‍🎓 Уровень опыта</h3><p>Помощник будет подстраивать подробность объяснений под твой опыт.</p><select id="gtiAssistantExperience" class="gti-lab-select" onchange="gtiSetExperience(this.value)"><option value="beginner">Новичок — подробно</option><option value="regular">Есть опыт — обычно</option><option value="expert">Опытный — кратко</option></select></div>
@@ -3127,7 +3127,10 @@ body.gti-holiday-theme .bottom-nav{border-top:1px solid #d5b45c!important;backgr
 <script id="GTI_ASSISTANT_RUNTIME">
 (function(){
 'use strict';
-const GUIDE_VERSION='1.1.0';
+const GUIDE_VERSION='1.2.0';
+const RELEASE_NOTES={
+ '1.2.0':'В этом обновлении исправлена система обучения. Теперь при установке новой версии GTIphoneXTools я автоматически озвучу информацию об обновлении и проведу тебя по обучению. В разделе GTI Assistant также появилась возможность в любой момент запустить обучение повторно.'
+};
 const GUIDE=[
 {id:'welcome',title:'Знакомство с приложением',desc:'Главные разделы и навигация',text:'Добро пожаловать в GTIphoneXTools. Я GTI Assistant. Я буду сопровождать тебя внутри приложения, объяснять назначение разделов и кнопок. Начнём с главного экрана и основных инструментов.'},
 {id:'keyboard',title:'Клавиатура',desc:'Категории, команды и предпросмотр',text:'В разделе Клавиатура можно посмотреть демонстрацию системной клавиатуры, переключать категории и изучать назначение кнопок. Обычный раздел предназначен для букв и текста. Админ, Наказание и Fam-War содержат инструменты администратора. Быстрые ответы помогают вставлять подготовленные сообщения. Нажатие в демонстрации не отправляет команду в игру.'},
@@ -3231,9 +3234,17 @@ window.gtiAskSkipOnboarding=function(){if(!onboardingActive)return;const m=docum
 window.gtiCancelSkip=function(){const m=document.getElementById('gtiSkipConfirm');if(m)m.hidden=true;speak('Хорошо, продолжаем обучение с того места, где остановились.');};
 window.gtiConfirmSkip=function(){const m=document.getElementById('gtiSkipConfirm');if(m)m.hidden=true;onboardingActive=false;clearTimeout(onboardingTimer);speechRunId++;if(window.speechSynthesis)try{window.speechSynthesis.cancel()}catch(_){}const bubble=document.getElementById('gtiAssistantBubble');if(bubble)bubble.classList.remove('show');localStorage.setItem('gtiAssistantIntroSeen','skipped');const c=document.getElementById('gtiOnboardingControls');if(c)c.hidden=true;window.navigate('home');};
 window.gtiContinueOnboarding=function(){if(!onboardingActive)return;gtiTourStep()};
+window.gtiStartOnboarding=function(){clearTimeout(onboardingTimer);speechRunId++;if(window.speechSynthesis)try{window.speechSynthesis.cancel()}catch(_){}onboardingActive=true;onboardingIndex=0;const c=document.getElementById('gtiOnboardingControls');if(c)c.hidden=false;window.navigate('home');speak('Привет! Я GTI Assistant. Начинаем обучение GTIphoneXTools. Я последовательно открою разделы и голосом объясню назначение основных функций и кнопок.');};
 function init(){
  renderGuide();const exp=document.getElementById('gtiAssistantExperience');if(exp)exp.value=localStorage.getItem('gtiAssistantExperience')||'beginner';gtiRenderKeyboardPreview();
- const old=localStorage.getItem('gtiAssistantGuideVersion');if(old!==GUIDE_VERSION){localStorage.setItem('gtiAssistantGuideVersion',GUIDE_VERSION);if(localStorage.getItem('gtiAssistantIntroSeen')!=='skipped'){onboardingActive=true;onboardingIndex=0;const c=document.getElementById('gtiOnboardingControls');if(c)c.hidden=false;onboardingTimer=setTimeout(()=>speak('Привет! Я GTI Assistant. Давай познакомимся с приложением. Я буду по очереди открывать разделы и объяснять, для чего они нужны. В любой момент обучение можно пропустить.'),1000)}}
+ const old=localStorage.getItem('gtiAssistantGuideVersion');
+ if(old!==GUIDE_VERSION){
+  localStorage.setItem('gtiAssistantGuideVersion',GUIDE_VERSION);
+  const c=document.getElementById('gtiOnboardingControls');if(c)c.hidden=false;
+  onboardingActive=true;onboardingIndex=0;
+  const note=RELEASE_NOTES[GUIDE_VERSION]||'В приложении установлена новая версия. Сейчас я расскажу об изменениях и проведу обучение по разделам.';
+  onboardingTimer=setTimeout(()=>speak('Доступно новое обновление GTIphoneXTools. '+note+' Начинаем обучение.'),1000);
+ }
 }
 const oldNavigate=window.navigate;if(typeof oldNavigate==='function'){window.navigate=function(id,btn){const result=oldNavigate.call(this,id,btn);if(id==='assistant')renderGuide();if(id==='keyboardLab')gtiRenderKeyboardPreview();return result}}
 document.addEventListener('DOMContentLoaded',init);if(document.readyState!=='loading')init();

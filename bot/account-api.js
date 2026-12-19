@@ -311,16 +311,6 @@ const server = http.createServer(async (req, res) => {
       save();
       return send(res, 200, { avatarUrl: user.avatarUrl, nextChangeAt: new Date(now + 86400000).toISOString() });
     }
-    if (req.method === "POST" && route === "/api/profile/nickname") {
-      if (!user) return send(res, 401, { error: "Требуется вход." });
-      const nickname = String(body.nickname || "").trim();
-      if (!/^[\p{L}\p{N}]+_[\p{L}\p{N}]+$/u.test(nickname)) return send(res, 400, { error: "Ник должен быть в формате Ник_Фамилия." });
-      const previous = user.nickname || null;
-      user.nickname = nickname;
-      audit(user, "nickname_changed_self", user.id, { previous, nickname });
-      save();
-      return send(res, 200, { user: publicUser(user) });
-    }
     if (req.method === "POST" && route === "/api/auth/change-password") {
       if (!user) return send(res, 401, { error: "Требуется вход." });
       if (!validPassword(body.password)) return send(res, 400, { error: "Новый пароль должен содержать не менее 12 символов." });
@@ -412,6 +402,21 @@ const server = http.createServer(async (req, res) => {
       if (!promo) return send(res, 404, { error: "Промокод не найден." });
       promo.enabled = false; audit(user, "promo_disabled", promo.id); save(); return send(res, 200, { ok: true });
     }
+    if (req.method === "POST" && route.startsWith("/api/creator/players/") && route.endsWith("/delete")) {
+      if (!requireRole(user, ["creator"])) return send(res, 403, { error: "Удалять аккаунты может только создатель." });
+      const targetId = decodeURIComponent(route.split("/")[4] || "");
+      const index = db.users.findIndex(u => u.id === targetId && u.role === "player");
+      if (index < 0) return send(res, 404, { error: "Игрок не найден. Можно удалять только аккаунты игроков." });
+      const [target] = db.users.splice(index, 1);
+      const removedRecovery = db.recovery.filter(r => r.userId === target.id).length;
+      db.recovery = db.recovery.filter(r => r.userId !== target.id);
+      db.promos.forEach(promo => {
+        if (Array.isArray(promo.activations)) promo.activations = promo.activations.filter(item => item.userId !== target.id);
+      });
+      audit(user, "player_account_deleted", target.id, { nickname: target.nickname || null, login: target.login, removedRecoveryRequests: removedRecovery });
+      save();
+      return send(res, 200, { ok: true, deletedUserId: target.id });
+    }
     if (req.method === "POST" && route.startsWith("/api/creator/players/") && route.endsWith("/nickname")) {
       if (!requireRole(user, ["creator"])) return send(res, 403, { error: "Доступ только создателю." });
       const target = db.users.find(u => u.id === route.split("/")[4] && u.role === "player");
@@ -496,31 +501,6 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && route === "/api/creator/login-attempts") {
       if (!requireRole(user, ["creator"])) return send(res, 403, { error: "Доступ только создателю." });
       return send(res, 200, { entries: db.audit.filter(a => a.action === "failed_login").slice(0, 500) });
-    }
-    if (req.method === "GET" && route === "/api/developer/accounts") {
-      if (!requireRole(user, ["developer"])) return send(res, 403, { error: "Доступ только разработчику." });
-      const accounts = db.users.map(u => ({
-        id: u.id, nickname: u.nickname || null, login: u.login, avatarUrl: u.avatarUrl || null,
-        role: u.role, vipActive: activeVip(u), vipUntil: u.vipUntil || null, createdAt: u.createdAt || null
-      })).sort((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0));
-      return send(res, 200, { accounts });
-    }
-    if (req.method === "POST" && route.startsWith("/api/developer/accounts/") && route.endsWith("/delete")) {
-      if (!requireRole(user, ["developer"])) return send(res, 403, { error: "Доступ только разработчику." });
-      const targetId = route.split("/")[4];
-      if (!targetId || targetId === user.id) return send(res, 400, { error: "Нельзя удалить аккаунт, под которым выполнен вход." });
-      const index = db.users.findIndex(u => u.id === targetId);
-      if (index < 0) return send(res, 404, { error: "Аккаунт не найден." });
-      const target = db.users[index];
-      if (target.role === "developer" && db.users.filter(u => u.role === "developer").length <= 1) {
-        return send(res, 409, { error: "Нельзя удалить последнего разработчика." });
-      }
-      db.users.splice(index, 1);
-      db.recovery = db.recovery.filter(item => item.userId !== targetId);
-      db.promos.forEach(promo => { if (Array.isArray(promo.activations)) promo.activations = promo.activations.filter(item => item.userId !== targetId); });
-      audit(user, "account_deleted", targetId, { nickname: target.nickname || null, login: target.login, role: target.role });
-      save();
-      return send(res, 200, { ok: true, deletedId: targetId });
     }
     if (req.method === "GET" && route === "/api/developer/status") {
       if (!requireRole(user, ["developer", "creator"])) return send(res, 403, { error: "Доступ только разработчику." });

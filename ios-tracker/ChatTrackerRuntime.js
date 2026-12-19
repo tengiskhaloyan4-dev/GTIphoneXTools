@@ -161,7 +161,7 @@
             queueChanged=true;
           }
         }
-        for(const item of nativeQueue.filter(item=>item.status!=="answered")) {
+        for(const item of nativeQueue.filter(item=>item.status!=="answered"&&item.status!=="skipped"&&!Number(item.skippedAt))) {
           if(item && !state.queue.some(existing=>Core.isDuplicateReport(existing,item))) {
             state.queue=Core.createReportQueue([...state.queue,item]);
             queueChanged=true;

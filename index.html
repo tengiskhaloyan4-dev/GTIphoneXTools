@@ -2669,6 +2669,7 @@ function openCreateCommand(category,list=null){
   closeCommandModal();
   const targetList=list||document.querySelector('[data-command-category="'+category+'"]');if(targetList)drawCustomCommands(category,targetList);
   const synced=await syncTask;
+   window.dispatchEvent(new CustomEvent('gti-command-save-result',{detail:{id:items[items.length-1]?.id,name:n,template:t,synced:!!synced}}));
   if(!synced)showMessage('Кнопка сохранена в приложении. Передача в клавиатуру пока не подтверждена; повтори синхронизацию в разделе «Клавиатура».');else showMessage('✓ Кнопка сохранена и передана клавиатуре.');
  }}]);
 }
@@ -3271,9 +3272,9 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
   {id:'settings',screen:'settings',title:'Остальные настройки',text:'Вы открыли настройки GTIphoneXTools. Здесь можно управлять параметрами приложения и настраивать доступные инструменты.',target:()=>document.getElementById('adminLevelSelect'),voiceId:81},
   {id:'done',screen:'home',title:'Обучение завершено',text:'Готово! Ты можешь открыть помощника снова из настроек. Автоматическое воспроизведение обучения остановлено.',voiceId:7,target:()=>document.querySelector('#home .tools-home-card'),done:true}
  ];
- let index=0,active=false,voice=null,token=0,variablePhase=0,saveBaseline=0,saveName='',saveTemplate='',savedCommand=false;
+ let index=0,active=false,voice=null,token=0,variablePhase=0,stepTimer=0,reminderTimer=0,watchTimer=null,savedCommand=false,expectedSave=null;
  const byId=id=>document.getElementById(id);
- function stopVoice(){token++;if(voice){voice.pause();voice.currentTime=0;voice=null}}
+ function stopVoice(){token++;if(stepTimer)clearTimeout(stepTimer);if(reminderTimer)clearTimeout(reminderTimer);if(watchTimer){clearInterval(watchTimer);clearTimeout(watchTimer)}stepTimer=reminderTimer=0;watchTimer=null;if(voice){voice.onended=null;voice.onerror=null;voice.pause();voice.currentTime=0;voice=null}}
  function playVoice(step){
   stopVoice();
   const current=token;
@@ -3336,98 +3337,119 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
   document.body.classList.toggle('gti-training-practice',!!step&&['create','name','template','save'].includes(step.id));
   if(!step){finish();return}
   if(step.screen!=='detail'||step.openCommands)setScreen(step);
-  if(step.openLanguage&&!document.getElementById('commandModal')?.classList.contains('show')){if(typeof window.openLanguagePicker==='function')window.openLanguagePicker()}
-  if(step.openCreate&&!savedCommand&&!document.getElementById('commandModal')?.classList.contains('show')){
-   const list=document.querySelector('#detailContent [data-command-category="commands"]');
-   if(typeof window.openCreateCommand==='function')window.openCreateCommand('commands',list);
-  }
-  if(step.keepModal&&!savedCommand&&!document.getElementById('commandModal')?.classList.contains('show')){
-   if(typeof window.openCreateCommand==='function')window.openCreateCommand('commands',document.querySelector('#detailContent [data-command-category="commands"]'));
-  }
-  byId('gtiRepeatTrainingTitle').textContent=step.title;
-  byId('gtiRepeatTrainingText').textContent=step.text;
-  byId('gtiRepeatTrainingHint').textContent=step.hint||(step.waitForSave?'Сохранение произойдёт только после твоего нажатия.':(step.variables?'Переменные в шаблоне: /jail {id} {time} DM':''));
-  if(savedCommand&&['name','template','save'].includes(step.id)){byId('gtiRepeatTrainingText').textContent='Кнопка уже сохранена. Вернуться к разбору можно, но повторно сохранять её не нужно.';byId('gtiRepeatTrainingHint').textContent='Сохранённая команда остаётся в списке.'}
+  if(step.openLanguage&&!document.getElementById('commandModal')?.classList.contains('show'))window.openLanguagePicker?.();
+  if(step.openCreate&&!savedCommand&&!document.getElementById('commandModal')?.classList.contains('show'))window.openCreateCommand?.('commands',document.querySelector('#detailContent [data-command-category="commands"]'));
+  if(step.keepModal&&!savedCommand&&!document.getElementById('commandModal')?.classList.contains('show'))window.openCreateCommand?.('commands',document.querySelector('#detailContent [data-command-category="commands"]'));
+  byId('gtiRepeatTrainingTitle').textContent=step.title;byId('gtiRepeatTrainingText').textContent=step.text;byId('gtiRepeatTrainingHint').textContent='';
   byId('gtiRepeatTrainingVariables').hidden=!step.variables;
   byId('gtiRepeatTrainingProgress').style.width=((index+1)/steps.length*100)+'%';
   panel.hidden=false;
+  try{localStorage.setItem('gtiAssistantTrainingProgress',JSON.stringify({index,variablePhase,savedCommand}))}catch(_){}
   requestAnimationFrame(()=>placeSpotlight(step.target?.()));
-  if(step.variables){setVarPhase(-1);playVoice({voiceId:91})}
-  else if(step.done){stopVoice();return}
+  if(step.variables){setVarPhase(-1);playVoice({voiceId:91,text:byId('gtiRepeatTrainingText').textContent});}
   else playVoice(step);
  }
- function next(){
+  function next(){
   if(!active)return;
   const step=steps[index];
   if(step.done||index>=steps.length-1){finish();return}
-  if(step.variables&&variablePhase===-1){setVarPhase(0);playVoice({voiceId:92});return}
-  if(step.variables&&variablePhase===0){setVarPhase(1);playVoice({voiceId:93});return}
-  if(step.variables&&variablePhase===1){setVarPhase(2);playVoice({voiceId:98});return}
-  if(step.id==='name'&&!document.querySelector('#commandModalContent input')?.value.trim()){byId('gtiRepeatTrainingHint').textContent='Введи название кнопки в поле выше. Например: «Убийство без причин». Никаких оценок — просто попробуй ещё раз.';playVoice({voiceId:100,advanceOnEnd:false});return}
+  if(step.variables&&variablePhase===-1){setVarPhase(0);playVoice({voiceId:92,text:byId('gtiRepeatTrainingText').textContent});return}
+  if(step.variables&&variablePhase===0){setVarPhase(1);playVoice({voiceId:93,text:byId('gtiRepeatTrainingText').textContent});return}
+  if(step.variables&&variablePhase===1){setVarPhase(2);playVoice({voiceId:98,text:byId('gtiRepeatTrainingText').textContent});return}
+  if(step.id==='name'&&!document.querySelector('#commandModalContent input')?.value.trim()){
+   byId('gtiRepeatTrainingHint').textContent='Название пустое. Введи название кнопки — я продолжу автоматически.';
+   playVoice({voiceId:100,advanceOnEnd:false});return;
+  }
   if(step.id==='template'){
    const value=document.querySelector('#commandModalContent textarea')?.value.trim()||'';
-   if(!value){byId('gtiRepeatTrainingHint').textContent='Введи шаблон команды. Пример: /jail {id} {time} DM';playVoice({voiceId:100,advanceOnEnd:false});return}
-   if(!value.includes('{id}')||!value.includes('{time}')){byId('gtiRepeatTrainingHint').textContent='В шаблоне должны быть обе переменные: {id} и {time}. Попробуй добавить недостающую.';playVoice({voiceId:100});return}
+   if(!value||!value.includes('{id}')||!value.includes('{time}')){
+    byId('gtiRepeatTrainingHint').textContent='Проверь шаблон: в нём должны быть {id} и {time}. Я подожду, пока ты исправишь поле.';
+    playVoice({voiceId:100,advanceOnEnd:false});return;
+   }
   }
-  if(step.waitForSave&&!savedCommand){byId('gtiRepeatTrainingHint').textContent='Сначала нажми «Сохранить кнопку» в окне создания.';playVoice({voiceId:100,advanceOnEnd:false});return}
+  if(step.waitForSave&&!savedCommand){byId('gtiRepeatTrainingHint').textContent='Нажми «Сохранить кнопку». Я проверю её в списке и App Group.';return}
+  if(step.waitForTracker&&!document.getElementById('chatTrackerSwitch')?.classList.contains('on')){
+   byId('gtiRepeatTrainingHint').textContent='Включи Chat Tracker переключателем выше. Я продолжу после реального включения.';
+   if(!watchTimer)watchTimer=setInterval(()=>{if(active&&steps[index]?.id==='tracker'&&document.getElementById('chatTrackerSwitch')?.classList.contains('on')){clearInterval(watchTimer);watchTimer=null;index++;render()}},500);
+   return;
+  }
   if(step.openLanguage&&document.getElementById('commandModal')?.classList.contains('show'))window.closeCommandModal?.();
   stopVoice();index=Math.min(index+1,steps.length-1);variablePhase=0;render();
  }
- function back(){
-  if(!active||index===0)return;
-  stopVoice();
-  if(!['name','template','save'].includes(steps[index].id)&&document.getElementById('commandModal')?.classList.contains('show'))window.closeCommandModal?.();
-  index--;variablePhase=0;render();
- }
- function finish(){
-  stopVoice();active=false;window.__gtiRepeatTrainingActive=false;document.body.classList.remove('gti-repeat-training-active','gti-training-practice');removeSpotlight();panel.hidden=true;
+  function back(){}
+  function finish(){
+  stopVoice();active=false;window.__gtiRepeatTrainingActive=false;
+  document.body.classList.remove('gti-repeat-training-active','gti-training-practice');
+  removeSpotlight();panel.hidden=true;localStorage.removeItem('gtiAssistantTrainingProgress');
   if(typeof window.navigate==='function'){window.__gtiTrainingNavigating=true;window.navigate('home');window.__gtiTrainingNavigating=false}
  }
- function start(){
+  function start(resume=false){
   byId('gtiTrainingConfirm').hidden=true;byId('gtiTrainingConfirm').classList.remove('show');
-  index=0;variablePhase=0;active=true;window.__gtiRepeatTrainingActive=true;document.body.classList.add('gti-repeat-training-active');render();
+  byId('gtiTrainingResume').hidden=true;byId('gtiTrainingResume').classList.remove('show');
+  if(!resume){index=0;variablePhase=0;savedCommand=false;expectedSave=null}
+  active=true;window.__gtiRepeatTrainingActive=true;document.body.classList.add('gti-repeat-training-active');render();
  }
- window.gtiStartOnboarding=()=>{if(active)return;byId('gtiTrainingConfirm').hidden=false;byId('gtiTrainingConfirm').classList.add('show')};
+  window.gtiStartOnboarding=()=>{
+  if(active)return;
+  let saved=null;try{saved=JSON.parse(localStorage.getItem('gtiAssistantTrainingProgress')||'null')}catch(_){}
+  if(saved&&Number.isInteger(saved.index)){byId('gtiTrainingResume').hidden=false;byId('gtiTrainingResume').classList.add('show');return}
+  byId('gtiTrainingConfirm').hidden=false;byId('gtiTrainingConfirm').classList.add('show');
+ };
  byId('gtiTrainingCancel').addEventListener('click',()=>{byId('gtiTrainingConfirm').hidden=true;byId('gtiTrainingConfirm').classList.remove('show')});
- byId('gtiTrainingStart').addEventListener('click',start);
- byId('gtiRepeatTrainingBack').addEventListener('click',back);
- byId('gtiRepeatTrainingNext').addEventListener('click',next);
- byId('gtiRepeatTrainingSkip').addEventListener('click',()=>{byId('gtiTrainingSkipConfirm').hidden=false;byId('gtiTrainingSkipConfirm').classList.add('show');playVoice({voiceId:101,advanceOnEnd:false})});
- byId('gtiTrainingContinue').addEventListener('click',()=>{byId('gtiTrainingSkipConfirm').hidden=true;byId('gtiTrainingSkipConfirm').classList.remove('show')});
- byId('gtiTrainingSkip').addEventListener('click',()=>{byId('gtiTrainingSkipConfirm').hidden=true;byId('gtiTrainingSkipConfirm').classList.remove('show');finish()});
- document.addEventListener('change',event=>{
-  if(!active||steps[index]?.id!=='language'||!event.target.matches('#commandModalContent select'))return;
-  requestAnimationFrame(()=>placeSpotlight(steps[index].target?.()));
- },true);
+ byId('gtiTrainingStart').addEventListener('click',()=>start(false));
+ byId('gtiTrainingResumeContinue').addEventListener('click',()=>{
+  let saved=null;try{saved=JSON.parse(localStorage.getItem('gtiAssistantTrainingProgress')||'null')}catch(_){}
+  if(saved){index=Math.max(0,Math.min(steps.length-1,Number(saved.index)||0));variablePhase=Number(saved.variablePhase)||0;savedCommand=!!saved.savedCommand;start(true)}
+ });
+ byId('gtiTrainingResumeRestart').addEventListener('click',()=>start(false));
  document.addEventListener('click',event=>{
   if(!active)return;
-  if(panel.contains(event.target)||event.target.closest('#gtiTrainingSkipConfirm'))return;
-  const step=steps[index],target=step.target?.();
-  if(target&&(event.target===target||target.contains(event.target)))return;
-  event.preventDefault();event.stopImmediatePropagation();
- },true);
- document.addEventListener('pointerdown',event=>{
-  if(!active||panel.contains(event.target)||event.target.closest('#gtiTrainingSkipConfirm'))return;
+  if(panel.contains(event.target)||event.target.closest('#gtiTrainingConfirm,#gtiTrainingResume'))return;
   const target=steps[index].target?.();
   if(target&&(event.target===target||target.contains(event.target)))return;
   event.preventDefault();event.stopImmediatePropagation();
  },true);
+ document.addEventListener('pointerdown',event=>{
+  if(!active||panel.contains(event.target)||event.target.closest('#gtiTrainingConfirm,#gtiTrainingResume'))return;
+  const target=steps[index].target?.();
+  if(target&&(event.target===target||target.contains(event.target)))return;
+  event.preventDefault();event.stopImmediatePropagation();
+ },true);
+ document.addEventListener('focusout',event=>{
+  if(active&&steps[index]?.id==='name'&&event.target.matches('#commandModalContent input')&&event.target.value.trim())next();
+ },true);
+ document.addEventListener('input',event=>{
+  if(active&&steps[index]?.id==='template'&&variablePhase===2&&event.target.matches('#commandModalContent textarea')){
+   const value=event.target.value.trim();if(value&&value.includes('{id}')&&value.includes('{time}'))next();
+  }
+ },true);
  document.addEventListener('click',event=>{
-  if(!active||!steps[index].waitForSave)return;
+  if(!active||steps[index]?.id!=='save')return;
   const button=event.target.closest('#commandModalContent button');
   if(!button||button.textContent.trim()!=='Сохранить кнопку')return;
-  saveBaseline=(window.getCustomCommands?.('commands')||[]).length;
-  saveName=document.querySelector('#commandModalContent input')?.value.trim()||'';
-  saveTemplate=document.querySelector('#commandModalContent textarea')?.value.trim()||'';
-  setTimeout(()=>{
-   if(!active||steps[index]?.id!=='save')return;
-   const items=window.getCustomCommands?.('commands')||[];
-   const saved=items.find(item=>item.name===saveName&&item.template===saveTemplate);
-   if(saved&&items.length>saveBaseline){savedCommand=true;stopVoice();index++;variablePhase=0;render()}
-   else{byId('gtiRepeatTrainingText').textContent='Кнопка пока не сохранена. Проверь название и шаблон, затем попробуй ещё раз.';byId('gtiRepeatTrainingHint').textContent='Если поле пустое, приложение покажет подсказку. Данные не удаляются.';playVoice({voiceId:100,advanceOnEnd:false})}
-  },180);
+  const name=document.querySelector('#commandModalContent input')?.value.trim()||'';
+  const template=document.querySelector('#commandModalContent textarea')?.value.trim()||'';
+  if(!name||!template)byId('gtiRepeatTrainingHint').textContent='Название и шаблон не должны быть пустыми.';
  },true);
- window.addEventListener('pagehide',()=>{stopVoice();active=false;window.__gtiRepeatTrainingActive=false});
+ window.addEventListener('gti-command-save-result',event=>{
+  if(!active||steps[index]?.id!=='save'||event.detail?.synced!==true)return;
+  const items=window.getCustomCommands?.('commands')||[];
+  const item=items.find(x=>String(x.id)===String(event.detail?.id)&&x.name===event.detail?.name&&x.template===event.detail?.template);
+  if(!item)return;
+  savedCommand=true;byId('gtiRepeatTrainingTitle').textContent='Кнопка сохранена';
+  byId('gtiRepeatTrainingText').textContent='Отлично, кнопка сохранена и запись в App Group подтверждена.';
+  byId('gtiRepeatTrainingHint').textContent='';
+  setTimeout(()=>{if(active&&steps[index]?.id==='save')next()},1800);
+ });
+ window.addEventListener('pagehide',()=>{
+  if(active)try{localStorage.setItem('gtiAssistantTrainingProgress',JSON.stringify({index,variablePhase,savedCommand}))}catch(_){}
+  stopVoice();active=false;window.__gtiRepeatTrainingActive=false;
+ });
+ let savedProgress=null;try{savedProgress=JSON.parse(localStorage.getItem('gtiAssistantTrainingProgress')||'null')}catch(_){}
+ if(savedProgress&&Number.isInteger(savedProgress.index)){
+  index=Math.max(0,Math.min(steps.length-1,savedProgress.index));variablePhase=Number(savedProgress.variablePhase)||0;savedCommand=!!savedProgress.savedCommand;
+  byId('gtiTrainingResume').hidden=false;byId('gtiTrainingResume').classList.add('show');
+ }
 })();
 </script>
 

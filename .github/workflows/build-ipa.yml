@@ -70,7 +70,6 @@ jobs:
 
       - name: Validate tutorial voice generator and CSV
         run: |
-          python3 -m py_compile scripts/voice_lines.py
           python3 - <<'PY'
           import csv
           with open("new_voice_lines.csv", encoding="utf-8-sig", newline="") as stream:

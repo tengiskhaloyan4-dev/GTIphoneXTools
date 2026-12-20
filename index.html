@@ -3191,11 +3191,23 @@ function progress(){try{return JSON.parse(localStorage.getItem('gtiAssistantProg
 let speakTimer=null,speechRunId=0;
 let onboardingActive=false,onboardingIndex=0,onboardingTimer=null;
 function progress(){try{return JSON.parse(localStorage.getItem('gtiAssistantProgress')||'{}')}catch(_){return {}}}
+let gtiRecordedVoiceAudio=null;
 function gtiPlayVoiceLine(id){
  const entry=Array.isArray(window.GTI_VOICE_LINES)?window.GTI_VOICE_LINES.find(x=>Number(x.id)===Number(id)):null;
- if(!entry)return false;
- speak(entry.text,{manual:true});
- return true;
+ if(!entry||!entry.filename)return false;
+ try{
+  if(gtiRecordedVoiceAudio){gtiRecordedVoiceAudio.pause();gtiRecordedVoiceAudio.currentTime=0}
+  const audio=new Audio('Resources/Voice/Lines/'+entry.filename);
+  gtiRecordedVoiceAudio=audio;
+  const bubble=document.getElementById('gtiAssistantBubble'),out=document.getElementById('gtiAssistantBubbleText');
+  if(out)out.textContent=entry.text;
+  if(bubble)bubble.classList.add('show');
+  audio.onended=()=>{if(gtiRecordedVoiceAudio===audio&&bubble)bubble.classList.remove('show')};
+  audio.onerror=()=>{if(gtiRecordedVoiceAudio===audio&&bubble)bubble.classList.remove('show')};
+  const played=audio.play();
+  if(played&&typeof played.catch==='function')played.catch(()=>{if(gtiRecordedVoiceAudio===audio&&bubble)bubble.classList.remove('show')});
+  return true;
+ }catch(_){return false}
 }
 window.gtiPlayVoiceLine=gtiPlayVoiceLine;
 function speak(message,options={}){

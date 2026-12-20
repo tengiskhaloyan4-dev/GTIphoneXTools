@@ -461,10 +461,11 @@ final class KeyboardViewController: UIInputViewController {
         }
         defaults.set(queue, forKey: "gtiTrackerNativeQueue")
         syncTrackerActiveReport(defaults, queue: queue)
+        defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
         defaults.synchronize()
         lastTrackerReport = ""
         trackerReport = nil
-        buildKeyboard()
+        // Refresh from the shared-state watcher, not inside the button touch callback.
     }
 
     private func skipTrackerReport() {
@@ -498,6 +499,58 @@ final class KeyboardViewController: UIInputViewController {
         trackerReport = nil
         // Do not replace the input view inside the active key's touch callback.
         // The shared-state watcher will refresh the tracker panel on the next tick.
+    }
+
+    private func trackerEventKey(_ report: [String: Any]) -> String {
+        if let eventID = report["eventId"] as? String, !eventID.isEmpty { return "event:" + eventID }
+        return trackerFingerprint(id: report["id"] as? String ?? "", nickname: report["nickname"] as? String ?? "", text: report["text"] as? String ?? "")
+    }
+
+    private func setTrackerReviewing(_ reviewing: Bool) {
+        guard let report = trackerReport, let defaults = UserDefaults(suiteName: appGroup) else { return }
+        defaults.set(reviewing ? trackerEventKey(report) : "", forKey: "gtiTrackerReviewingReportKey")
+        defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
+        defaults.synchronize()
+    }
+
+    private func insertHelpPlayerMessage() {
+        guard let report = trackerReport,
+              let id = report["id"] as? String,
+              let nickname = report["nickname"] as? String,
+              let text = report["text"] as? String,
+              let defaults = UserDefaults(suiteName: appGroup) else { return }
+        let eventKey = trackerEventKey(report)
+        if defaults.string(forKey: "gtiTrackerHelpReportKey") != eventKey {
+            defaults.set(eventKey, forKey: "gtiTrackerHelpReportKey")
+            defaults.set(0, forKey: "gtiTrackerHelpStep")
+        }
+        if defaults.integer(forKey: "gtiTrackerHelpStep") == 0 {
+            textDocumentProxy.insertText("/a [ATOOLS]: Нужна помощь!")
+            defaults.set(1, forKey: "gtiTrackerHelpStep")
+        } else {
+            textDocumentProxy.insertText("/a [ATOOLS]: \(nickname)[\(id)]: \(text)")
+            defaults.set(0, forKey: "gtiTrackerHelpStep")
+        }
+        defaults.synchronize()
+    }
+
+    private func makeLargeTrackerButton(_ title: String, color: UIColor, action: @escaping () -> Void) -> UIButton {
+        let button = makeKey(title, special: true, action: action)
+        button.titleLabel?.font = .systemFont(ofSize: 11, weight: .heavy)
+        button.titleLabel?.numberOfLines = 2
+        button.titleLabel?.textAlignment = .center
+        button.titleLabel?.adjustsFontSizeToFitWidth = true
+        button.titleLabel?.minimumScaleFactor = 0.72
+        button.layer.cornerRadius = 9
+        button.layer.borderWidth = 1.5
+        button.backgroundColor = color.withAlphaComponent(0.34)
+        button.layer.borderColor = color.cgColor
+        button.layer.shadowColor = color.cgColor
+        button.layer.shadowRadius = 4
+        button.layer.shadowOpacity = 0.5
+        button.layer.shadowOffset = .zero
+        button.heightAnchor.constraint(equalToConstant: 34).isActive = true
+        return button
     }
 
     private func decodeTrackerReport(_ raw: String) -> [String: Any]? {
@@ -831,6 +884,16 @@ final class KeyboardViewController: UIInputViewController {
                 ])
                 card.heightAnchor.constraint(equalToConstant: 58).isActive = true
                 stack.addArrangedSubview(card)
+                stack.addArrangedSubview(makeLargeTrackerButton("✅ ОДОБРИТЬ РАССМОТРЕНИЕ", color: UIColor(red: 0.05, green: 0.78, blue: 0.35, alpha: 1)) { [weak self] in
+                    self?.setTrackerReviewing(true)
+                })
+                stack.addArrangedSubview(makeLargeTrackerButton("❌ ОТКАЗАТЬСЯ В РАССМОТРЕНИИ", color: UIColor(red: 0.92, green: 0.16, blue: 0.27, alpha: 1)) { [weak self] in
+                    self?.setTrackerReviewing(false)
+                    self?.skipTrackerReport()
+                })
+                stack.addArrangedSubview(makeLargeTrackerButton("🛎️ ПОМОГИТЕ ИГРОКУ /A", color: UIColor(red: 0.08, green: 0.48, blue: 1, alpha: 1)) { [weak self] in
+                    self?.insertHelpPlayerMessage()
+                })
 
             } else {
                 let empty = UILabel()

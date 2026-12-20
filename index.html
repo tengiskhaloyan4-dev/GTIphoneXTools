@@ -3260,7 +3260,7 @@ body.gti-repeat-training-active .command-modal{max-height:70vh;overflow-y:auto}
   {id:'template',screen:'detail',keepModal:true,title:'Шаблон команды',text:'Введи шаблон: /jail {id} {time} DM. /jail — команда заключения в тюрьму; {id} — ID игрока; {time} — время наказания. DM остаётся текстовой частью шаблона в конце команды.',target:()=>variablePhase===0?byId('gtiRepeatTrainingVarId'):byId('gtiRepeatTrainingVarTime'),variables:true},
   {id:'save',screen:'detail',keepModal:true,title:'Сохранение кнопки',text:'Проверь название и шаблон, затем сам нажми «Сохранить кнопку». Сохранение и передача в клавиатуру выполняются существующей функцией приложения.',target:()=>savedCommand?[...document.querySelectorAll('#detailContent .command-item-main')].at(-1):[...document.querySelectorAll('#commandModalContent button')].find(b=>b.textContent.trim()==='Сохранить кнопку'),waitForSave:true},
   {id:'saved',screen:'detail',openCommands:true,title:'Кнопка сохранена',text:'Команда успешно сохранена. Теперь она должна появиться в выбранной категории клавиатуры.',target:()=>[...document.querySelectorAll('#detailContent .command-item-main')].at(-1),voiceId:41},
-  {id:'keyboard',screen:'detail',openCommands:true,title:'Как кнопка работает на клавиатуре',text:'Открой GTI Keyboard и выбери вкладку «Обычный». Нажми созданную кнопку. Если значения не сохранены заранее, в верхней строке клавиатуры появится подсказка «Введите id:», затем «Введите time:». Введи значения обычными клавишами. После заполнения клавиатура подставит их в шаблон и вставит готовую команду в поле ввода. Уже сохранённые быстрые значения могут подставиться автоматически.',target:()=>[...document.querySelectorAll('#detailContent .command-item-main')].at(-1)},
+  {id:'keyboard',screen:'detail',openCommands:true,title:'Как кнопка работает на клавиатуре',text:'Открой системную GTI Keyboard и выбери вкладку «Обычный». Нажми сохранённую кнопку. Клавиатура проверяет, есть ли уже сохранённые быстрые значения для переменных. Если значения {id} или {time} ещё не заданы, сверху появится подсказка «Введите id:» или «Введите time:». Введи значение буквенными или цифровыми клавишами и нажми «Далее», а для последнего поля — «Готово». После заполнения клавиатура подставит значения в шаблон и вставит собранную команду. Если значение уже сохранено в быстрых полях, клавиатура использует его без повторного ввода.',target:()=>document.querySelector('#detailContent [data-command-category="commands"] .command-item-main')},
   {id:'tracker',screen:'settings',title:'Включение Chat Tracker',text:'Chat Tracker помогает отслеживать обращения игроков и организовывать работу с репортами. Вы можете просматривать обнаруженные обращения и отмечать их обработку.',target:()=>document.getElementById('chatTrackerSwitch'),voiceId:46,hint:'Переключатель Chat Tracker включает или выключает функцию.'},
   {id:'language',screen:'settings',title:'Язык приложения',text:'Выбери нужный язык в списке и нажми «Сохранить». Изменение применится к интерфейсу приложения.',target:()=>document.querySelector('#commandModalContent select'),openLanguage:true,hint:'Язык можно изменить в любой момент в настройках.'},
   {id:'profile',screen:'profile',title:'Профиль',text:'В профиле собраны сведения аккаунта, игровой ник, роль и VIP-статус.',target:()=>document.getElementById('profilePlayerNick')},
@@ -3340,6 +3340,12 @@ body.gti-repeat-training-active .command-modal{max-height:70vh;overflow-y:auto}
   if(!active)return;
   const step=steps[index];
   if(step.variables&&variablePhase===0){setVarPhase(1);return}
+  if(step.id==='name'&&!document.querySelector('#commandModalContent input')?.value.trim()){byId('gtiRepeatTrainingHint').textContent='Введи название кнопки в поле выше. Например: «Убийство без причин». Никаких оценок — просто попробуй ещё раз.';return}
+  if(step.id==='template'){
+   const value=document.querySelector('#commandModalContent textarea')?.value.trim()||'';
+   if(!value){byId('gtiRepeatTrainingHint').textContent='Введи шаблон команды. Пример: /jail {id} {time} DM';return}
+   if(!value.includes('{id}')||!value.includes('{time}')){byId('gtiRepeatTrainingHint').textContent='В шаблоне должны быть обе переменные: {id} и {time}. Попробуй добавить недостающую.';return}
+  }
   if(step.waitForSave&&!savedCommand){byId('gtiRepeatTrainingHint').textContent='Сначала нажми «Сохранить кнопку» в окне создания.';return}
   if(step.openLanguage&&document.getElementById('commandModal')?.classList.contains('show'))window.closeCommandModal?.();
   stopVoice();index=Math.min(index+1,steps.length-1);variablePhase=0;render();
@@ -3347,7 +3353,7 @@ body.gti-repeat-training-active .command-modal{max-height:70vh;overflow-y:auto}
  function back(){
   if(!active||index===0)return;
   stopVoice();
-  if(document.getElementById('commandModal')?.classList.contains('show'))window.closeCommandModal?.();
+  if(!['name','template','save'].includes(steps[index].id)&&document.getElementById('commandModal')?.classList.contains('show'))window.closeCommandModal?.();
   index--;variablePhase=0;render();
  }
  function finish(){

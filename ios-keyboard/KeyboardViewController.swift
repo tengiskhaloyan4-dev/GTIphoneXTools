@@ -442,8 +442,8 @@ final class KeyboardViewController: UIInputViewController {
         let now = Date().timeIntervalSince1970
         var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
         let identity = trackerIdentity(id: id, nickname: nickname)
-        if !handled.contains(where: { ($0["identity"] as? String) == identity || ($0["hash"] as? String) == fingerprint }) {
-            handled.append(["hash": fingerprint, "identity": identity, "timestamp": now])
+        if !handled.contains(where: { ($0["hash"] as? String) == fingerprint }) {
+            handled.append(["hash": fingerprint, "timestamp": now])
             let today = trackerTodayKey()
             if defaults.string(forKey: "gtiTrackerAnsweredCountDate") != today {
                 defaults.set(today, forKey: "gtiTrackerAnsweredCountDate")
@@ -454,7 +454,7 @@ final class KeyboardViewController: UIInputViewController {
         defaults.set(Array(handled.suffix(300)), forKey: "gtiTrackerHandledFingerprints")
         for index in queue.indices {
             let item = queue[index]
-            if trackerIdentity(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "") == identity {
+            if trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "") == fingerprint {
                 queue[index]["status"] = "answered"
                 queue[index]["answeredAt"] = now
             }
@@ -463,9 +463,8 @@ final class KeyboardViewController: UIInputViewController {
         syncTrackerActiveReport(defaults, queue: queue)
         defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
         defaults.synchronize()
-        lastTrackerReport = ""
-        trackerReport = nil
-        // Refresh from the shared-state watcher, not inside the button touch callback.
+        // Keep the previous snapshot until the watcher reads the next report (or empty state).
+        // This guarantees reportChanged becomes true and the visible card is rebuilt.
     }
 
     private func skipTrackerReport() {
@@ -480,13 +479,13 @@ final class KeyboardViewController: UIInputViewController {
         let identity = trackerIdentity(id: id, nickname: nickname)
         var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
         handled = handled.filter { now - ($0["timestamp"] as? Double ?? 0) < 30 * 24 * 60 * 60 }
-        if !handled.contains(where: { ($0["identity"] as? String) == identity }) {
-            handled.append(["hash": fingerprint, "identity": identity, "timestamp": now])
+        if !handled.contains(where: { ($0["hash"] as? String) == fingerprint }) {
+            handled.append(["hash": fingerprint, "timestamp": now])
         }
         defaults.set(Array(handled.suffix(300)), forKey: "gtiTrackerHandledFingerprints")
         for index in queue.indices {
             let item = queue[index]
-            if trackerIdentity(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "") == identity {
+            if trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "") == fingerprint {
                 queue[index]["status"] = "skipped"
                 queue[index]["skippedAt"] = now
             }
@@ -495,10 +494,9 @@ final class KeyboardViewController: UIInputViewController {
         syncTrackerActiveReport(defaults, queue: queue)
         defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
         defaults.synchronize()
-        lastTrackerReport = ""
-        trackerReport = nil
-        // Do not replace the input view inside the active key's touch callback.
-        // The shared-state watcher will refresh the tracker panel on the next tick.
+        // Keep the previous snapshot until the watcher reads the next report (or empty state).
+        // This avoids replacing the input view inside the active key's touch callback
+        // while still guaranteeing the old card is removed on the next watcher tick.
     }
 
     private func trackerEventKey(_ report: [String: Any]) -> String {
@@ -508,7 +506,19 @@ final class KeyboardViewController: UIInputViewController {
 
     private func setTrackerReviewing(_ reviewing: Bool) {
         guard let report = trackerReport, let defaults = UserDefaults(suiteName: appGroup) else { return }
-        defaults.set(reviewing ? trackerEventKey(report) : "", forKey: "gtiTrackerReviewingReportKey")
+        let eventKey = trackerEventKey(report)
+        var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
+        let fingerprint = trackerFingerprint(id: report["id"] as? String ?? "", nickname: report["nickname"] as? String ?? "", text: report["text"] as? String ?? "")
+        for index in queue.indices {
+            let item = queue[index]
+            let itemFingerprint = trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "")
+            if itemFingerprint == fingerprint {
+                queue[index]["reviewing"] = reviewing
+                queue[index]["reviewingUpdatedAt"] = Date().timeIntervalSince1970
+            }
+        }
+        defaults.set(queue, forKey: "gtiTrackerNativeQueue")
+        defaults.set(reviewing ? eventKey : "", forKey: "gtiTrackerReviewingReportKey")
         defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
         defaults.synchronize()
     }

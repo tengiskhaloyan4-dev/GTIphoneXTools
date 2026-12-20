@@ -1042,7 +1042,7 @@ final class KeyboardViewController: UIInputViewController {
         commandsScroll.showsVerticalScrollIndicator = true
         commandsScroll.showsHorizontalScrollIndicator = false
         commandsScroll.alwaysBounceVertical = true
-        commandsScroll.heightAnchor.constraint(equalToConstant: 88).isActive = true
+        commandsScroll.heightAnchor.constraint(equalTo: bodyScroll.frameLayoutGuide.heightAnchor).isActive = true
 
         let commandsGrid = UIStackView()
         commandsGrid.axis = .vertical
@@ -1067,7 +1067,7 @@ final class KeyboardViewController: UIInputViewController {
                 row.axis = .horizontal
                 row.spacing = 5
                 row.distribution = .fillEqually
-                row.heightAnchor.constraint(equalToConstant: 40).isActive = true
+                row.heightAnchor.constraint(equalToConstant: 39).isActive = true
                 commandsGrid.addArrangedSubview(row)
                 commandRow = row
             }
@@ -1189,7 +1189,7 @@ final class KeyboardViewController: UIInputViewController {
             row.spacing = 3
             row.distribution = .fillEqually
 
-            let keyRowHeight = CGFloat(min(max(keyboardHeight * 0.145, 22), 38))
+            let keyRowHeight: CGFloat = 48
             row.heightAnchor.constraint(
                 equalToConstant: keyRowHeight
             ).isActive = true

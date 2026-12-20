@@ -103,8 +103,11 @@ final class SampleHandler: RPBroadcastSampleHandler {
     }
 
     override func broadcastPaused() {
-        sharedDefaults()?.set("paused", forKey: "gtiBroadcastStatus")
-        sharedDefaults()?.synchronize()
+        guard let defaults = sharedDefaults() else { return }
+        defaults.set("paused", forKey: "gtiBroadcastStatus")
+        // A previous frame must not count as a live heartbeat after resume.
+        defaults.set(0.0, forKey: "gtiBroadcastLastFrameAt")
+        defaults.synchronize()
     }
 
     override func broadcastResumed() {

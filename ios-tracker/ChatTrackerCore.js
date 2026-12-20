@@ -40,7 +40,7 @@ function parseReportText(text) {
 function normalizeText(value) {
   return String(value || "")
     .normalize("NFKC")
-    .toLowerCase()
+    .toLocaleLowerCase("ru")
     .replace(/ё/g, "е")
     .replace(/[^\p{L}\p{N}_]+/gu, " ")
     .replace(/\s+/g, " ")

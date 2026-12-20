@@ -903,7 +903,7 @@ final class KeyboardViewController: UIInputViewController {
                 details.textAlignment = .center
                 details.textColor = .white
                 details.font = .systemFont(ofSize: 11, weight: .semibold)
-                details.text = "[🟢 НОВЫЙ РЕПОРТ]\n\(nickname) [\(playerID)]\n\(reportText)"
+                details.text = "[🟢 НОВЫЙ РЕПОРТ]\n\(nickname)[\(playerID)]\n\(reportText)"
                 details.translatesAutoresizingMaskIntoConstraints = false
                 card.addSubview(details)
                 NSLayoutConstraint.activate([

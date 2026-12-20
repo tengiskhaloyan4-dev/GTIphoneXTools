@@ -3188,9 +3188,6 @@ const CATS=[
 let activeCategory='tracker',speakTimer=null,speechRunId=0;
 let onboardingActive=false,onboardingIndex=0,onboardingTimer=null;
 function progress(){try{return JSON.parse(localStorage.getItem('gtiAssistantProgress')||'{}')}catch(_){return {}}}
-let speakTimer=null,speechRunId=0;
-let onboardingActive=false,onboardingIndex=0,onboardingTimer=null;
-function progress(){try{return JSON.parse(localStorage.getItem('gtiAssistantProgress')||'{}')}catch(_){return {}}}
 let gtiRecordedVoiceAudio=null;
 function gtiPlayVoiceLine(id){
  const entry=Array.isArray(window.GTI_VOICE_LINES)?window.GTI_VOICE_LINES.find(x=>Number(x.id)===Number(id)):null;

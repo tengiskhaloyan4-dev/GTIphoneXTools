@@ -7,6 +7,9 @@ private final class GTVideoBroadcastPickerView: RPSystemBroadcastPickerView {
     var onButtonConfigured: ((UIButton) -> Void)?
     private weak var configuredButton: UIButton?
     private var recordingEnabled = false
+    private var broadcastLive = false
+    private let recordingOverlayButton = UIButton(type: .system)
+    var onVideoToggle: (() -> Void)?
 
     override func layoutSubviews() {
         super.layoutSubviews()
@@ -26,6 +29,23 @@ private final class GTVideoBroadcastPickerView: RPSystemBroadcastPickerView {
         button.accessibilityLabel = "Начать или остановить запись экрана GTIphoneXTools"
         applyRecordingAppearance(to: button)
         onButtonConfigured?(button)
+
+        if recordingOverlayButton.superview == nil {
+            recordingOverlayButton.addTarget(self, action: #selector(handleOverlayTap), for: .touchUpInside)
+            addSubview(recordingOverlayButton)
+        }
+        recordingOverlayButton.frame = bounds
+        recordingOverlayButton.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        recordingOverlayButton.isHidden = !broadcastLive
+        recordingOverlayButton.titleLabel?.font = .systemFont(ofSize: 9, weight: .heavy)
+        recordingOverlayButton.titleLabel?.adjustsFontSizeToFitWidth = true
+        recordingOverlayButton.titleLabel?.minimumScaleFactor = 0.72
+        recordingOverlayButton.setTitleColor(.white, for: .normal)
+        recordingOverlayButton.layer.cornerRadius = 7
+        recordingOverlayButton.layer.borderWidth = 1
+        recordingOverlayButton.layer.borderColor = UIColor(red: 0.02, green: 0.86, blue: 1, alpha: 1).cgColor
+        applyRecordingAppearance(to: recordingOverlayButton)
+        bringSubviewToFront(recordingOverlayButton)
     }
 
     func setRecordingEnabled(_ enabled: Bool) {
@@ -33,6 +53,16 @@ private final class GTVideoBroadcastPickerView: RPSystemBroadcastPickerView {
         if let button = subviews.compactMap({ $0 as? UIButton }).first {
             applyRecordingAppearance(to: button)
         }
+        applyRecordingAppearance(to: recordingOverlayButton)
+    }
+
+    func setBroadcastLive(_ live: Bool) {
+        broadcastLive = live
+        setNeedsLayout()
+    }
+
+    @objc private func handleOverlayTap() {
+        onVideoToggle?()
     }
 
     private func applyRecordingAppearance(to button: UIButton) {
@@ -313,10 +343,11 @@ final class KeyboardViewController: UIInputViewController {
             let videoLive = broadcastStatus == "broadcasting" && lastVideoFrameAt > 0 && now - lastVideoFrameAt < 8
             let recordingStatus = defaults.string(forKey: "gtiRecordingStatus") ?? "waiting"
             let recordingError = defaults.string(forKey: "gtiRecordingLastError") ?? ""
-            let videoUIState = "\(videoEnabled)|\(videoLive)|\(recordingStatus)|\(recordingError)"
+            let broadcastActive = ["starting", "broadcasting", "paused"].contains(broadcastStatus)
+            let videoUIState = "\(videoEnabled)|\(videoLive)|\(broadcastActive)|\(recordingStatus)|\(recordingError)"
             if videoUIState != self.lastVideoRecordingUIState {
                 self.lastVideoRecordingUIState = videoUIState
-                self.updateVideoRecordingUI(enabled: videoEnabled, live: videoLive, recordingStatus: recordingStatus, error: recordingError)
+                self.updateVideoRecordingUI(enabled: videoEnabled, live: videoLive, broadcastActive: broadcastActive, recordingStatus: recordingStatus, error: recordingError)
             }
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -354,7 +385,9 @@ final class KeyboardViewController: UIInputViewController {
         return json
     }
 
-    private func updateVideoRecordingUI(enabled: Bool, live: Bool, recordingStatus: String, error: String) {
+    private func updateVideoRecordingUI(enabled: Bool, live: Bool, broadcastActive: Bool, recordingStatus: String, error: String) {
+        broadcastPickerView?.setRecordingEnabled(enabled)
+        broadcastPickerView?.setBroadcastLive(broadcastActive)
         videoRecordingButton?.setTitle(enabled ? "■ СТОП REC" : "📹 ВИДЕО REC", for: .normal)
         videoRecordingButton?.backgroundColor = enabled
             ? UIColor(red: 0.55, green: 0.08, blue: 0.12, alpha: 1)
@@ -394,14 +427,14 @@ final class KeyboardViewController: UIInputViewController {
         let enabled = !defaults.bool(forKey: "gtiVideoRecordingEnabled")
         defaults.set(enabled, forKey: "gtiVideoRecordingEnabled")
         defaults.set(enabled ? (live ? "starting" : "starting") : "stopping", forKey: "gtiRecordingStatus")
-        if enabled && !live {
-            // A video-only broadcast must not enable OCR.
-            defaults.set(false, forKey: "gtiTrackerEnabled")
-        }
+        // Recording and OCR are independent switches. Never disable Tracker
+        // when starting or stopping video; the shared ReplayKit broadcast
+        // remains active while either feature still needs its frames.
         defaults.synchronize()
         updateVideoRecordingUI(
             enabled: enabled,
             live: live,
+            broadcastActive: ["starting", "broadcasting", "paused"].contains(status),
             recordingStatus: defaults.string(forKey: "gtiRecordingStatus") ?? "starting",
             error: defaults.string(forKey: "gtiRecordingLastError") ?? ""
         )
@@ -923,6 +956,9 @@ final class KeyboardViewController: UIInputViewController {
         broadcastPicker.preferredExtension = broadcastExtensionIdentifier
         broadcastPicker.showsMicrophoneButton = false
         broadcastPicker.onBroadcastTouchDown = { [weak self] in
+            self?.toggleVideoRecording()
+        }
+        broadcastPicker.onVideoToggle = { [weak self] in
             self?.toggleVideoRecording()
         }
         broadcastPicker.onButtonConfigured = { [weak self] button in

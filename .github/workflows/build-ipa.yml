@@ -146,6 +146,7 @@ jobs:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build/DerivedData \
+            INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription='GTIphoneXTools сохраняет выбранные видеозаписи в галерею Фото.' \
             CODE_SIGNING_ALLOWED=NO \
             build
 

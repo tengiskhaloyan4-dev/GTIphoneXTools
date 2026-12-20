@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import Photos
 import Capacitor
 import UserNotifications
 import CryptoKit
@@ -66,6 +67,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "showBroadcastPicker", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getBroadcastStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "shareRecording", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveRecordingToPhotos", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "deleteRecording", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestTrackerNotifications", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestAppNotifications", returnType: CAPPluginReturnPromise),
@@ -359,6 +361,36 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
                 popover.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
             }
             presenter.present(activity, animated: true) { call.resolve(["presented": true]) }
+        }
+    }
+
+    @objc func saveRecordingToPhotos(_ call: CAPPluginCall) {
+        guard let fileName = call.getString("fileName"), !fileName.isEmpty,
+              fileName == URL(fileURLWithPath: fileName).lastPathComponent,
+              let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) else {
+            call.reject("Некорректное имя или недоступна папка записей")
+            return
+        }
+        let fileURL = container.appendingPathComponent("Recordings", isDirectory: true).appendingPathComponent(fileName)
+        guard FileManager.default.fileExists(atPath: fileURL.path) else {
+            call.reject("Запись не найдена")
+            return
+        }
+
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+            guard status == .authorized || status == .limited else {
+                call.reject("Нет разрешения на добавление видео в Фото. Разреши доступ в настройках iPhone.")
+                return
+            }
+            PHPhotoLibrary.shared().performChanges({
+                PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: fileURL)
+            }) { success, error in
+                if success {
+                    call.resolve(["saved": true, "fileName": fileName])
+                } else {
+                    call.reject("Не удалось сохранить видео в галерею: \(error?.localizedDescription ?? "неизвестная ошибка")")
+                }
+            }
         }
     }
 

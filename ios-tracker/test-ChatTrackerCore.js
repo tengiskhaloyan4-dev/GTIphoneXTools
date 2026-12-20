@@ -2,6 +2,11 @@
 const assert = require("node:assert/strict");
 const core = require("./ChatTrackerCore");
 
+assert.equal(core.isSystemPrompt("Репортов нет"), true);
+assert.equal(core.isSystemPrompt("Нет активных репортов"), true);
+assert.equal(core.isSystemPrompt("Укажите ник в формате maksim[262]"), true);
+assert.equal(core.parseReportText("maksim [262]"), null);
+
 const parsed = core.parseReportText("[🟢 вы не ответили на репорт] : [Ivan_Ivanov] [523] : [Помогите!]");
 assert.deepEqual(parsed, { nickname: "Ivan_Ivanov", id: "523", text: "Помогите!" });
 assert.deepEqual(

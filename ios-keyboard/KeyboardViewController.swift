@@ -2,6 +2,58 @@
 import UIKit
 import ReplayKit
 
+private final class GTVideoBroadcastPickerView: RPSystemBroadcastPickerView {
+    var onBroadcastTouchDown: (() -> Void)?
+    var onButtonConfigured: ((UIButton) -> Void)?
+    private weak var configuredButton: UIButton?
+    private var recordingEnabled = false
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard let button = subviews.compactMap({ $0 as? UIButton }).first else { return }
+        if configuredButton !== button {
+            button.addTarget(self, action: #selector(handleBroadcastTouchDown), for: .touchDown)
+            configuredButton = button
+        }
+        button.setImage(nil, for: .normal)
+        button.titleLabel?.font = .systemFont(ofSize: 9, weight: .heavy)
+        button.titleLabel?.adjustsFontSizeToFitWidth = true
+        button.titleLabel?.minimumScaleFactor = 0.72
+        button.setTitleColor(.white, for: .normal)
+        button.layer.cornerRadius = 7
+        button.layer.borderWidth = 1
+        button.layer.borderColor = UIColor(red: 0.02, green: 0.86, blue: 1, alpha: 1).cgColor
+        button.accessibilityLabel = "Начать или остановить запись экрана GTIphoneXTools"
+        applyRecordingAppearance(to: button)
+        onButtonConfigured?(button)
+    }
+
+    func setRecordingEnabled(_ enabled: Bool) {
+        recordingEnabled = enabled
+        if let button = subviews.compactMap({ $0 as? UIButton }).first {
+            applyRecordingAppearance(to: button)
+        }
+    }
+
+    private func applyRecordingAppearance(to button: UIButton) {
+        button.setTitle(recordingEnabled ? "■ СТОП REC" : "📹 ВИДЕО REC", for: .normal)
+        button.backgroundColor = recordingEnabled
+            ? UIColor(red: 0.55, green: 0.08, blue: 0.12, alpha: 1)
+            : UIColor(red: 0.02, green: 0.27, blue: 0.56, alpha: 1)
+    }
+
+    @objc private func handleBroadcastTouchDown() {
+        onBroadcastTouchDown?()
+    }
+}
+
+private final class GTCommandScrollView: UIScrollView {
+    override func touchesShouldCancel(in view: UIView) -> Bool {
+        if view is UIControl { return true }
+        return super.touchesShouldCancel(in: view)
+    }
+}
+
 final class KeyboardViewController: UIInputViewController {
     // BariStore provisions App Groups with the Apple Team ID appended.
     // Resolve the installed identifier from this extension's signed bundle ID.
@@ -61,7 +113,7 @@ final class KeyboardViewController: UIInputViewController {
     private var smartFieldIndex = 0
     private var smartInput = ""
     private var pendingSpectateID: String?
-    private var keyboardHeight: CGFloat = 296
+    private var keyboardHeight: CGFloat = 225
     // Space reserved below the typing row for iOS-owned globe/dictation controls.
     // Keep this small (0–8 pt) unless device testing shows overlap with iOS controls.
     private let bottomSystemInset: CGFloat = 6
@@ -89,9 +141,10 @@ final class KeyboardViewController: UIInputViewController {
     private weak var videoRecordingStatusLabel: UILabel?
     private weak var keyboardBodyScroll: UIScrollView?
     private weak var keyboardContentStack: UIStackView?
+    private weak var keyboardFixedControlsStack: UIStackView?
     private weak var keyboardBrandButton: UIButton?
     private var keyboardCategoryButtons: [String: UIButton] = [:]
-    private weak var broadcastPickerView: RPSystemBroadcastPickerView?
+    private weak var broadcastPickerView: GTVideoBroadcastPickerView?
     private var selectedMapCommand: String?
     private var mapCoordinateLabel: UILabel?
     private var mapInsertButton: UIButton?
@@ -198,7 +251,7 @@ final class KeyboardViewController: UIInputViewController {
                         guard self.sharedSettingsTimer != nil else { return }
                         let commandsChanged = commands != self.lastSharedCommands
                         if commandsChanged { self.lastSharedCommands = commands }
-                        let normalizedHeight = 296
+                        let normalizedHeight = 225
                         let heightChanged = CGFloat(normalizedHeight) != self.keyboardHeight
                         let adminLevelChanged = normalizedLevel != self.adminLevel
                         if adminLevelChanged { self.adminLevel = normalizedLevel }
@@ -258,10 +311,12 @@ final class KeyboardViewController: UIInputViewController {
             let videoEnabled = defaults.bool(forKey: "gtiVideoRecordingEnabled")
             let lastVideoFrameAt = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
             let videoLive = broadcastStatus == "broadcasting" && lastVideoFrameAt > 0 && now - lastVideoFrameAt < 8
-            let videoUIState = "\(videoEnabled)|\(videoLive)"
+            let recordingStatus = defaults.string(forKey: "gtiRecordingStatus") ?? "waiting"
+            let recordingError = defaults.string(forKey: "gtiRecordingLastError") ?? ""
+            let videoUIState = "\(videoEnabled)|\(videoLive)|\(recordingStatus)|\(recordingError)"
             if videoUIState != self.lastVideoRecordingUIState {
                 self.lastVideoRecordingUIState = videoUIState
-                self.updateVideoRecordingUI(enabled: videoEnabled, live: videoLive)
+                self.updateVideoRecordingUI(enabled: videoEnabled, live: videoLive, recordingStatus: recordingStatus, error: recordingError)
             }
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -299,59 +354,57 @@ final class KeyboardViewController: UIInputViewController {
         return json
     }
 
-    private func updateVideoRecordingUI(enabled: Bool, live: Bool) {
-        videoRecordingButton?.setTitle(enabled ? "■ СТОП ВИДЕО" : "🎥 ВИДЕО REC", for: .normal)
+    private func updateVideoRecordingUI(enabled: Bool, live: Bool, recordingStatus: String, error: String) {
+        videoRecordingButton?.setTitle(enabled ? "■ СТОП REC" : "📹 ВИДЕО REC", for: .normal)
         videoRecordingButton?.backgroundColor = enabled
             ? UIColor(red: 0.55, green: 0.08, blue: 0.12, alpha: 1)
             : UIColor(red: 0.02, green: 0.27, blue: 0.56, alpha: 1)
-        videoRecordingStatusLabel?.text = enabled
-            ? (live ? "Видеозапись включена" : "Включено · нажми значок экрана")
-            : "Видео выключено"
-        videoRecordingStatusLabel?.textColor = enabled
-            ? UIColor(red: 0.45, green: 1, blue: 0.70, alpha: 1)
-            : UIColor(white: 0.78, alpha: 1)
+        let message: String
+        if recordingStatus == "failed" {
+            message = "Ошибка записи: " + (error.isEmpty ? "проверь разрешения и хранилище" : error)
+        } else if recordingStatus == "recording" && enabled {
+            message = "● Идёт реальная запись экрана"
+        } else if enabled && live {
+            message = "Трансляция активна · запускаю запись…"
+        } else if enabled {
+            message = "Подтверди запуск трансляции iOS"
+        } else if recordingStatus == "saved" {
+            message = "✓ Видео сохранено"
+        } else {
+            message = "Видео выключено"
+        }
+        videoRecordingStatusLabel?.text = message
+        videoRecordingStatusLabel?.textColor = recordingStatus == "failed"
+            ? UIColor(red: 1, green: 0.35, blue: 0.35, alpha: 1)
+            : (enabled ? UIColor(red: 0.45, green: 1, blue: 0.70, alpha: 1) : UIColor(white: 0.78, alpha: 1))
     }
 
+    // Called on the real touch-down of Apple's ReplayKit picker button. This
+    // must happen before the system handles touch-up and presents its broadcast
+    // confirmation; programmatically sending UIControl events is not reliable.
     private func toggleVideoRecording() {
         guard FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) != nil,
               let defaults = UserDefaults(suiteName: appGroup) else {
             showKeyboardNotice("Общая папка GTIphoneXTools недоступна. Проверь подпись приложения и клавиатуры.")
             return
         }
-        let enabled = !defaults.bool(forKey: "gtiVideoRecordingEnabled")
-        defaults.set(enabled, forKey: "gtiVideoRecordingEnabled")
-        defaults.set(enabled ? "starting" : "stopping", forKey: "gtiRecordingStatus")
         let status = defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting"
         let lastFrame = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
-        let live = status == "broadcasting" && Date().timeIntervalSince1970 - lastFrame < 8
+        let live = status == "broadcasting" && lastFrame > 0 && Date().timeIntervalSince1970 - lastFrame < 8
+        let enabled = !defaults.bool(forKey: "gtiVideoRecordingEnabled")
+        defaults.set(enabled, forKey: "gtiVideoRecordingEnabled")
+        defaults.set(enabled ? (live ? "starting" : "starting") : "stopping", forKey: "gtiRecordingStatus")
         if enabled && !live {
             // A video-only broadcast must not enable OCR.
             defaults.set(false, forKey: "gtiTrackerEnabled")
         }
         defaults.synchronize()
-        updateVideoRecordingUI(enabled: enabled, live: live)
-        if enabled && !live {
-            // This REC tap is an explicit user action: open Apple's confirmation.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
-                guard let picker = self?.broadcastPickerView,
-                      self?.triggerBroadcastPicker(in: picker) == true else {
-                    self?.showKeyboardNotice("Нажми значок трансляции и выбери GT Screen Tracker.")
-                    return
-                }
-                self?.showKeyboardNotice("Подтверди запуск GT Screen Tracker в iOS. Видео будет сохраняться, Chat Tracker останется выключен.")
-            }
-        }
-    }
-
-    private func triggerBroadcastPicker(in view: UIView) -> Bool {
-        if let button = view as? UIButton {
-            button.sendActions(for: .touchUpInside)
-            return true
-        }
-        for child in view.subviews {
-            if triggerBroadcastPicker(in: child) { return true }
-        }
-        return false
+        updateVideoRecordingUI(
+            enabled: enabled,
+            live: live,
+            recordingStatus: defaults.string(forKey: "gtiRecordingStatus") ?? "starting",
+            error: defaults.string(forKey: "gtiRecordingLastError") ?? ""
+        )
     }
 
     private func logSyncDiagnostic(_ message: String) {
@@ -407,7 +460,7 @@ final class KeyboardViewController: UIInputViewController {
     private func applySavedKeyboardHeight() {
         // Keep one stable extension height across every category. The middle
         // content scrolls; only the body region changes when tabs are switched.
-        keyboardHeight = 296
+        keyboardHeight = 225
 
         recordKeyboardBuildDiagnostic("height: apply=\(keyboardHeight) existingConstraint=\(keyboardHeightConstraint != nil)")
         if let constraint = keyboardHeightConstraint {
@@ -808,6 +861,10 @@ final class KeyboardViewController: UIInputViewController {
                 existingStack.removeArrangedSubview(child)
                 child.removeFromSuperview()
             }
+            if let fixed = keyboardFixedControlsStack {
+                fixed.arrangedSubviews.forEach { fixed.removeArrangedSubview($0); $0.removeFromSuperview() }
+                buildFixedKeyboardControls(in: fixed)
+            }
             buildKeyboardContent(in: existingStack, bodyScroll: existingBodyScroll)
             return
         }
@@ -816,6 +873,7 @@ final class KeyboardViewController: UIInputViewController {
         keyboardBrandButton = nil
         keyboardContentStack = nil
         keyboardBodyScroll = nil
+        keyboardFixedControlsStack = nil
         recordKeyboardBuildDiagnostic("build: removing old root views")
         view.subviews.forEach {
             $0.removeFromSuperview()
@@ -826,7 +884,7 @@ final class KeyboardViewController: UIInputViewController {
         // middle content region scrolls when a category has more content.
         let rootStack = UIStackView()
         rootStack.axis = .vertical
-        rootStack.spacing = 2
+        rootStack.spacing = 1
         rootStack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(rootStack)
 
@@ -848,7 +906,7 @@ final class KeyboardViewController: UIInputViewController {
         brand.layer.borderWidth = 2
         brand.layer.borderColor = UIColor(red: 0.07, green: 0.81, blue: 1.0, alpha: 1).cgColor
         keyboardBrandButton = brand
-        brand.heightAnchor.constraint(equalToConstant: 21).isActive = true
+        brand.heightAnchor.constraint(equalToConstant: 18).isActive = true
         rootStack.addArrangedSubview(brand)
 
         // Video saving is a separate user-controlled feature. The ReplayKit
@@ -859,32 +917,26 @@ final class KeyboardViewController: UIInputViewController {
         videoRow.alignment = .center
         videoRow.spacing = 6
         videoRow.distribution = .fill
-        videoRow.heightAnchor.constraint(equalToConstant: 23).isActive = true
+        videoRow.heightAnchor.constraint(equalToConstant: 22).isActive = true
 
-        let broadcastPicker = RPSystemBroadcastPickerView(frame: .zero)
+        let broadcastPicker = GTVideoBroadcastPickerView(frame: .zero)
         broadcastPicker.preferredExtension = broadcastExtensionIdentifier
         broadcastPicker.showsMicrophoneButton = false
+        broadcastPicker.onBroadcastTouchDown = { [weak self] in
+            self?.toggleVideoRecording()
+        }
+        broadcastPicker.onButtonConfigured = { [weak self] button in
+            self?.videoRecordingButton = button
+            let enabled = UserDefaults(suiteName: self?.appGroup ?? "")?.bool(forKey: "gtiVideoRecordingEnabled") ?? false
+            self?.broadcastPickerView?.setRecordingEnabled(enabled)
+        }
         self.broadcastPickerView = broadcastPicker
-        broadcastPicker.tintColor = UIColor(red: 0.02, green: 0.86, blue: 1, alpha: 1)
-        broadcastPicker.backgroundColor = UIColor(red: 0.015, green: 0.20, blue: 0.42, alpha: 1)
-        broadcastPicker.layer.cornerRadius = 7
-        broadcastPicker.layer.borderWidth = 1
-        broadcastPicker.layer.borderColor = UIColor(red: 0.02, green: 0.86, blue: 1, alpha: 1).cgColor
         broadcastPicker.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            broadcastPicker.widthAnchor.constraint(equalToConstant: 28),
+            broadcastPicker.widthAnchor.constraint(equalToConstant: 92),
             broadcastPicker.heightAnchor.constraint(equalToConstant: 22)
         ])
         videoRow.addArrangedSubview(broadcastPicker)
-
-        let videoButton = makeKey("🎥 ВИДЕО REC", special: true) { [weak self] in
-            self?.toggleVideoRecording()
-        }
-        videoButton.titleLabel?.font = .systemFont(ofSize: 9, weight: .heavy)
-        videoButton.heightAnchor.constraint(equalToConstant: 22).isActive = true
-        videoButton.widthAnchor.constraint(equalToConstant: 92).isActive = true
-        self.videoRecordingButton = videoButton
-        videoRow.addArrangedSubview(videoButton)
 
         let videoStatus = UILabel()
         videoStatus.text = "Видео выключено"
@@ -902,7 +954,7 @@ final class KeyboardViewController: UIInputViewController {
         // UIStackView fills arranged subviews horizontally by default.
         // Attach the scroll view before constraining its content guides.
         tabsScroll.heightAnchor.constraint(
-            equalToConstant: 29
+            equalToConstant: 20
         ).isActive = true
         rootStack.addArrangedSubview(tabsScroll)
 
@@ -1011,40 +1063,32 @@ final class KeyboardViewController: UIInputViewController {
             tabs.addArrangedSubview(button)
         }
 
-        let bodyScroll = UIScrollView()
+        // Command buttons and category-specific content stay ABOVE the
+        // fixed typing keyboard. Only this upper command area scrolls.
+        let bodyScroll = GTCommandScrollView()
         bodyScroll.showsVerticalScrollIndicator = true
         bodyScroll.showsHorizontalScrollIndicator = false
-        bodyScroll.alwaysBounceVertical = false
-        bodyScroll.delaysContentTouches = false
+        bodyScroll.alwaysBounceVertical = true
+        bodyScroll.isDirectionalLockEnabled = true
+        bodyScroll.decelerationRate = .fast
+        bodyScroll.canCancelContentTouches = true
+        bodyScroll.delaysContentTouches = true
         bodyScroll.translatesAutoresizingMaskIntoConstraints = false
         rootStack.addArrangedSubview(bodyScroll)
 
-        // Fixed bottom typing row: it is outside bodyScroll, so it cannot
-        // disappear while the category content is scrolled.
-        let bottom = UIStackView()
-        bottom.axis = .horizontal
-        bottom.spacing = 5
-        bottom.distribution = .fillEqually
-        bottom.heightAnchor.constraint(equalToConstant: 34).isActive = true
-        for (key, width) in [("123", 42.0), ("space", 150.0), (".", 30.0), ("↵", 42.0)] {
-            let title = key == "space" ? "Space" : key
-            let button = makeKey(title, special: true) { [weak self] in
-                self?.handle(key)
-            }
-            button.widthAnchor.constraint(greaterThanOrEqualToConstant: width * 0.85).isActive = true
-            button.heightAnchor.constraint(equalToConstant: 34).isActive = true
-            button.layer.cornerRadius = 9
-            button.layer.borderWidth = 1.8
-            button.layer.borderColor = (isHolidayTheme
-                ? UIColor(red: 0.92, green: 0.76, blue: 0.38, alpha: 0.98)
-                : UIColor(red: 0.07, green: 0.81, blue: 1.0, alpha: 0.95)).cgColor
-            bottom.addArrangedSubview(button)
-        }
-        rootStack.addArrangedSubview(bottom)
+        // Typing keys (and ID/Time fields where applicable) are pinned
+        // below the scrollable command area, at the bottom of the keyboard.
+        let fixedControls = UIStackView()
+        fixedControls.axis = .vertical
+        fixedControls.spacing = 1
+        fixedControls.translatesAutoresizingMaskIntoConstraints = false
+        rootStack.addArrangedSubview(fixedControls)
+        keyboardFixedControlsStack = fixedControls
+        buildFixedKeyboardControls(in: fixedControls)
 
         let systemControlsClearance = UIView()
         systemControlsClearance.translatesAutoresizingMaskIntoConstraints = false
-        systemControlsClearance.heightAnchor.constraint(equalToConstant: bottomSystemInset).isActive = true
+        systemControlsClearance.heightAnchor.constraint(equalToConstant: 4).isActive = true
         systemControlsClearance.backgroundColor = .clear
         systemControlsClearance.isUserInteractionEnabled = false
         rootStack.addArrangedSubview(systemControlsClearance)
@@ -1066,6 +1110,71 @@ final class KeyboardViewController: UIInputViewController {
         keyboardBodyScroll = bodyScroll
         keyboardContentStack = stack
         buildKeyboardContent(in: stack, bodyScroll: bodyScroll)
+    }
+
+    private func buildFixedKeyboardControls(in fixed: UIStackView) {
+        let showsTyping = ["commands", "admin", "punishment", "famwar"].contains(selectedCategory) || smartMode
+        guard showsTyping else { return }
+        if ["admin", "punishment", "famwar"].contains(selectedCategory) && !smartMode {
+            let fieldsRow = UIStackView()
+            fieldsRow.axis = .horizontal
+            fieldsRow.spacing = 4
+            fieldsRow.distribution = .fillEqually
+            fieldsRow.heightAnchor.constraint(equalToConstant: 18).isActive = true
+            for (key, title) in [("id", "ID"), ("time", "Time")] {
+                let value = quickValues[key] ?? ""
+                let shownValue = value.isEmpty ? " " : value
+                let fieldButton = makeKey("[\(title): \(shownValue)]", special: activeQuickField == key) { [weak self] in
+                    guard let self else { return }
+                    self.activeQuickField = self.activeQuickField == key ? "" : key
+                    self.smartMode = false
+                    self.buildKeyboard()
+                }
+                fieldButton.titleLabel?.font = .systemFont(ofSize: 9, weight: .bold)
+                fieldButton.titleLabel?.adjustsFontSizeToFitWidth = true
+                fieldButton.titleLabel?.minimumScaleFactor = 0.6
+                fieldButton.heightAnchor.constraint(equalToConstant: 18).isActive = true
+                fieldsRow.addArrangedSubview(fieldButton)
+            }
+            fixed.addArrangedSubview(fieldsRow)
+        }
+        let rows = isNumbers ? numbers : letters
+        for keys in rows {
+            let row = UIStackView()
+            row.axis = .horizontal
+            row.spacing = 3
+            row.distribution = .fillEqually
+            row.heightAnchor.constraint(equalToConstant: 25).isActive = true
+            for key in keys {
+                let shown = isNumbers ? key : (isShifted ? key.uppercased() : key.lowercased())
+                let button = makeKey(shown, special: ["⇧", "⌫"].contains(key)) { [weak self] in
+                    self?.handle(key)
+                }
+                button.titleLabel?.font = .systemFont(ofSize: 15, weight: .bold)
+                button.titleLabel?.minimumScaleFactor = 0.8
+                button.titleLabel?.adjustsFontSizeToFitWidth = true
+                row.addArrangedSubview(button)
+            }
+            fixed.addArrangedSubview(row)
+        }
+        let bottom = UIStackView()
+        bottom.axis = .horizontal
+        bottom.spacing = 4
+        bottom.distribution = .fillEqually
+        bottom.heightAnchor.constraint(equalToConstant: 22).isActive = true
+        for key in ["123", "space", ".", "↵"] {
+            let title = key == "space" ? "Space" : key
+            let button = makeKey(title, special: true) { [weak self] in self?.handle(key) }
+            button.titleLabel?.font = .systemFont(ofSize: 9, weight: .bold)
+            button.heightAnchor.constraint(equalToConstant: 22).isActive = true
+            button.layer.cornerRadius = 7
+            button.layer.borderWidth = 1.4
+            button.layer.borderColor = (isHolidayTheme
+                ? UIColor(red: 0.92, green: 0.76, blue: 0.38, alpha: 0.98)
+                : UIColor(red: 0.07, green: 0.81, blue: 1.0, alpha: 0.95)).cgColor
+            bottom.addArrangedSubview(button)
+        }
+        fixed.addArrangedSubview(bottom)
     }
 
     private func buildKeyboardContent(in stack: UIStackView, bodyScroll: UIScrollView) {
@@ -1276,38 +1385,12 @@ final class KeyboardViewController: UIInputViewController {
             return
         }
 
-        // Admin, Punishment and Fam-War keep a normal typing keyboard and expose ID/Time quick fields.
-        let usesQuickFields = ["admin", "punishment", "famwar"].contains(selectedCategory)
-        if usesQuickFields && !smartMode {
-            let fieldsRow = UIStackView()
-            fieldsRow.axis = .horizontal
-            fieldsRow.spacing = 5
-            fieldsRow.distribution = .fillEqually
-            fieldsRow.heightAnchor.constraint(equalToConstant: 27).isActive = true
-            for (key, title) in [("id", "ID"), ("time", "Time")] {
-                let value = quickValues[key] ?? ""
-                let shownValue = value.isEmpty ? " " : value
-                let fieldButton = makeKey("[\(title): \(shownValue)]", special: activeQuickField == key) { [weak self] in
-                    guard let self else { return }
-                    self.activeQuickField = self.activeQuickField == key ? "" : key
-                    self.smartMode = false
-                    self.buildKeyboard()
-                }
-                fieldButton.titleLabel?.font = .systemFont(ofSize: 10, weight: .bold)
-                fieldButton.titleLabel?.adjustsFontSizeToFitWidth = true
-                fieldButton.titleLabel?.minimumScaleFactor = 0.65
-                fieldButton.heightAnchor.constraint(equalToConstant: 27).isActive = true
-                fieldsRow.addArrangedSubview(fieldButton)
-            }
-            stack.addArrangedSubview(fieldsRow)
-        }
-
         // The outer bodyScroll already provides vertical scrolling. Keep the
         // command grid directly in its content stack to avoid nested scroll views
         // with competing fixed-height constraints during category changes.
         let commandsGrid = UIStackView()
         commandsGrid.axis = .vertical
-        commandsGrid.spacing = 5
+        commandsGrid.spacing = 7
         commandsGrid.translatesAutoresizingMaskIntoConstraints = false
 
         var commandRow: UIStackView?
@@ -1319,7 +1402,7 @@ final class KeyboardViewController: UIInputViewController {
                 row.axis = .horizontal
                 row.spacing = 5
                 row.distribution = .fillEqually
-                row.heightAnchor.constraint(equalToConstant: 39).isActive = true
+                row.heightAnchor.constraint(equalToConstant: 44).isActive = true
                 commandsGrid.addArrangedSubview(row)
                 commandRow = row
             }
@@ -1433,38 +1516,6 @@ final class KeyboardViewController: UIInputViewController {
             stack.addArrangedSubview(actions)
         }
 
-        // Ordinary, Admin, Punishment and Fam-War retain full typing keys.
-        if ["commands", "admin", "punishment", "famwar"].contains(selectedCategory) || smartMode {
-        let rows = isNumbers ? numbers : letters
-
-        for keys in rows {
-            let row = UIStackView()
-            row.axis = .horizontal
-            row.spacing = 3
-            row.distribution = .fillEqually
-
-            let keyRowHeight: CGFloat = 48
-            row.heightAnchor.constraint(
-                equalToConstant: keyRowHeight
-            ).isActive = true
-
-            for key in keys {
-                let shown = isNumbers ? key : (key.uppercased())
-
-                row.addArrangedSubview(
-                    makeKey(
-                        shown,
-                        special: ["⇧", "⌫"].contains(key)
-                    ) { [weak self] in
-                        self?.handle(key)
-                    }
-                )
-            }
-
-            stack.addArrangedSubview(row)
-        }
-
-        }
         recordKeyboardBuildDiagnostic("build: complete category=\(selectedCategory) level=\(adminLevel)")
     }
 
@@ -2081,7 +2132,7 @@ final class KeyboardViewController: UIInputViewController {
 
             default:
                 smartInput.append(
-                    isShifted ? key.lowercased() : key.uppercased()
+                    isShifted ? key.uppercased() : key.lowercased()
                 )
 
                 if isShifted {

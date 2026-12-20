@@ -1378,8 +1378,6 @@ final class KeyboardViewController: UIInputViewController {
         }
 
         stack.addArrangedSubview(commandsGrid)
-        }
-
 
         if smartMode, smartFieldIndex < smartFields.count {
             let field = smartFields[smartFieldIndex]

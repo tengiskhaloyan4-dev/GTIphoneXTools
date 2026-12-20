@@ -299,17 +299,18 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
         let combined = lineEntries.map { $0.text }.joined(separator: " ")
         let noActiveReport = try? NSRegularExpression(
-            pattern: "нет\\s+активн(?:ых|ый|ого)\\s+репорт",
+            pattern: "(?:нет\\s+активн(?:ых|ый|ого)\\s+репорт|репорт(?:ов)?\\s+нет|нет\\s+репорт(?:ов)?|активных\\s+репорт(?:ов)?\\s+нет)",
             options: [.caseInsensitive]
         )
         if confidence >= threshold, let noActiveReport,
            noActiveReport.firstMatch(in: combined, range: NSRange(combined.startIndex..<combined.endIndex, in: combined)) != nil {
             defaults.set(capturedAt, forKey: "gtiTrackerNoActiveBannerAt")
             let queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
-            if !queue.contains(where: { ($0["status"] as? String ?? "unanswered") == "unanswered" && ($0["skippedAt"] as? Double ?? 0) <= 0 }) {
-                defaults.set("", forKey: "gtiTrackerActiveReport")
-                defaults.set("", forKey: "trackerReport")
-            }
+            // Explicit empty-state banner is authoritative; discard stale OCR candidates.
+            let answered = queue.filter { ($0["status"] as? String ?? "unanswered") == "answered" }
+            defaults.set(answered, forKey: "gtiTrackerNativeQueue")
+            defaults.set("", forKey: "gtiTrackerActiveReport")
+            defaults.set("", forKey: "trackerReport")
             defaults.set(capturedAt, forKey: "gtiTrackerActiveReportUpdatedAt")
             return
         }

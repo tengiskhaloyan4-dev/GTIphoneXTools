@@ -258,11 +258,43 @@ function pressApprovedAdminAction(state, templates = ADMIN_ACTION_TEMPLATES) {
   return { state, insert: "" };
 }
 
+
+function classifyGetInfoPunishment(input, settings = {}) {
+  const minimumRedFraction = Number(settings.minimumRedFraction ?? 0.06);
+  const confidenceThreshold = Number(settings.confidenceThreshold ?? 0.45);
+  const reportId = String(input?.reportId || "");
+  const responseId = String(input?.responseId || "");
+  if (!reportId || !responseId || reportId !== responseId) {
+    return { status: "unmatched", punishment: "", reason: "id-mismatch" };
+  }
+  const redFraction = Number(input?.redFraction ?? 0);
+  const redDetected = input?.redDetected === true || (Number.isFinite(redFraction) && redFraction >= minimumRedFraction);
+  if (!redDetected) return { status: "none", punishment: "", reason: "no-red-region" };
+  const text = String(input?.redText || "").replace(/\\s+/g, " ").trim();
+  const confidence = Number(input?.confidence ?? 0);
+  if (!text || !Number.isFinite(confidence) || confidence < confidenceThreshold) {
+    return { status: "manual", punishment: "", reason: "red-text-unreadable" };
+  }
+  return { status: "punishment", punishment: text, reason: "red-text-recognized" };
+}
+function buildGetInfoAnswerCommand(id, result) {
+  const safeID = String(id || "");
+  if (!/^\\d{1,12}$/.test(safeID) || Number(safeID) <= 0) return "";
+  if (result?.status === "none") return `/ans ${safeID} Приветствую, наказаний у вас нет`;
+  if (result?.status === "punishment" && String(result.punishment || "").trim()) {
+    return `/ans ${safeID} Приветствую, у вас ${String(result.punishment).replace(/\\s+/g, " ").trim()}`;
+  }
+  if (result?.status === "manual" || result?.status === "unmatched") {
+    return `/ans ${safeID} Приветствую, у вас `;
+  }
+  return "";
+}
+
 if (typeof window !== "undefined") window.ChatTrackerCore = {
   parseReportText, parseReportTexts, isPunishmentInquiry, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport, adminSignature, parseAdminActionLine, createAdminActionState, decideAdminAction, pressApprovedAdminAction, ADMIN_ACTION_TEMPLATES,
   currentUnanswered, skipVisibleReport, confirmReportAnswer,
   localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
-  classifyOCRConfidence, TRACKER_COLOR_THRESHOLDS, passesColorGate
+  classifyOCRConfidence, TRACKER_COLOR_THRESHOLDS, passesColorGate, classifyGetInfoPunishment, buildGetInfoAnswerCommand
 };
 
 if (typeof module !== "undefined" && module.exports) {

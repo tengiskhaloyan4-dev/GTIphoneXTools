@@ -229,3 +229,32 @@ jobs:
             sleep 5
           done
           exit 1
+
+  voice-test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Edge TTS
+        run: python -m pip install --disable-pip-version-check edge-tts
+
+      - name: Generate only the first five tutorial voice samples
+        run: python scripts/voice_lines.py --test 5 --output-dir generated_voice_test --voice ru-RU-DmitryNeural --rate "+0%"
+
+      - name: Upload five voice samples for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: GTIphoneXTools-voice-test-091-095
+          path: generated_voice_test/*.mp3
+          if-no-files-found: error
+          retention-days: 7

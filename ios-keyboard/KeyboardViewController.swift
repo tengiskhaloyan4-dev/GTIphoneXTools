@@ -1092,15 +1092,18 @@ final class KeyboardViewController: UIInputViewController {
         for keys in rows {
             let row = UIStackView()
             row.axis = .horizontal
-            row.spacing = 2
+            row.spacing = 3
             row.distribution = .fillEqually
-            row.heightAnchor.constraint(equalToConstant: 22).isActive = true
+            row.heightAnchor.constraint(equalToConstant: 25).isActive = true
             for key in keys {
-                let shown = isNumbers ? key : key.uppercased()
+                let shown = isNumbers ? key : (isShifted ? key.uppercased() : key.lowercased())
                 let button = makeKey(shown, special: ["⇧", "⌫"].contains(key)) { [weak self] in
                     self?.handle(key)
                 }
-                button.titleLabel?.font = .systemFont(ofSize: 11, weight: .semibold)                row.addArrangedSubview(button)
+                button.titleLabel?.font = .systemFont(ofSize: 15, weight: .bold)
+                button.titleLabel?.minimumScaleFactor = 0.8
+                button.titleLabel?.adjustsFontSizeToFitWidth = true
+                row.addArrangedSubview(button)
             }
             fixed.addArrangedSubview(row)
         }
@@ -1108,12 +1111,12 @@ final class KeyboardViewController: UIInputViewController {
         bottom.axis = .horizontal
         bottom.spacing = 4
         bottom.distribution = .fillEqually
-        bottom.heightAnchor.constraint(equalToConstant: 22).isActive = true
+        bottom.heightAnchor.constraint(equalToConstant: 24).isActive = true
         for key in ["123", "space", ".", "↵"] {
             let title = key == "space" ? "Space" : key
             let button = makeKey(title, special: true) { [weak self] in self?.handle(key) }
             button.titleLabel?.font = .systemFont(ofSize: 9, weight: .bold)
-            button.heightAnchor.constraint(equalToConstant: 22).isActive = true
+            button.heightAnchor.constraint(equalToConstant: 24).isActive = true
             button.layer.cornerRadius = 7
             button.layer.borderWidth = 1.4
             button.layer.borderColor = (isHolidayTheme
@@ -2078,7 +2081,7 @@ final class KeyboardViewController: UIInputViewController {
 
             default:
                 smartInput.append(
-                    isShifted ? key.lowercased() : key.uppercased()
+                    isShifted ? key.uppercased() : key.lowercased()
                 )
 
                 if isShifted {

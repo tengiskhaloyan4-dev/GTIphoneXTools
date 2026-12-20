@@ -340,11 +340,13 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 }
                 continue
             }
-            guard let nickRect = try? candidate.boundingBox(for: nickRange)?.boundingBox,
-                  let textRect = try? candidate.boundingBox(for: textRange)?.boundingBox else {
+            guard let nickObservation = try? candidate.boundingBox(for: nickRange),
+                  let textObservation = try? candidate.boundingBox(for: textRange) else {
                 recordTrackerDiagnostic(defaults, "Отклонено: рамки ника/текста не получены: \(line)")
                 continue
             }
+            let nickRect = nickObservation.boundingBox
+            let textRect = textObservation.boundingBox
             guard let fractions = colorFractions(pixelBuffer: pixelBuffer, redRect: nickRect, yellowRect: textRect) else {
                 recordTrackerDiagnostic(defaults, "Отклонено: кадр/цвет недоступен: \(line)")
                 continue

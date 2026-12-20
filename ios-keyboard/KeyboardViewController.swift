@@ -1112,7 +1112,7 @@ final class KeyboardViewController: UIInputViewController {
                             ? defaults.integer(forKey: "gtiTrackerPunishmentInquiryStep") : 0
                         let command = currentStep == 0
                             ? "/getinfo \(playerID)"
-                            : "/ans \\(playerID) Приветствую, какое наказание и на какой срок?"
+                            : "/ans \(playerID) Приветствую, какое наказание и на какой срок?"
                         defaults.set(inquiryFingerprint, forKey: "gtiTrackerPunishmentInquiryFingerprint")
                         defaults.set(currentStep == 0 ? 1 : 0, forKey: "gtiTrackerPunishmentInquiryStep")
                         defaults.synchronize()

@@ -1668,6 +1668,8 @@ body.gti-holiday-theme #keyboardLab,body.gti-holiday-theme #gtiKeyboardPreview,b
 #gtiTrainingShade{position:fixed;inset:0;z-index:180;background:transparent;pointer-events:none}
 #gtiTrainingCard{position:fixed;left:12px;right:12px;top:calc(74px + env(safe-area-inset-top));bottom:auto;max-height:calc(46vh - env(safe-area-inset-top));overflow-y:auto;z-index:240;padding:14px;border:1px solid #f2c65f;border-radius:17px;background:linear-gradient(145deg,rgba(48,9,17,.98),rgba(12,8,12,.99));box-shadow:0 0 26px #e02a4a55,0 0 0 1px #fff2 inset;color:#fff}
 #gtiTrainingCard[hidden],#gtiTrainingShade[hidden]{display:none}
+/* Keep the command editor fully accessible while the lesson remains active. */
+body:has(#commandModal.show) #gtiTrainingCard{display:none}
 #gtiTrainingCard .gti-training-kicker{font-size:10px;letter-spacing:1px;color:#ffe49a;font-weight:900}
 #gtiTrainingCard h3{font-size:16px;margin:5px 0 7px}
 #gtiTrainingCard p{font-size:12px;line-height:1.5;color:#f4e7e8}

@@ -73,6 +73,8 @@ final class KeyboardViewController: UIInputViewController {
     private var lastSeenTrackerSyncVersion: String?
     private var lastSeenAdminActionsVersion: String?
     private var trackerAdminActions: [[String: Any]] = []
+    private var lastSeenPunishmentLookupVersion: String?
+    private var trackerPunishmentLookups: [[String: Any]] = []
     private var lastTrackerBroadcastLive = false
     private var lastVideoRecordingUIState = ""
     private let trackerStateQueue = DispatchQueue(label: "com.gtiphonextools.keyboard.tracker-state", qos: .userInitiated)
@@ -243,6 +245,20 @@ final class KeyboardViewController: UIInputViewController {
                     DispatchQueue.main.async {
                         guard self.sharedSettingsTimer != nil else { return }
                         self.trackerAdminActions = Array(actions.suffix(3))
+                        if self.selectedCategory == "tracker" { self.scheduleTrackerKeyboardRefresh() }
+                    }
+                }
+            }
+
+            let punishmentLookupVersion = defaults.string(forKey: "gtiPunishmentLookupVersion") ?? ""
+            if self.lastSeenPunishmentLookupVersion != punishmentLookupVersion {
+                self.lastSeenPunishmentLookupVersion = punishmentLookupVersion
+                self.trackerStateQueue.async { [weak self] in
+                    guard let self else { return }
+                    let lookups = defaults.array(forKey: "gtiPunishmentLookupQueue") as? [[String: Any]] ?? []
+                    DispatchQueue.main.async {
+                        guard self.sharedSettingsTimer != nil else { return }
+                        self.trackerPunishmentLookups = lookups
                         if self.selectedCategory == "tracker" { self.scheduleTrackerKeyboardRefresh() }
                     }
                 }
@@ -526,6 +542,51 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
+    private func pressPunishmentLookup(playerID: String, fingerprint: String) {
+        guard !fingerprint.isEmpty, let defaults = UserDefaults(suiteName: appGroup) else { return }
+        var queue = defaults.array(forKey: "gtiPunishmentLookupQueue") as? [[String: Any]] ?? []
+        guard let index = queue.firstIndex(where: { ($0["fingerprint"] as? String) == fingerprint && ($0["id"] as? String) == playerID }) else { return }
+        let stage = queue[index]["stage"] as? String ?? "step1"
+        let command: String
+        if stage == "step1" {
+            queue[index]["stage"] = "waiting"
+            queue[index]["requestedAt"] = Date().timeIntervalSince1970
+            queue[index]["requestBaselineOCR"] = defaults.string(forKey: "gtiBroadcastLatestOCRText") ?? ""
+            command = "/getinfo \(playerID)"
+        } else if stage == "ready" {
+            let hasPunishment = queue[index]["hasPunishment"] as? Bool ?? false
+            let reply: String
+            if hasPunishment {
+                guard let punishment = queue[index]["punishment"] as? String, !punishment.isEmpty,
+                      let duration = queue[index]["duration"] as? String, !duration.isEmpty else {
+                    queue[index]["stage"] = "waiting"
+                    defaults.set(queue, forKey: "gtiPunishmentLookupQueue")
+                    defaults.set(UUID().uuidString, forKey: "gtiPunishmentLookupVersion")
+                    defaults.synchronize()
+                    self.trackerPunishmentLookups = queue
+                    self.scheduleTrackerKeyboardRefresh()
+                    return
+                }
+                reply = "Приветствую, у вас \(punishment) на \(duration)"
+            } else {
+                reply = "Приветствую, наказаний у вас нет"
+            }
+            command = "/ans \(playerID) \(reply)"
+            queue[index]["stage"] = "done"
+        } else {
+            // Waiting for OCR: never guess or insert an answer.
+            self.trackerPunishmentLookups = queue
+            self.scheduleTrackerKeyboardRefresh()
+            return
+        }
+        defaults.set(queue, forKey: "gtiPunishmentLookupQueue")
+        defaults.set(UUID().uuidString, forKey: "gtiPunishmentLookupVersion")
+        defaults.synchronize()
+        trackerPunishmentLookups = queue
+        scheduleTrackerKeyboardRefresh()
+        // Existing keyboard insertion path only; the administrator sends manually.
+        textDocumentProxy.insertText(command)
+    }
     private func insertTrackerCommand(_ template: String) {
         guard let report = trackerReport,
               let id = report["id"] as? String,
@@ -924,6 +985,25 @@ final class KeyboardViewController: UIInputViewController {
             stack.addArrangedSubview(heading)
 
             if lastTrackerBroadcastLive {
+                for lookup in trackerPunishmentLookups.suffix(10) {
+                    guard let playerID = lookup["id"] as? String,
+                          let nickname = lookup["nickname"] as? String,
+                          let stage = lookup["stage"] as? String else { continue }
+                    let title: String
+                    switch stage {
+                    case "step1":
+                        title = "Ответить / проверить наказание игрока\n\(nickname)[\(playerID)] · ШАГ 1"
+                    case "waiting":
+                        title = "Жду ответ /getinfo\n\(nickname)[\(playerID)]"
+                    case "ready":
+                        title = "Ответить / проверить наказание игрока\n\(nickname)[\(playerID)] · ШАГ 2"
+                    default:
+                        continue
+                    }
+                    stack.addArrangedSubview(makeLargeTrackerButton(title, color: UIColor(red: 0.02, green: 0.72, blue: 1.0, alpha: 1)) { [weak self] in
+                        self?.pressPunishmentLookup(playerID: playerID, fingerprint: lookup["fingerprint"] as? String ?? "")
+                    })
+                }
                 for action in trackerAdminActions.suffix(3) {
                     guard let command = action["command"] as? String, !command.isEmpty,
                           let buttonTitle = action["buttonTitle"] as? String else { continue }

@@ -35,6 +35,7 @@ jobs:
           node-version: 20
       - name: Check JavaScript syntax
         run: |
+          node --check ios-tracker/PunishmentInfoParser.js
           node --check ios-tracker/ChatTrackerCore.js
           node --check ios-tracker/ChatTrackerRuntime.js
       - name: Run tracker unit tests

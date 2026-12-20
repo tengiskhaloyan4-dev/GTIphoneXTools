@@ -4,6 +4,10 @@
  */
 "use strict";
 
+const punishmentInfoParser = typeof module !== "undefined" && module.exports
+  ? require("./PunishmentInfoParser")
+  : (typeof window !== "undefined" ? window.GTIPunishmentInfoParser : null);
+
 // Game chat format: [HH:MM[:SS]] Nickname[ID] Text. Color validation is
 // mandatory in the ReplayKit OCR path; this text-only helper is used for
 // deterministic structure tests and never authorizes a live report by itself.
@@ -235,8 +239,46 @@ function parseAdminActionLine(input) {
   };
 }
 
+
+const PUNISHMENT_QUESTION_PATTERNS = [
+  /(?:есть ли|имеется ли).{0,35}(?:наказан|мут|mute|джайл|jail|бан|ban)/i,
+  /(?:какое|какой|какая|какие).{0,30}(?:наказан|мут|mute|джайл|jail|бан|ban)/i,
+  /(?:у меня|на мне).{0,30}(?:наказан|мут|mute|джайл|jail|бан|ban)/i,
+  /(?:за что).{0,35}(?:в тюрьме|в jail|в джайле|в муте|в мьюте|в бане)/i,
+  /(?:сколько).{0,30}(?:ещ[её]|мне|надо|нужно)?.{0,20}(?:сидеть|осталось|остался|осталась)/i,
+  /(?:почему).{0,30}(?:в муте|в мьюте|в бане|в джайле|в jail|в тюрьме)/i,
+  /(?:наказан|мут|mute|джайл|jail|бан|ban).{0,30}(?:у меня|на мне|мне)/i,
+  /(?:когда).{0,30}(?:размут|выйду|выпустят|закончится).{0,20}(?:мут|джайл|бан|наказан)?/i
+];
+function isPunishmentQuestion(input) {
+  const value = normalizeText(input);
+  if (!value || (!/[?？]/u.test(String(input)) && !/(?:^|\s)(?:ли|какое|какой|какая|почему|сколько|за что|когда|у меня есть|на мне есть)(?:\s|$)/u.test(value))) return false;
+  return PUNISHMENT_QUESTION_PATTERNS.some(pattern => pattern.test(value));
+}
+// Placeholder parser: update these patterns after receiving a real /getinfo OCR sample.
+// A matching player ID is mandatory; data for another player is never accepted.
+function parsePunishmentInfo(input, expectedId) {
+  return punishmentInfoParser ? punishmentInfoParser.parsePunishmentInfo(input, expectedId) : null;
+}
+function createPunishmentLookupState(report) {
+  return { id: String(report.id), nickname: String(report.nickname || ""), fingerprint: reportFingerprint(report), stage: "step1", result: null };
+}
+function pressPunishmentLookup(state) {
+  if (!state) return { state, insert: "", label: "Нет данных игрока" };
+  if (state.stage === "step1") return { state: { ...state, stage: "waiting" }, insert: "/getinfo " + state.id, label: "Жду ответ /getinfo" };
+  if (state.stage !== "ready" || !state.result) return { state, insert: "", label: "Жду ответ /getinfo" };
+  const message = state.result.hasPunishment
+    ? "Приветствую, у вас " + state.result.punishment + " на " + state.result.duration
+    : "Приветствую, наказаний у вас нет";
+  return { state: { ...state, stage: "done" }, insert: "/ans " + state.id + " " + message, label: "Ответить игроку" };
+}
+function applyPunishmentInfo(state, info) {
+  if (!state || state.stage !== "waiting" || !info || String(info.playerId) !== String(state.id)) return state;
+  return { ...state, stage: "ready", result: info };
+}
+
 if (typeof window !== "undefined") window.ChatTrackerCore = {
-  parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport, adminSignature, parseAdminActionLine,
+  parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport, adminSignature, parseAdminActionLine, isPunishmentQuestion, parsePunishmentInfo, createPunishmentLookupState, pressPunishmentLookup, applyPunishmentInfo,
   currentUnanswered, skipVisibleReport, confirmReportAnswer,
   localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
   classifyOCRConfidence, TRACKER_COLOR_THRESHOLDS, passesColorGate
@@ -244,7 +286,7 @@ if (typeof window !== "undefined") window.ChatTrackerCore = {
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport, adminSignature, parseAdminActionLine,
+    parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport, adminSignature, parseAdminActionLine, isPunishmentQuestion, parsePunishmentInfo, createPunishmentLookupState, pressPunishmentLookup, applyPunishmentInfo,
     currentUnanswered, skipVisibleReport, confirmReportAnswer,
     localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
     classifyOCRConfidence, TRACKER_COLOR_THRESHOLDS, passesColorGate

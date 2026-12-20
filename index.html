@@ -2422,11 +2422,13 @@ function renderScreenRecordings(container){
      meta.textContent=date+' · '+Math.floor(duration/60)+' мин '+(duration%60)+' сек · '+(size/1048576).toFixed(1)+' МБ'+(Number(item.frameCount)>0?' · кадров: '+Number(item.frameCount):'');
      row.appendChild(meta);
      const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px';
-     const share=document.createElement('button');share.className='primary';share.style.cssText='flex:1;padding:10px';share.textContent='Поделиться / сохранить';
+     const share=document.createElement('button');share.className='primary';share.style.cssText='flex:1;padding:10px';share.textContent='Поделиться';
      share.onclick=async()=>{try{await native.shareRecording({fileName});}catch(e){showMessage('Не удалось открыть видео: '+(e?.message||'ошибка'));}};
+     const save=document.createElement('button');save.className='primary';save.style.cssText='flex:1;padding:10px';save.textContent='Сохранить в галерею';
+     save.onclick=async()=>{save.disabled=true;save.textContent='Сохраняем…';try{const saved=await native.saveRecordingToPhotos({fileName});if(saved?.saved!==true)throw new Error('iOS не подтвердила сохранение');showMessage('✓ Видео сохранено в галерею iPhone. Открой приложение «Фото».');}catch(e){showMessage('Не удалось сохранить видео в галерею: '+(e?.message||'ошибка'));}finally{save.disabled=false;save.textContent='Сохранить в галерею';}};
      const remove=document.createElement('button');remove.className='command-delete';remove.textContent='×';remove.setAttribute('aria-label','Удалить запись');
      remove.onclick=async()=>{if(!confirm('Удалить видеозапись «'+fileName+'»?'))return;try{await native.deleteRecording({fileName});await load();}catch(e){showMessage('Не удалось удалить запись: '+(e?.message||'ошибка'));}};
-     actions.append(share,remove);row.appendChild(actions);list.appendChild(row);
+     actions.append(share,save,remove);row.appendChild(actions);list.appendChild(row);
     });
    }
   }catch(e){status.textContent='Не удалось прочитать список записей: '+(e?.message||'ошибка');list.innerHTML='';}

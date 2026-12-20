@@ -4,6 +4,10 @@
  */
 "use strict";
 
+const punishmentInfoParser = typeof module !== "undefined" && module.exports
+  ? require("./PunishmentInfoParser")
+  : (typeof window !== "undefined" ? window.GTIPunishmentInfoParser : null);
+
 // Game chat format: [HH:MM[:SS]] Nickname[ID] Text. Color validation is
 // mandatory in the ReplayKit OCR path; this text-only helper is used for
 // deterministic structure tests and never authorizes a live report by itself.
@@ -254,21 +258,7 @@ function isPunishmentQuestion(input) {
 // Placeholder parser: update these patterns after receiving a real /getinfo OCR sample.
 // A matching player ID is mandatory; data for another player is never accepted.
 function parsePunishmentInfo(input, expectedId) {
-  const text = String(input || "");
-  const id = String(expectedId || "");
-  if (!/^\d{1,12}$/.test(id) || Number(id) <= 0) return null;
-  const idPatterns = [
-    new RegExp("(?:player\\s*id|игрок\\s*id|id\\s*игрока|id)\\s*[:#=]?\\s*" + id + "\\b", "i"),
-    new RegExp("(?:игрок|player)[^\\n]{0,80}\\[" + id + "\\]", "i")
-  ];
-  if (!idPatterns.some(pattern => pattern.test(text))) return null;
-  if (/(?:наказаний\s+нет|нет\s+наказани[йя]|no\s+punishments|punishment\s*:\s*none)/i.test(text)) {
-    return { playerId: id, hasPunishment: false, punishment: "", duration: "" };
-  }
-  const punishment = text.match(/(?:наказание|punishment|тип наказания|тип)\s*[:：]\s*(jail|mute|ban|джайл|мут|бан|[a-zа-я_-]+)/i);
-  const duration = text.match(/(?:срок|время|duration|time left|осталось)\s*[:：]\s*([^\r\n,;]+)/i);
-  if (!punishment || !duration || !punishment[1].trim() || !duration[1].trim()) return null;
-  return { playerId: id, hasPunishment: true, punishment: punishment[1].trim().toLowerCase(), duration: duration[1].trim() };
+  return punishmentInfoParser ? punishmentInfoParser.parsePunishmentInfo(input, expectedId) : null;
 }
 function createPunishmentLookupState(report) {
   return { id: String(report.id), nickname: String(report.nickname || ""), fingerprint: reportFingerprint(report), stage: "step1", result: null };

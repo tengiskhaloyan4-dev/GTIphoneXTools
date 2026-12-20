@@ -5,48 +5,32 @@ const core = require("./ChatTrackerCore");
 const parsed = core.parseReportText("[🟢 вы не ответили на репорт] : [Ivan_Ivanov] [523] : [Помогите!]");
 assert.deepEqual(parsed, { nickname: "Ivan_Ivanov", id: "523", text: "Помогите!" });
 assert.deepEqual(
-  core.parseReportText("Maks_Tita[142] : помогите"),
-  { nickname: "Maks_Tita", id: "142", text: "помогите" },
-  "Maks_Tita[142] : помогите must be detected immediately"
+  core.parseReportText("Player_Two[524] : Жалоба: застрял в текстурах"),
+  { nickname: "Player_Two", id: "524", text: "Жалоба: застрял в текстурах" },
+  "a configured report keyword on the report line must be accepted"
 );
 assert.deepEqual(
-  core.parseReportText("Ivan_Ivanov[512] : Помогите, пожалуйста! Меня убили без причины."),
-  { nickname: "Ivan_Ivanov", id: "512", text: "Помогите, пожалуйста! Меня убили без причины." },
-  "Grand Mobile report feed Nickname[ID] : text format must be detected"
+  core.parseReportText("Player_Two[525] : /report помогите"),
+  { nickname: "Player_Two", id: "525", text: "/report помогите" }
 );
 assert.deepEqual(
-  core.parseReportText("обычный текст без ID\nPlayer_Two[524] : Застрял в текстурах"),
-  { nickname: "Player_Two", id: "524", text: "Застрял в текстурах" },
-  "OCR frames with multiple lines must parse a report line"
-);
-assert.deepEqual(
-  core.parseReportText("Ivan_Ivanov[512]\nПомогите, я застрял!"),
-  { nickname: "Ivan_Ivanov", id: "512", text: "Помогите, я застрял!" },
-  "OCR may split the player header and report body into adjacent lines"
-);
-assert.deepEqual(
-  core.parseReportText("Ivan_Ivanov[512] : …"),
-  { nickname: "Ivan_Ivanov", id: "512", text: "…" },
-  "a short but non-empty report body must not be discarded"
-);
-assert.deepEqual(
-  core.parseReportTexts("Ivan_Ivanov[255]: Помогите\ndjdgsusfaksb[256]: Нужна помощь\nPlayer-03[257]: Застрял\nXy.z[258]: !"),
+  core.parseReportTexts("Ivan_Ivanov[255]: репорт: Помогите\nPlayer-03[257]: жалоба: Застрял\nXy.z[258]: /report: !"),
   [
-    { nickname: "Ivan_Ivanov", id: "255", text: "Помогите" },
-    { nickname: "djdgsusfaksb", id: "256", text: "Нужна помощь" },
-    { nickname: "Player-03", id: "257", text: "Застрял" },
-    { nickname: "Xy.z", id: "258", text: "!" }
+    { nickname: "Ivan_Ivanov", id: "255", text: "репорт: Помогите" },
+    { nickname: "Player-03", id: "257", text: "жалоба: Застрял" },
+    { nickname: "Xy.z", id: "258", text: "/report: !" }
   ],
-  "all visible reports and varied nicknames must be detected in visual order"
+  "only report lines with explicit marker keywords are accepted"
 );
-assert.deepEqual(
-  core.parseReportTexts("Ivan_Ivanov[255]\nПомогите\ndjdgsusfaksb[256]\nНужна помощь").map(x => x.id),
-  ["255", "256"],
-  "multiple OCR-split report headers must be parsed"
-);
+assert.equal(core.parseReportText("Maks_Tita[142] : помогите"), null,
+  "ordinary Nick [ID]: text must not be classified as a report");
+assert.equal(core.parseReportText("обычный текст без ID\nPlayer_Two[524] : Застрял в текстурах"), null,
+  "an unrelated OCR line must not authorize a normal chat line");
+assert.equal(core.parseReportText("Ivan_Ivanov[512]\nПомогите, я застрял!"), null,
+  "split generic chat headers must not be treated as reports");
+assert.equal(core.parseReportText("Ivan_Ivanov[512] : …"), null,
+  "a short generic chat line without a report marker must be rejected");
 
-assert.equal(core.parseReportText("репорт 523: помогите"), null, "loose ID-only text must be rejected");
-assert.equal(core.parseReportText("Fake_Player[0] : тестовый репорт"), null, "zero player IDs must be rejected");
 assert.equal(core.enqueueReport([], { id: "0", nickname: "Fake_Player", text: "тест" }).added, false,
   "zero player IDs must never enter the unanswered queue");
 assert.equal(core.enqueueReport([], { id: "255", nickname: "djdgsusfaksb", text: "Помогите" }).added, true,

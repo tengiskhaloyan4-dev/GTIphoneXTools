@@ -142,7 +142,7 @@ if (previousTZ === undefined) delete process.env.TZ;
 else process.env.TZ = previousTZ;
 
 
-for (const [line, expected] of adminCases) {
+for (const [line, , expected] of adminCases) {
   let state = core.createAdminActionState(core.parseAdminActionLine(line));
   assert.equal(state.approvalState, "pending");
   assert.equal(state.stage, "approval");

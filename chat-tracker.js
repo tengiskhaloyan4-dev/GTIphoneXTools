@@ -187,3 +187,36 @@ function renderChatTrackerSettings(container){
 loadChatTrackerConfig();
 refreshChatTrackerRuntime();
 setInterval(refreshChatTrackerRuntime,2000);
+
+
+// Temporary non-admin test mode: injects a clearly marked sample report into the existing keyboard bridge.
+let gtiTrackerTestBackup = null;
+async function startChatTrackerTestMode(){
+ if(gtiTrackerTestBackup){showMessage("Тестовый репорт уже активен. Сначала заверши тест.");return false;}
+ const native=window.Capacitor?.Plugins?.SharedCommands;
+ if(!native||typeof native.saveTrackerReport!=="function"){
+  showMessage("Тест трекера доступен в установленной iOS IPA с включённым модулем SharedCommands.");return false;
+ }
+ const sample={nickname:"Test_Player",id:"999999",text:"ТЕСТ: помогите проверить Chat Tracker",answer:"Приветствую! Сейчас рассмотрю Ваш репорт.",kind:"help",createdAt:Date.now(),dismissed:false,isTest:true};
+ try{
+  await native.saveTrackerReport({json:JSON.stringify(sample)});
+  gtiTrackerTestBackup=trackerReportQueue.map(item=>({...item}));
+  trackerReportQueue=[sample];saveTrackerQueue();renderChatTrackerWidget();
+  showMessage("Тестовый репорт отправлен в клавиатуру. Открой вкладку «трекер» и проверь карточку и кнопки. Команды не отправляются автоматически.");
+  return true;
+ }catch(error){showMessage("Не удалось передать тестовый репорт в клавиатуру: "+(error?.message||"ошибка"));return false;}
+}
+async function stopChatTrackerTestMode(){
+ if(!gtiTrackerTestBackup){showMessage("Тестовый режим сейчас не активен.");return false;}
+ const native=window.Capacitor?.Plugins?.SharedCommands;
+ const backup=gtiTrackerTestBackup;
+ const next=backup.find(item=>!item.dismissed)||null;
+ try{
+  if(!native||typeof native.saveTrackerReport!=="function")throw new Error("Модуль клавиатуры недоступен");
+  await native.saveTrackerReport({json:JSON.stringify(next||{})});
+  trackerReportQueue=backup;gtiTrackerTestBackup=null;saveTrackerQueue();renderChatTrackerWidget();
+  showMessage("Тест завершён. Предыдущая очередь репортов восстановлена.");return true;
+ }catch(error){showMessage("Не удалось завершить тест и восстановить очередь: "+(error?.message||"ошибка"));return false;}
+}
+window.startChatTrackerTestMode=startChatTrackerTestMode;
+window.stopChatTrackerTestMode=stopChatTrackerTestMode;

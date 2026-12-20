@@ -36,7 +36,7 @@ function parseReportTexts(text) {
       index += 1;
     }
     body = String(body || "").trim();
-    if (!/^\d{1,12}$/.test(id) || Number(id) <= 0 || !body) continue;
+    if (!/^\d{1,12}$/.test(id) || Number(id) <= 0 || !body || isSystemPrompt(body)) continue;
     const report = { nickname: nickname.trim(), id, text: body };
     const fingerprint = [report.id, report.nickname.toLocaleLowerCase(), report.text.toLocaleLowerCase()].join("|");
     if (!found.some(item => item.fingerprint === fingerprint)) found.push({ ...report, fingerprint });

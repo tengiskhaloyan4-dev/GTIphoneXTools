@@ -65,6 +65,7 @@ final class KeyboardViewController: UIInputViewController {
     private var adminLevel: Int = 1
     private var keyboardHeightConstraint: NSLayoutConstraint?
     private var sharedSettingsTimer: Timer?
+    private var trackerRefreshWorkItem: DispatchWorkItem?
     private var lastSyncDiagnostic = ""
     private var lastSharedCommands = ""
     private var lastTrackerReport = ""
@@ -251,8 +252,13 @@ final class KeyboardViewController: UIInputViewController {
                 self.applySavedKeyboardHeight()
             }
 
-            if commandsChanged || heightChanged || reportChanged || adminLevelChanged {
+            if commandsChanged || heightChanged || adminLevelChanged {
                 self.buildKeyboard()
+            } else if reportChanged && self.selectedCategory == "tracker" {
+                // A report transition must not replace the input view in the middle
+                // of a key/button touch. Debounce the Tracker-only refresh until the
+                // current input event has fully completed.
+                self.scheduleTrackerKeyboardRefresh()
             }
         }
         // Common run-loop mode keeps synchronization active while the user
@@ -263,6 +269,16 @@ final class KeyboardViewController: UIInputViewController {
         // Keep lastTrackerReport unchanged here. On the first timer tick,
         // a pre-existing App Group report must still count as a change so the
         // keyboard rebuilds and reveals its Tracker reply buttons.
+    }
+
+    private func scheduleTrackerKeyboardRefresh() {
+        trackerRefreshWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.selectedCategory == "tracker", self.isViewLoaded else { return }
+            self.buildKeyboard()
+        }
+        trackerRefreshWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
     }
 
     private func latestTrackerReportPayload(from defaults: UserDefaults) -> String {

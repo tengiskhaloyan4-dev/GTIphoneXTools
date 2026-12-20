@@ -3306,7 +3306,7 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
   Object.assign(bottom.style,{top:Math.min(h,r.bottom+pad)+'px',height:Math.max(0,h-r.bottom-pad)+'px'});
   shade.hidden=false;
  }
- function repeatHint(message){if(reminderTimer)clearTimeout(reminderTimer);reminderTimer=setTimeout(()=>{if(active)byId('gtiRepeatTrainingHint').textContent=message},18000)}
+ function repeatHint(message){if(reminderTimer)clearTimeout(reminderTimer);const tick=()=>{if(!active)return;byId('gtiRepeatTrainingHint').textContent=message;reminderTimer=setTimeout(tick,18000)};reminderTimer=setTimeout(tick,18000)}
  function setVarPhase(phase){
   variablePhase=phase;
   byId('gtiRepeatTrainingVarId').classList.toggle('active',phase===0);

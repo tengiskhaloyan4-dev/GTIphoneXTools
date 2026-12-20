@@ -61,7 +61,7 @@ final class KeyboardViewController: UIInputViewController {
     private var smartFieldIndex = 0
     private var smartInput = ""
     private var pendingSpectateID: String?
-    private var keyboardHeight: CGFloat = 296
+    private var keyboardHeight: CGFloat = 225
     // Space reserved below the typing row for iOS-owned globe/dictation controls.
     // Keep this small (0–8 pt) unless device testing shows overlap with iOS controls.
     private let bottomSystemInset: CGFloat = 6
@@ -89,6 +89,7 @@ final class KeyboardViewController: UIInputViewController {
     private weak var videoRecordingStatusLabel: UILabel?
     private weak var keyboardBodyScroll: UIScrollView?
     private weak var keyboardContentStack: UIStackView?
+    private weak var keyboardFixedControlsStack: UIStackView?
     private weak var keyboardBrandButton: UIButton?
     private var keyboardCategoryButtons: [String: UIButton] = [:]
     private weak var broadcastPickerView: RPSystemBroadcastPickerView?
@@ -198,7 +199,7 @@ final class KeyboardViewController: UIInputViewController {
                         guard self.sharedSettingsTimer != nil else { return }
                         let commandsChanged = commands != self.lastSharedCommands
                         if commandsChanged { self.lastSharedCommands = commands }
-                        let normalizedHeight = 296
+                        let normalizedHeight = 225
                         let heightChanged = CGFloat(normalizedHeight) != self.keyboardHeight
                         let adminLevelChanged = normalizedLevel != self.adminLevel
                         if adminLevelChanged { self.adminLevel = normalizedLevel }
@@ -407,7 +408,7 @@ final class KeyboardViewController: UIInputViewController {
     private func applySavedKeyboardHeight() {
         // Keep one stable extension height across every category. The middle
         // content scrolls; only the body region changes when tabs are switched.
-        keyboardHeight = 296
+        keyboardHeight = 225
 
         recordKeyboardBuildDiagnostic("height: apply=\(keyboardHeight) existingConstraint=\(keyboardHeightConstraint != nil)")
         if let constraint = keyboardHeightConstraint {
@@ -808,6 +809,10 @@ final class KeyboardViewController: UIInputViewController {
                 existingStack.removeArrangedSubview(child)
                 child.removeFromSuperview()
             }
+            if let fixed = keyboardFixedControlsStack {
+                fixed.arrangedSubviews.forEach { fixed.removeArrangedSubview($0); $0.removeFromSuperview() }
+                buildFixedKeyboardControls(in: fixed)
+            }
             buildKeyboardContent(in: existingStack, bodyScroll: existingBodyScroll)
             return
         }
@@ -816,6 +821,7 @@ final class KeyboardViewController: UIInputViewController {
         keyboardBrandButton = nil
         keyboardContentStack = nil
         keyboardBodyScroll = nil
+        keyboardFixedControlsStack = nil
         recordKeyboardBuildDiagnostic("build: removing old root views")
         view.subviews.forEach {
             $0.removeFromSuperview()
@@ -902,7 +908,7 @@ final class KeyboardViewController: UIInputViewController {
         // UIStackView fills arranged subviews horizontally by default.
         // Attach the scroll view before constraining its content guides.
         tabsScroll.heightAnchor.constraint(
-            equalToConstant: 29
+            equalToConstant: 24
         ).isActive = true
         rootStack.addArrangedSubview(tabsScroll)
 
@@ -1011,6 +1017,14 @@ final class KeyboardViewController: UIInputViewController {
             tabs.addArrangedSubview(button)
         }
 
+        let fixedControls = UIStackView()
+        fixedControls.axis = .vertical
+        fixedControls.spacing = 1
+        fixedControls.translatesAutoresizingMaskIntoConstraints = false
+        rootStack.addArrangedSubview(fixedControls)
+        keyboardFixedControlsStack = fixedControls
+        buildFixedKeyboardControls(in: fixedControls)
+
         let bodyScroll = UIScrollView()
         bodyScroll.showsVerticalScrollIndicator = true
         bodyScroll.showsHorizontalScrollIndicator = false
@@ -1018,29 +1032,6 @@ final class KeyboardViewController: UIInputViewController {
         bodyScroll.delaysContentTouches = false
         bodyScroll.translatesAutoresizingMaskIntoConstraints = false
         rootStack.addArrangedSubview(bodyScroll)
-
-        // Fixed bottom typing row: it is outside bodyScroll, so it cannot
-        // disappear while the category content is scrolled.
-        let bottom = UIStackView()
-        bottom.axis = .horizontal
-        bottom.spacing = 5
-        bottom.distribution = .fillEqually
-        bottom.heightAnchor.constraint(equalToConstant: 34).isActive = true
-        for (key, width) in [("123", 42.0), ("space", 150.0), (".", 30.0), ("↵", 42.0)] {
-            let title = key == "space" ? "Space" : key
-            let button = makeKey(title, special: true) { [weak self] in
-                self?.handle(key)
-            }
-            button.widthAnchor.constraint(greaterThanOrEqualToConstant: width * 0.85).isActive = true
-            button.heightAnchor.constraint(equalToConstant: 34).isActive = true
-            button.layer.cornerRadius = 9
-            button.layer.borderWidth = 1.8
-            button.layer.borderColor = (isHolidayTheme
-                ? UIColor(red: 0.92, green: 0.76, blue: 0.38, alpha: 0.98)
-                : UIColor(red: 0.07, green: 0.81, blue: 1.0, alpha: 0.95)).cgColor
-            bottom.addArrangedSubview(button)
-        }
-        rootStack.addArrangedSubview(bottom)
 
         let systemControlsClearance = UIView()
         systemControlsClearance.translatesAutoresizingMaskIntoConstraints = false
@@ -1066,6 +1057,69 @@ final class KeyboardViewController: UIInputViewController {
         keyboardBodyScroll = bodyScroll
         keyboardContentStack = stack
         buildKeyboardContent(in: stack, bodyScroll: bodyScroll)
+    }
+
+    private func buildFixedKeyboardControls(in fixed: UIStackView) {
+        let showsTyping = ["commands", "admin", "punishment", "famwar"].contains(selectedCategory) || smartMode
+        guard showsTyping else { return }
+        if ["admin", "punishment", "famwar"].contains(selectedCategory) && !smartMode {
+            let fieldsRow = UIStackView()
+            fieldsRow.axis = .horizontal
+            fieldsRow.spacing = 4
+            fieldsRow.distribution = .fillEqually
+            fieldsRow.heightAnchor.constraint(equalToConstant: 21).isActive = true
+            for (key, title) in [("id", "ID"), ("time", "Time")] {
+                let value = quickValues[key] ?? ""
+                let shownValue = value.isEmpty ? " " : value
+                let fieldButton = makeKey("[\(title): \(shownValue)]", special: activeQuickField == key) { [weak self] in
+                    guard let self else { return }
+                    self.activeQuickField = self.activeQuickField == key ? "" : key
+                    self.smartMode = false
+                    self.buildKeyboard()
+                }
+                fieldButton.titleLabel?.font = .systemFont(ofSize: 9, weight: .bold)
+                fieldButton.titleLabel?.adjustsFontSizeToFitWidth = true
+                fieldButton.titleLabel?.minimumScaleFactor = 0.6
+                fieldButton.heightAnchor.constraint(equalToConstant: 21).isActive = true
+                fieldsRow.addArrangedSubview(fieldButton)
+            }
+            fixed.addArrangedSubview(fieldsRow)
+        }
+        let rows = isNumbers ? numbers : letters
+        for keys in rows {
+            let row = UIStackView()
+            row.axis = .horizontal
+            row.spacing = 2
+            row.distribution = .fillEqually
+            row.heightAnchor.constraint(equalToConstant: 22).isActive = true
+            for key in keys {
+                let shown = isNumbers ? key : key.uppercased()
+                let button = makeKey(shown, special: ["⇧", "⌫"].contains(key)) { [weak self] in
+                    self?.handle(key)
+                }
+                button.titleLabel?.font = .systemFont(ofSize: 11, weight: .semibold)
+                row.addArrangedSubview(button)
+            }
+            fixed.addArrangedSubview(row)
+        }
+        let bottom = UIStackView()
+        bottom.axis = .horizontal
+        bottom.spacing = 4
+        bottom.distribution = .fillEqually
+        bottom.heightAnchor.constraint(equalToConstant: 22).isActive = true
+        for key in ["123", "space", ".", "↵"] {
+            let title = key == "space" ? "Space" : key
+            let button = makeKey(title, special: true) { [weak self] in self?.handle(key) }
+            button.titleLabel?.font = .systemFont(ofSize: 9, weight: .bold)
+            button.heightAnchor.constraint(equalToConstant: 22).isActive = true
+            button.layer.cornerRadius = 7
+            button.layer.borderWidth = 1.4
+            button.layer.borderColor = (isHolidayTheme
+                ? UIColor(red: 0.92, green: 0.76, blue: 0.38, alpha: 0.98)
+                : UIColor(red: 0.07, green: 0.81, blue: 1.0, alpha: 0.95)).cgColor
+            bottom.addArrangedSubview(button)
+        }
+        fixed.addArrangedSubview(bottom)
     }
 
     private func buildKeyboardContent(in stack: UIStackView, bodyScroll: UIScrollView) {
@@ -1276,32 +1330,6 @@ final class KeyboardViewController: UIInputViewController {
             return
         }
 
-        // Admin, Punishment and Fam-War keep a normal typing keyboard and expose ID/Time quick fields.
-        let usesQuickFields = ["admin", "punishment", "famwar"].contains(selectedCategory)
-        if usesQuickFields && !smartMode {
-            let fieldsRow = UIStackView()
-            fieldsRow.axis = .horizontal
-            fieldsRow.spacing = 5
-            fieldsRow.distribution = .fillEqually
-            fieldsRow.heightAnchor.constraint(equalToConstant: 27).isActive = true
-            for (key, title) in [("id", "ID"), ("time", "Time")] {
-                let value = quickValues[key] ?? ""
-                let shownValue = value.isEmpty ? " " : value
-                let fieldButton = makeKey("[\(title): \(shownValue)]", special: activeQuickField == key) { [weak self] in
-                    guard let self else { return }
-                    self.activeQuickField = self.activeQuickField == key ? "" : key
-                    self.smartMode = false
-                    self.buildKeyboard()
-                }
-                fieldButton.titleLabel?.font = .systemFont(ofSize: 10, weight: .bold)
-                fieldButton.titleLabel?.adjustsFontSizeToFitWidth = true
-                fieldButton.titleLabel?.minimumScaleFactor = 0.65
-                fieldButton.heightAnchor.constraint(equalToConstant: 27).isActive = true
-                fieldsRow.addArrangedSubview(fieldButton)
-            }
-            stack.addArrangedSubview(fieldsRow)
-        }
-
         // The outer bodyScroll already provides vertical scrolling. Keep the
         // command grid directly in its content stack to avoid nested scroll views
         // with competing fixed-height constraints during category changes.
@@ -1433,38 +1461,6 @@ final class KeyboardViewController: UIInputViewController {
             stack.addArrangedSubview(actions)
         }
 
-        // Ordinary, Admin, Punishment and Fam-War retain full typing keys.
-        if ["commands", "admin", "punishment", "famwar"].contains(selectedCategory) || smartMode {
-        let rows = isNumbers ? numbers : letters
-
-        for keys in rows {
-            let row = UIStackView()
-            row.axis = .horizontal
-            row.spacing = 3
-            row.distribution = .fillEqually
-
-            let keyRowHeight: CGFloat = 48
-            row.heightAnchor.constraint(
-                equalToConstant: keyRowHeight
-            ).isActive = true
-
-            for key in keys {
-                let shown = isNumbers ? key : (key.uppercased())
-
-                row.addArrangedSubview(
-                    makeKey(
-                        shown,
-                        special: ["⇧", "⌫"].contains(key)
-                    ) { [weak self] in
-                        self?.handle(key)
-                    }
-                )
-            }
-
-            stack.addArrangedSubview(row)
-        }
-
-        }
         recordKeyboardBuildDiagnostic("build: complete category=\(selectedCategory) level=\(adminLevel)")
     }
 

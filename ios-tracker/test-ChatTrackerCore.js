@@ -7,8 +7,14 @@ assert.deepEqual(parsed, {
   time: "18:28:04", nickname: "Ivan_Ivanov", id: "523",
   text: "Здравствуйте! Помогите, пожалуйста."
 }, "the game's timestamp + red nickname/ID + yellow text structure is parsed");
-assert.equal(core.parseReportText("[18:28] Player_Two[524] Обычное сообщение без репорта"), null,
-  "ordinary chat without the required color evidence is not authorized by the live OCR path");
+const ordinaryLine = core.parseReportText("[18:28] Player_Two[524] Обычное сообщение без репорта");
+assert.ok(ordinaryLine, "ordinary message can match text structure but still needs color evidence");
+assert.equal(core.passesColorGate(0.00, 0.00), false,
+  "ordinary white/other-color chat is rejected by the color gate");
+assert.equal(core.passesColorGate(0.31, 0.00), false,
+  "a red nickname without yellow body text is rejected");
+assert.equal(core.passesColorGate(0.31, 0.22), true,
+  "a structurally valid report with red nickname and yellow text passes the preliminary gate");
 assert.equal(core.parseReportText("[18:28:04] Player_Two[525]"), null,
   "a report line without body text is rejected");
 assert.equal(core.parseReportText("Player_Two[526]: обычная реплика"), null,

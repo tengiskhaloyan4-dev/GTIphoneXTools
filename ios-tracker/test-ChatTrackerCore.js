@@ -21,7 +21,7 @@ assert.equal(core.buildGetInfoAnswerCommand("625", wrongId), "", "mismatched ID 
 
 const redPunishment = core.classifyGetInfoPunishment({
   reportId: "625", responseId: "625", responseDetected: true,
-  responseConfidence: 0.99, redFraction: 0.22, redText: "Jail 30 minutes",
+  responseConfidence: 0.99, redFraction: 0.22, redText: "Jail   30   minutes",
   redTextConfidence: 0.91
 });
 assert.equal(redPunishment.status, "punishment", "recognized red text is the punishment");

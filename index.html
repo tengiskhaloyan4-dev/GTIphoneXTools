@@ -2385,6 +2385,57 @@ function openTool(id){
 }
 
 
+function renderScreenRecordings(container){
+ const panel=document.createElement('div');panel.className='keyboard-guide';panel.style.marginTop='0';
+ const status=document.createElement('p');status.style.cssText='font-size:12px;line-height:1.5;margin:0 0 12px;color:#d6e8f5';status.textContent='Проверяем состояние видеозаписи…';panel.appendChild(status);
+ const refresh=document.createElement('button');refresh.className='primary';refresh.style.marginBottom='12px';refresh.textContent='↻ Обновить записи';panel.appendChild(refresh);
+ const list=document.createElement('div');panel.appendChild(list);
+ async function load(){
+  refresh.disabled=true;refresh.textContent='Проверяем…';
+  const native=window.Capacitor?.Plugins?.SharedCommands;
+  if(!native||typeof native.getBroadcastStatus!=='function'){
+   status.textContent='Не удалось подключиться к системной записи. Проверь установленную IPA с ReplayKit Extension.';
+   list.innerHTML='';refresh.disabled=false;refresh.textContent='↻ Обновить записи';return;
+  }
+  try{
+   const result=await native.getBroadcastStatus();
+   const recordingStatus=String(result.recordingStatus||'waiting');
+   const error=String(result.recordingLastError||'');
+   if(recordingStatus==='failed')status.textContent='Ошибка записи: '+(error||'iOS не смогла сохранить видео.');
+   else if(result.videoRecordingEnabled&&recordingStatus==='recording')status.textContent='● Идёт реальная запись экрана. Останови трансляцию через системный индикатор iPhone — после завершения файл появится ниже.';
+   else if(result.videoRecordingEnabled)status.textContent='Запись ожидает запуска трансляции ReplayKit. Подтверди «GT Screen Tracker» в системном окне iOS.';
+   else if(recordingStatus==='saved')status.textContent='✓ Последняя видеозапись успешно сохранена.';
+   else status.textContent='Видеозапись выключена.';
+   list.innerHTML='';
+   const recordings=Array.isArray(result.recordings)?result.recordings:[];
+   if(!recordings.length){
+    const empty=document.createElement('p');empty.style.cssText='font-size:12px;color:#a99bb8;padding:12px 2px';empty.textContent='Сохранённых видео пока нет. Видео появится здесь после остановки трансляции и успешного завершения файла.';list.appendChild(empty);
+   }else{
+    recordings.forEach(item=>{
+     const fileName=String(item.fileName||'Запись.mp4');
+     const row=document.createElement('div');row.className='command-item';row.style.cssText='display:block;margin:10px 0;padding:13px';
+     const title=document.createElement('strong');title.style.cssText='display:block;font-size:13px;overflow-wrap:anywhere';title.textContent=fileName;row.appendChild(title);
+     const meta=document.createElement('p');meta.style.cssText='font-size:11px;color:#bdb1c9;margin:7px 0 10px';
+     const date=Number(item.createdAt)>0?new Date(Number(item.createdAt)*1000).toLocaleString('ru-RU'):'Дата неизвестна';
+     const duration=Math.max(0,Math.floor(Number(item.duration)||0));
+     const size=Math.max(0,Number(item.fileSize)||0);
+     meta.textContent=date+' · '+Math.floor(duration/60)+' мин '+(duration%60)+' сек · '+(size/1048576).toFixed(1)+' МБ'+(Number(item.frameCount)>0?' · кадров: '+Number(item.frameCount):'');
+     row.appendChild(meta);
+     const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px';
+     const share=document.createElement('button');share.className='primary';share.style.cssText='flex:1;padding:10px';share.textContent='Поделиться / сохранить';
+     share.onclick=async()=>{try{await native.shareRecording({fileName});}catch(e){showMessage('Не удалось открыть видео: '+(e?.message||'ошибка'));}};
+     const remove=document.createElement('button');remove.className='command-delete';remove.textContent='×';remove.setAttribute('aria-label','Удалить запись');
+     remove.onclick=async()=>{if(!confirm('Удалить видеозапись «'+fileName+'»?'))return;try{await native.deleteRecording({fileName});await load();}catch(e){showMessage('Не удалось удалить запись: '+(e?.message||'ошибка'));}};
+     actions.append(share,remove);row.appendChild(actions);list.appendChild(row);
+    });
+   }
+  }catch(e){status.textContent='Не удалось прочитать список записей: '+(e?.message||'ошибка');list.innerHTML='';}
+  refresh.disabled=false;refresh.textContent='↻ Обновить записи';
+ }
+ refresh.onclick=load;container.appendChild(panel);load();
+}
+
+
 function renderJsonImportPanel(container,kind){
  const panel=document.createElement('div');panel.className='keyboard-guide';panel.style.marginTop='14px';
  const title=document.createElement('strong');title.textContent=kind==='replies'?'📄 Импорт быстрых ответов':'📍 Импорт координат телепорта';panel.appendChild(title);

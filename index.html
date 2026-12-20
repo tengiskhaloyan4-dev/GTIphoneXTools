@@ -1874,7 +1874,7 @@ body.gti-training-active{overscroll-behavior:none}
  <button class="nav-btn" onclick="navigate('settings',this)"><span class="nav-icon">⚙</span>Настройки</button>
 </nav>
 
-<div id="gtiOnboardingControls" class="gti-onboarding-controls" hidden><span>Знакомство с GTIphoneXTools</span><button type="button" onclick="gtiAskSkipOnboarding()">Пропустить обучение</button></div><div id="gtiSkipConfirm" class="gti-skip-confirm" hidden role="dialog" aria-modal="true" aria-labelledby="gtiSkipTitle"><div class="gti-skip-card"><h3 id="gtiSkipTitle">Точно хотите пропустить обучение?</h3><p>Вы пропустите важную информацию о разделах, кнопках и инструментах GTIphoneXTools. Без обучения вам будет сложнее разобраться в приложении.</p><div><button type="button" onclick="gtiConfirmSkip()">Пропустить</button><button type="button" class="continue" onclick="gtiCancelSkip()">Продолжить обучение</button></div></div></div><div id="chatTrackerWidget" class="chat-tracker-widget" aria-live="polite"></div><div id="gtiAssistantBubble" class="gti-assistant-bubble" aria-live="polite"><strong>GTI Assistant</strong><span id="gtiAssistantBubbleText"></span></div><div class="modal-bg" id="modal" onclick="if(event.target===this)closeModal()">
+<div id="gtiSkipConfirm" class="gti-skip-confirm" hidden role="dialog" aria-modal="true" aria-labelledby="gtiSkipTitle"><div class="gti-skip-card"><h3 id="gtiSkipTitle">Точно хотите пропустить обучение?</h3><p>Вы пропустите важную информацию о разделах, кнопках и инструментах GTIphoneXTools. Без обучения вам будет сложнее разобраться в приложении.</p><div><button type="button" onclick="gtiConfirmSkip()">Пропустить</button><button type="button" class="continue" onclick="gtiCancelSkip()">Продолжить обучение</button></div></div></div><div id="chatTrackerWidget" class="chat-tracker-widget" aria-live="polite"></div><div id="gtiAssistantBubble" class="gti-assistant-bubble" aria-live="polite"><strong>GTI Assistant</strong><span id="gtiAssistantBubbleText"></span></div><div class="modal-bg" id="modal" onclick="if(event.target===this)closeModal()">
  <div class="modal"><h3>GTIphonexTools</h3><p id="modalText"></p><button onclick="closeModal()">Понятно</button></div>
 </div>
 
@@ -3348,7 +3348,7 @@ const gtiPreviousTrainingVersion=localStorage.getItem('gtiAssistantGuideVersion'
 document.removeEventListener('DOMContentLoaded',init);
 localStorage.setItem('gtiAssistantGuideVersion',GUIDE_VERSION);
 init();
-const GTI_TRAINING_VERSION='2.2.0';
+const GTI_TRAINING_VERSION='2.3.0';
 let gtiTrainingActive=false,gtiTrainingIndex=0,gtiTrainingInternal=false,gtiTrainingClickAllowed=false,gtiTrainingTarget=null,gtiTrainingBeforeIds=[],gtiTrainingDemoId=null,gtiTrainingScrollY=0;
 const gtiTrainingSteps=[
  {screen:'home',title:'Добро пожаловать',voiceId:1,text:'Я проведу тебя по приложению. Во время урока переходы между разделами и прокрутка заблокированы. Нажимай только на подсвеченные элементы.',manual:true},

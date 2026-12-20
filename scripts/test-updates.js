@@ -13,20 +13,21 @@ const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const manifestPath = path.join(root, "update-manifest.json");
 
-assert.match(html, /window\.GTI_APP_BUILD\s*=\s*(?:window\.GTI_APP_BUILD\s*\|\|\s*)?\{/,
-  "index.html must contain the build/version marker used by release-update.js");
+assert.ok(html.includes("</head>"), "index.html must have a closing head tag for build marker insertion");
 
 const build = 42;
 const expectedVersion = rel.versionFor(build, pkg);
 assert.equal(expectedVersion, "1.0.42");
 
-// Version stamping must update the existing marker and remain idempotent.
+// Version stamping must insert a missing marker, update it, and remain idempotent.
 const stamped = rel.stampHtml(html, build);
-assert.match(stamped, /window\.GTI_APP_BUILD = \{ version: "1\.0\.42", build: 42 \};/);
+assert.match(stamped, /window\\.GTI_APP_BUILD = \\{ version: "1\\.0\\.42", build: 42 \\};/);
 const restamped = rel.stampHtml(stamped, 43);
 assert.equal((restamped.match(/build: 43/g) || []).length, 1);
 const inserted = rel.stampHtml("<html><head></head><body></body></html>", 1);
-assert.match(inserted, /<script id="gti-app-build">[\\s\\S]*window\\.GTI_APP_BUILD = \\{ version: "1\\.0\\.1", build: 1 \\};[\\s\\S]*<\\/script>/);
+assert.ok(inserted.includes('<script id="gti-app-build">'));
+assert.ok(inserted.includes('window.GTI_APP_BUILD = { version: "1.0.1", build: 1 };'));
+assert.ok(inserted.includes("</script>"));
 assert.throws(() => rel.stampHtml("<html></html>", 1), /head closing tag/);
 
 // A release manifest must describe the exact IPA bytes and provide a stable URL.

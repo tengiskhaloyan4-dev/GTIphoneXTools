@@ -16,6 +16,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var adminActionSeen = Set<String>()
     private var punishmentLookupBaselineReady = false
     private var punishmentLookupBaselineReports: [String: String] = [:]
+    private var punishmentQuestionStability: [String: (text: String, hits: Int, stableSince: TimeInterval)] = [:]
     private var frameCount = 0
     private var lastVideoFrameAt: TimeInterval = 0
     private var assetWriter: AVAssetWriter?
@@ -66,6 +67,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         adminActionSeen = []
         punishmentLookupBaselineReady = false
         punishmentLookupBaselineReports = [:]
+        punishmentQuestionStability = [:]
         frameCount = 0
         lastVideoFrameAt = 0
         guard let defaults = sharedDefaults() else { return }
@@ -309,7 +311,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             detectAdminActions(observations, defaults: defaults, capturedAt: now)
             if !punishmentLookupBaselineReady { rememberPunishmentLookupBaseline(observations) }
             detectColorValidatedReports(observations, pixelBuffer: pixelBuffer, defaults: defaults, capturedAt: now)
-            detectPunishmentLookup(observations, defaults: defaults, capturedAt: now)
+            detectPunishmentLookup(observations, defaults: defaults, capturedAt: now, pixelBuffer: pixelBuffer)
             if !text.isEmpty { punishmentLookupBaselineReady = true }
             if !text.isEmpty && text != lastRecognizedText {
                 let latest = [[
@@ -546,15 +548,15 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
 
     private func rememberPunishmentLookupBaseline(_ observations: [VNRecognizedTextObservation]) {
-        let pattern = #"^\s*\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+([\p{L}\p{N}_.-]{1,32})\[(\d{1,12})\]\s+(.{1,500}?)\s*$"#
+        let pattern = #"^\s*(?:\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s+)?([\p{L}\p{N}_.-]{1,32})\[(\d{1,12})\]\s*[:：]?\s*(.{1,500}?)\s*$"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return }
         for observation in observations {
             guard let line = observation.topCandidates(1).first?.string else { continue }
             let range = NSRange(line.startIndex..<line.endIndex, in: line)
             guard let match = regex.firstMatch(in: line, range: range),
-                  let nickRange = Range(match.range(at: 2), in: line),
-                  let idRange = Range(match.range(at: 3), in: line),
-                  let bodyRange = Range(match.range(at: 4), in: line) else { continue }
+                  let nickRange = Range(match.range(at: 1), in: line),
+                  let idRange = Range(match.range(at: 2), in: line),
+                  let bodyRange = Range(match.range(at: 3), in: line) else { continue }
             let id = String(line[idRange])
             let nickname = String(line[nickRange]).lowercased()
             let body = String(line[bodyRange]).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -622,11 +624,43 @@ final class SampleHandler: RPBroadcastSampleHandler {
         return (true, punishment, duration)
     }
 
-    private func detectPunishmentLookup(_ observations: [VNRecognizedTextObservation], defaults: UserDefaults, capturedAt: TimeInterval) {
+    private func detectPunishmentLookup(_ observations: [VNRecognizedTextObservation], defaults: UserDefaults, capturedAt: TimeInterval, pixelBuffer: CVPixelBuffer) {
         var queue = defaults.array(forKey: "gtiPunishmentLookupQueue") as? [[String: Any]] ?? []
-        guard !queue.isEmpty else { return }
+        let questionPattern = #"^\s*(?:\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s+)?([\p{L}\p{N}_.-]{1,32})\[(\d{1,12})\]\s*[:：]\s*(.{3,500}?)\s*$"#
+        if punishmentLookupBaselineReady, let regex = try? NSRegularExpression(pattern: questionPattern) {
+            for observation in observations {
+                guard let candidate = observation.topCandidates(1).first else { continue }
+                let line = candidate.string
+                let range = NSRange(line.startIndex..<line.endIndex, in: line)
+                guard let match = regex.firstMatch(in: line, range: range),
+                      let nickRange = Range(match.range(at: 1), in: line),
+                      let idRange = Range(match.range(at: 2), in: line),
+                      let bodyRange = Range(match.range(at: 3), in: line) else { continue }
+                let nickname = String(line[nickRange])
+                let id = String(line[idRange])
+                let body = String(line[bodyRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+                guard Int(id).map({ $0 > 0 }) == true, isPunishmentQuestion(body),
+                      let nickBox = try? candidate.boundingBox(for: nickRange),
+                      let bodyBox = try? candidate.boundingBox(for: bodyRange),
+                      let fractions = colorFractions(pixelBuffer: pixelBuffer, redRect: nickBox.boundingBox, yellowRect: bodyBox.boundingBox),
+                      fractions.red >= TrackerColorThresholds.minimumRedFraction,
+                      fractions.yellow >= TrackerColorThresholds.minimumYellowFraction else { continue }
+                let key = id + "|" + nickname.lowercased()
+                if let baselineBody = punishmentLookupBaselineReports[key], body.hasPrefix(baselineBody) || baselineBody.hasPrefix(body) { continue }
+                if let previous = punishmentQuestionStability[key], body == previous.text || body.hasPrefix(previous.text) || previous.text.hasPrefix(body) {
+                    let bestBody = body.count >= previous.text.count ? body : previous.text
+                    let hits = previous.hits + 1
+                    punishmentQuestionStability[key] = (bestBody, hits, previous.stableSince)
+                    guard hits >= 3, capturedAt - previous.stableSince >= 0.55 else { continue }
+                    let fingerprint = reportHash(id: id, nickname: nickname, text: bestBody)
+                    guard !queue.contains(where: { ($0["fingerprint"] as? String) == fingerprint }) else { continue }
+                    queue.append(["id": id, "nickname": nickname, "text": bestBody, "fingerprint": fingerprint, "stage": "step1", "createdAt": capturedAt, "punishment": "", "duration": ""])
+                } else {
+                    punishmentQuestionStability[key] = (body, 1, capturedAt)
+                }
+            }
+        }
         let text = observations.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
-        guard !text.isEmpty else { return }
         var changed = false
         for index in queue.indices {
             let baselineOCR = queue[index]["requestBaselineOCR"] as? String ?? ""
@@ -642,13 +676,12 @@ final class SampleHandler: RPBroadcastSampleHandler {
             queue[index]["infoObservedAt"] = capturedAt
             changed = true
         }
-        if changed {
-            defaults.set(queue, forKey: "gtiPunishmentLookupQueue")
+        if !queue.isEmpty && (changed || defaults.array(forKey: "gtiPunishmentLookupQueue")?.count != queue.count) {
+            defaults.set(Array(queue.suffix(20)), forKey: "gtiPunishmentLookupQueue")
             defaults.set(UUID().uuidString, forKey: "gtiPunishmentLookupVersion")
             defaults.synchronize()
         }
     }
-
     private func detectReports(in frameText: String, defaults: UserDefaults, capturedAt: TimeInterval, confidence: Double, lineConfidences: [Double]) {
         guard defaults.bool(forKey: "gtiTrackerEnabled") else { return }
         let sensitivity = defaults.string(forKey: "gtiTrackerSensitivity") ?? "high"

@@ -264,15 +264,30 @@ function classifyGetInfoPunishment(input, settings = {}) {
   const confidenceThreshold = Number(settings.confidenceThreshold ?? 0.45);
   const reportId = String(input?.reportId || "");
   const responseId = String(input?.responseId || "");
-  if (!reportId || !responseId || reportId !== responseId) {
-    return { status: "unmatched", punishment: "", reason: "id-mismatch" };
+  const responseDetected = input?.responseDetected === true;
+  const responseConfidence = Number(input?.responseConfidence ?? input?.confidence ?? 0);
+
+  // Absence of a confirmed OCR response is never evidence that the player has no punishment.
+  if (!responseDetected) {
+    return { status: "waiting", punishment: "", reason: "response-not-detected" };
   }
+  if (!reportId || !responseId || reportId !== responseId) {
+    return { status: "waiting", punishment: "", reason: "id-mismatch" };
+  }
+  if (!Number.isFinite(responseConfidence) || responseConfidence < confidenceThreshold) {
+    return { status: "waiting", punishment: "", reason: "response-ocr-low-confidence" };
+  }
+
   const redFraction = Number(input?.redFraction ?? 0);
-  const redDetected = input?.redDetected === true || (Number.isFinite(redFraction) && redFraction >= minimumRedFraction);
-  if (!redDetected) return { status: "none", punishment: "", reason: "no-red-region" };
+  const redDetected = input?.redDetected === true ||
+    (Number.isFinite(redFraction) && redFraction >= minimumRedFraction);
+  if (!redDetected) {
+    return { status: "none", punishment: "", reason: "confirmed-response-without-red-text" };
+  }
+
   const text = String(input?.redText || "").replace(/\\s+/g, " ").trim();
-  const confidence = Number(input?.confidence ?? 0);
-  if (!text || !Number.isFinite(confidence) || confidence < confidenceThreshold) {
+  const redTextConfidence = Number(input?.redTextConfidence ?? input?.confidence ?? 0);
+  if (!text || !Number.isFinite(redTextConfidence) || redTextConfidence < confidenceThreshold) {
     return { status: "manual", punishment: "", reason: "red-text-unreadable" };
   }
   return { status: "punishment", punishment: text, reason: "red-text-recognized" };
@@ -284,9 +299,7 @@ function buildGetInfoAnswerCommand(id, result) {
   if (result?.status === "punishment" && String(result.punishment || "").trim()) {
     return `/ans ${safeID} Приветствую, у вас ${String(result.punishment).replace(/\\s+/g, " ").trim()}`;
   }
-  if (result?.status === "manual" || result?.status === "unmatched") {
-    return `/ans ${safeID} Приветствую, у вас `;
-  }
+  if (result?.status === "manual") return `/ans ${safeID} Приветствую, у вас `;
   return "";
 }
 
@@ -302,6 +315,6 @@ if (typeof module !== "undefined" && module.exports) {
     parseReportText, parseReportTexts, isPunishmentInquiry, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport, adminSignature, parseAdminActionLine, createAdminActionState, decideAdminAction, pressApprovedAdminAction, ADMIN_ACTION_TEMPLATES,
     currentUnanswered, skipVisibleReport, confirmReportAnswer,
     localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
-    classifyOCRConfidence, TRACKER_COLOR_THRESHOLDS, passesColorGate
+    classifyOCRConfidence, TRACKER_COLOR_THRESHOLDS, passesColorGate, classifyGetInfoPunishment, buildGetInfoAnswerCommand
   };
 }

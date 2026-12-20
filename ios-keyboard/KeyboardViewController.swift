@@ -1143,8 +1143,9 @@ final class KeyboardViewController: UIInputViewController {
             row.spacing = 3
             row.distribution = .fillEqually
 
+            let keyRowHeight = CGFloat(min(max(keyboardHeight * 0.115, 18), 34))
             row.heightAnchor.constraint(
-                equalToConstant: 18
+                equalToConstant: keyRowHeight
             ).isActive = true
 
             for key in keys {

@@ -90,7 +90,8 @@ jobs:
           cp voice-lines.js www/voice-lines.js
           mkdir -p www/voice/Lines
           for i in $(seq 1 90); do clip=$(printf "%03d.mp3" "$i"); test -s "$clip"; cp "$clip" www/voice/Lines/; done
-          test "$(find www/voice/Lines -maxdepth 1 -name '*.mp3' | wc -l | tr -d ' ')" = 90
+          for i in $(seq 91 101); do clip=$(printf "%03d.mp3" "$i"); if [ -s "$clip" ]; then cp "$clip" www/voice/Lines/; fi; done
+          test "$(find www/voice/Lines -maxdepth 1 -name '*.mp3' | wc -l | tr -d ' ')" -ge 90
           cp chat-tracker.js www/chat-tracker.js
           cp chat-tracker.json www/chat-tracker.json
           mkdir -p www/ios-tracker

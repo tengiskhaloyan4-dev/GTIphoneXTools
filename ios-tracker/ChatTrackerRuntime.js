@@ -162,7 +162,9 @@
           }
         }
         const before=new Set(state.queue.map(item=>Core.reportFingerprint(item)));
-        for(const item of nativeQueue.filter(item=>item.status!=="answered")) {
+        // Only unanswered reports belong in the app's active queue.
+        // Re-importing skipped/closed entries here resurrected old reports after a refresh.
+        for(const item of nativeQueue.filter(item=>!item.status || item.status==="unanswered")) {
           const fingerprint=item?Core.reportFingerprint(item):"";
           if(item && !before.has(fingerprint)) {
             before.add(fingerprint);

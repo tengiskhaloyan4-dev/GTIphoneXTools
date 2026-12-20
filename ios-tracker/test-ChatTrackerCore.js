@@ -7,6 +7,7 @@ const adminCases = [
   ["<ADM> (1) Ivan_Ivanov[425]: /jail 26 30 DM", "Выдать наказание по форме админа", "/jail 26 30 DM | I.Ivanov"],
   ["<ADM> (2) Ivan_Ivanov[425]: /mute 26 60 Flood", "Выдать наказание по форме админа", "/mute 26 60 Flood | I.Ivanov"],
   ["<ADM> (3) Ivan_Ivanov[425]: /ban 26 1440 Cheats", "Выдать наказание по форме админа", "/ban 26 1440 Cheats | I.Ivanov"],
+  ["<ADM> (123) Ivan_Petrov_Sidorov[425]: /jail 26 1234567 LongReason", "Выдать наказание по форме админа", "/jail 26 1234567 LongReason | I.Petrov_Sidorov"],
   ["<ADM> (1) Ivan_Ivanov[425]: /unjail 26", "Снять наказание по форме админа", "/unjail 26"],
   ["<ADM> (1) Ivan_Ivanov[425]: /unmute 26", "Снять наказание по форме админа", "/unmute 26"],
   ["<ADM> (1) Ivan_Ivanov[425]: /unban Nikolai_Morozov", "Снять наказание по форме админа", "/unban Nikolai_Morozov"]

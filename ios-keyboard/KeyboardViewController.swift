@@ -305,10 +305,12 @@ final class KeyboardViewController: UIInputViewController {
             let videoEnabled = defaults.bool(forKey: "gtiVideoRecordingEnabled")
             let lastVideoFrameAt = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
             let videoLive = broadcastStatus == "broadcasting" && lastVideoFrameAt > 0 && now - lastVideoFrameAt < 8
-            let videoUIState = "\(videoEnabled)|\(videoLive)"
+            let recordingStatus = defaults.string(forKey: "gtiRecordingStatus") ?? "waiting"
+            let recordingError = defaults.string(forKey: "gtiRecordingLastError") ?? ""
+            let videoUIState = "\(videoEnabled)|\(videoLive)|\(recordingStatus)|\(recordingError)"
             if videoUIState != self.lastVideoRecordingUIState {
                 self.lastVideoRecordingUIState = videoUIState
-                self.updateVideoRecordingUI(enabled: videoEnabled, live: videoLive, recordingStatus: defaults.string(forKey: "gtiRecordingStatus") ?? "waiting", error: defaults.string(forKey: "gtiRecordingLastError") ?? "")
+                self.updateVideoRecordingUI(enabled: videoEnabled, live: videoLive, recordingStatus: recordingStatus, error: recordingError)
             }
         }
         RunLoop.main.add(timer, forMode: .common)

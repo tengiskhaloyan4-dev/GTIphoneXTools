@@ -2,59 +2,41 @@
 const assert = require("node:assert/strict");
 const core = require("./ChatTrackerCore");
 
-const parsed = core.parseReportText("[🟢 вы не ответили на репорт] : [Ivan_Ivanov] [523] : [Помогите!]");
-assert.deepEqual(parsed, { nickname: "Ivan_Ivanov", id: "523", text: "Помогите!" });
-assert.deepEqual(
-  core.parseReportText("Maks_Tita[142] : помогите"),
-  { nickname: "Maks_Tita", id: "142", text: "помогите" },
-  "Maks_Tita[142] : помогите must be detected immediately"
-);
-assert.deepEqual(
-  core.parseReportText("Ivan_Ivanov[512] : Помогите, пожалуйста! Меня убили без причины."),
-  { nickname: "Ivan_Ivanov", id: "512", text: "Помогите, пожалуйста! Меня убили без причины." },
-  "Grand Mobile report feed Nickname[ID] : text format must be detected"
-);
-assert.deepEqual(
-  core.parseReportText("обычный текст без ID\nPlayer_Two[524] : Застрял в текстурах"),
-  { nickname: "Player_Two", id: "524", text: "Застрял в текстурах" },
-  "OCR frames with multiple lines must parse a report line"
-);
-assert.deepEqual(
-  core.parseReportText("Ivan_Ivanov[512]\nПомогите, я застрял!"),
-  { nickname: "Ivan_Ivanov", id: "512", text: "Помогите, я застрял!" },
-  "OCR may split the player header and report body into adjacent lines"
-);
-assert.deepEqual(
-  core.parseReportText("Ivan_Ivanov[512] : …"),
-  { nickname: "Ivan_Ivanov", id: "512", text: "…" },
-  "a short but non-empty report body must not be discarded"
-);
-assert.deepEqual(
-  core.parseReportTexts("Ivan_Ivanov[255]: Помогите\ndjdgsusfaksb[256]: Нужна помощь\nPlayer-03[257]: Застрял\nXy.z[258]: !"),
-  [
-    { nickname: "Ivan_Ivanov", id: "255", text: "Помогите" },
-    { nickname: "djdgsusfaksb", id: "256", text: "Нужна помощь" },
-    { nickname: "Player-03", id: "257", text: "Застрял" },
-    { nickname: "Xy.z", id: "258", text: "!" }
-  ],
-  "all visible reports and varied nicknames must be detected in visual order"
-);
-assert.deepEqual(
-  core.parseReportTexts("Ivan_Ivanov[255]\nПомогите\ndjdgsusfaksb[256]\nНужна помощь").map(x => x.id),
-  ["255", "256"],
-  "multiple OCR-split report headers must be parsed"
-);
+const parsed = core.parseReportText("[18:28:04] Ivan_Ivanov[523] Здравствуйте! Помогите, пожалуйста.");
+assert.deepEqual(parsed, {
+  time: "18:28:04", nickname: "Ivan_Ivanov", id: "523",
+  text: "Здравствуйте! Помогите, пожалуйста."
+}, "the game's timestamp + red nickname/ID + yellow text structure is parsed");
+const ordinaryLine = core.parseReportText("[18:28] Player_Two[524] Обычное сообщение без репорта");
+assert.ok(ordinaryLine, "ordinary message can match text structure but still needs color evidence");
+assert.equal(core.passesColorGate(0.00, 0.00), false,
+  "ordinary white/other-color chat is rejected by the color gate");
+assert.equal(core.passesColorGate(0.31, 0.00), false,
+  "a red nickname without yellow body text is rejected");
+assert.equal(core.passesColorGate(0.31, 0.22), true,
+  "a structurally valid report with red nickname and yellow text passes the preliminary gate");
+assert.equal(core.parseReportText("[18:28:04] Player_Two[525]"), null,
+  "a report line without body text is rejected");
+assert.equal(core.parseReportText("Player_Two[526]: обычная реплика"), null,
+  "colon-based generic chat is rejected");
+assert.equal(core.parseReportText("[18:28:04] Fake_Player[0] тест"), null,
+  "zero player IDs are rejected");
+assert.equal(core.parseReportText("репорт 523: помогите"), null,
+  "a keyword without the game line structure is rejected");
 
-assert.equal(core.parseReportText("репорт 523: помогите"), null, "loose ID-only text must be rejected");
-assert.equal(core.parseReportText("Fake_Player[0] : тестовый репорт"), null, "zero player IDs must be rejected");
 assert.equal(core.enqueueReport([], { id: "0", nickname: "Fake_Player", text: "тест" }).added, false,
   "zero player IDs must never enter the unanswered queue");
 assert.equal(core.enqueueReport([], { id: "255", nickname: "djdgsusfaksb", text: "Помогите" }).added, true,
   "arbitrary valid player nicknames must enter the queue");
 assert.equal(core.enqueueReport([], { id: "256", nickname: "Player-03", text: "Помогите" }).added, true,
   "nicknames containing game separators must enter the queue");
-assert.equal(core.reportHash(parsed), core.reportHash({ ...parsed, text: "ПОМОГИТЕ!" }), "report hash normalizes case and punctuation");
+assert.equal(core.reportHash(parsed), core.reportHash({ ...parsed, text: parsed.text.toUpperCase() }), "report hash normalizes case and punctuation");
 assert.notEqual(core.reportHash(parsed), core.reportHash({ ...parsed, text: "Другая просьба" }));
+assert.equal(
+  core.reportHash({ id: " 523 ", nickname: "Иван_Ёж", text: "Ｐｏｍｏｇｉｔｅ！" }),
+  core.reportHash({ id: "523", nickname: "ИВАН_ЕЖ", text: "pomogite" }),
+  "fingerprints must use NFKC, Russian lowercase, ё-to-е and identical punctuation folding"
+);
 
 const first = { id: "523", nickname: "Ivan_Ivanov", text: "Помогите!", createdAt: 1000 };
 const second = { id: "524", nickname: "Player_Two", text: "Застрял", createdAt: 2000 };

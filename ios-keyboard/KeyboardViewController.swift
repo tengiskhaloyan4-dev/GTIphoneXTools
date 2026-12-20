@@ -66,10 +66,17 @@ final class KeyboardViewController: UIInputViewController {
     private var keyboardHeightConstraint: NSLayoutConstraint?
     private var sharedSettingsTimer: Timer?
     private var trackerRefreshWorkItem: DispatchWorkItem?
+    private var lastSeenSyncVersion: String?
+    private var lastSeenTrackerSyncVersion: String?
+    private var lastTrackerBroadcastLive = false
+    private var lastVideoRecordingUIState = ""
+    private let trackerStateQueue = DispatchQueue(label: "com.gtiphonextools.keyboard.tracker-state", qos: .userInitiated)
+    private let sharedSettingsQueue = DispatchQueue(label: "com.gtiphonextools.keyboard.shared-settings", qos: .utility)
     private var lastSyncDiagnostic = ""
     private var lastSharedCommands = ""
     private var lastTrackerReport = ""
     private var trackerReport: [String: Any]?
+    private var trackerActionsExpanded = false
     private weak var videoRecordingButton: UIButton?
     private weak var videoRecordingStatusLabel: UILabel?
     private weak var broadcastPickerView: RPSystemBroadcastPickerView?
@@ -121,154 +128,112 @@ final class KeyboardViewController: UIInputViewController {
         super.viewWillDisappear(animated)
         sharedSettingsTimer?.invalidate()
         sharedSettingsTimer = nil
+        trackerRefreshWorkItem?.cancel()
+        trackerRefreshWorkItem = nil
     }
 
     private func startSharedSettingsWatcher() {
         sharedSettingsTimer?.invalidate()
+        lastSeenSyncVersion = nil
+        lastSeenTrackerSyncVersion = nil
 
-        let timer = Timer(
-            timeInterval: 0.20,
-            repeats: true
-        ) { [weak self] _ in
+        let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
             guard let self else { return }
-
-            // Do not acknowledge a sync from an isolated defaults domain:
-            // the extension must first have a real shared App Group container.
-            let hasSharedContainer = FileManager.default.containerURL(
-                forSecurityApplicationGroupIdentifier: self.appGroup
-            ) != nil
-            let defaults = hasSharedContainer
-                ? UserDefaults(suiteName: self.appGroup)
-                : nil
-            guard hasSharedContainer, let defaults else {
-                self.logSyncDiagnostic(
-                    "App Group container unavailable: bundle=\(Bundle.main.bundleIdentifier ?? "unknown"), group=\(self.appGroup)"
-                )
+            guard FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: self.appGroup) != nil,
+                  let defaults = UserDefaults(suiteName: self.appGroup) else {
+                self.logSyncDiagnostic("App Group container unavailable: bundle=\(Bundle.main.bundleIdentifier ?? "unknown"), group=\(self.appGroup)")
                 return
             }
-            // Force this process to refresh its App Group snapshot before
-            // reading the report queue. The keyboard must follow the native
-            // ReplayKit queue directly instead of waiting for the app's WebView.
-            defaults.synchronize()
-            let commands = defaults.string(forKey: "commands") ?? ""
-            let height = defaults.integer(forKey: "keyboardHeight")
-            let storedLevel = defaults.integer(forKey: "adminLevel")
-            let normalizedLevel = min(max(storedLevel == 0 ? 1 : storedLevel, 1), 5)
-            let report = self.latestTrackerReportPayload(from: defaults)
+
+            // The main-thread timer reads only small state/version values. Payload
+            // parsing and queue filtering run on a serial utility queue.
+            let syncVersion = defaults.string(forKey: "syncVersion") ?? ""
+            if self.lastSeenSyncVersion != syncVersion {
+                self.lastSeenSyncVersion = syncVersion
+                self.sharedSettingsQueue.async { [weak self] in
+                    guard let self else { return }
+                    let commands = defaults.string(forKey: "commands") ?? ""
+                    let height = defaults.integer(forKey: "keyboardHeight")
+                    let storedLevel = defaults.integer(forKey: "adminLevel")
+                    let normalizedLevel = min(max(storedLevel == 0 ? 1 : storedLevel, 1), 5)
+                    let decodedCommands = commands.data(using: .utf8).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: [[String: Any]]] }
+                    var diagnosticsChanged = false
+                    if let decodedCommands, !syncVersion.isEmpty, defaults.string(forKey: "keyboardAckVersion") != syncVersion {
+                        defaults.set(decodedCommands.values.reduce(0) { $0 + $1.count }, forKey: "keyboardCommandsCount")
+                        defaults.set(syncVersion, forKey: "keyboardAckVersion")
+                        defaults.set(Date().timeIntervalSince1970, forKey: "keyboardLastReadAt")
+                        defaults.set(normalizedLevel, forKey: "keyboardLastReadLevel")
+                        diagnosticsChanged = true
+                    }
+                    let readStatus: String
+                    if commands.isEmpty { readStatus = "commands_missing" }
+                    else if decodedCommands == nil { readStatus = "commands_invalid_json" }
+                    else if syncVersion.isEmpty { readStatus = "sync_version_missing" }
+                    else if defaults.string(forKey: "keyboardAckVersion") == syncVersion { readStatus = "acknowledged" }
+                    else { readStatus = "payload_read_ack_pending" }
+                    let bundleIdentifier = Bundle.main.bundleIdentifier ?? ""
+                    if defaults.string(forKey: "keyboardBundleIdentifier") != bundleIdentifier { defaults.set(bundleIdentifier, forKey: "keyboardBundleIdentifier"); diagnosticsChanged = true }
+                    if defaults.string(forKey: "keyboardAppGroupIdentifier") != self.appGroup { defaults.set(self.appGroup, forKey: "keyboardAppGroupIdentifier"); diagnosticsChanged = true }
+                    if !defaults.bool(forKey: "keyboardContainerAvailable") { defaults.set(true, forKey: "keyboardContainerAvailable"); diagnosticsChanged = true }
+                    if defaults.string(forKey: "keyboardLastReadStatus") != readStatus { defaults.set(readStatus, forKey: "keyboardLastReadStatus"); diagnosticsChanged = true }
+                    if diagnosticsChanged { defaults.set(Date().timeIntervalSince1970, forKey: "keyboardDiagnosticsUpdatedAt") }
+                    DispatchQueue.main.async {
+                        guard self.sharedSettingsTimer != nil else { return }
+                        let commandsChanged = commands != self.lastSharedCommands
+                        if commandsChanged { self.lastSharedCommands = commands }
+                        let normalizedHeight = min(max(height == 0 ? 225 : height, 150), 300)
+                        let heightChanged = CGFloat(normalizedHeight) != self.keyboardHeight
+                        let adminLevelChanged = normalizedLevel != self.adminLevel
+                        if adminLevelChanged { self.adminLevel = normalizedLevel }
+                        if heightChanged { self.applySavedKeyboardHeight() }
+                        if commandsChanged || heightChanged || adminLevelChanged { self.buildKeyboard() }
+                        self.logSyncDiagnostic("Read stage=\(readStatus), bundle=\(bundleIdentifier), group=\(self.appGroup), commands=\(decodedCommands?.values.reduce(0) { $0 + $1.count } ?? 0)")
+                    }
+                }
+            }
+
             let trackerVersion = defaults.string(forKey: "trackerSyncVersion") ?? ""
-            let videoRecordingEnabled = defaults.bool(forKey: "gtiVideoRecordingEnabled")
+            let trackerEnabled = defaults.bool(forKey: "gtiTrackerEnabled")
             let broadcastStatus = defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting"
+            let lastFrameAt = defaults.double(forKey: "gtiBroadcastLastFrameAt")
+            let now = Date().timeIntervalSince1970
+            let trackerLive = trackerEnabled && broadcastStatus == "broadcasting" && lastFrameAt > 0 && now - lastFrameAt < 8
+            if self.lastSeenTrackerSyncVersion != trackerVersion || self.lastTrackerBroadcastLive != trackerLive {
+                self.lastSeenTrackerSyncVersion = trackerVersion
+                self.lastTrackerBroadcastLive = trackerLive
+                self.trackerStateQueue.async { [weak self] in
+                    guard let self else { return }
+                    let startedAt = defaults.double(forKey: "trackerStartedAt")
+                    let report = trackerLive ? self.latestTrackerReportPayload(from: defaults, startedAt: startedAt) : ""
+                    let decodedReport = self.decodeTrackerReport(report)
+                    if !trackerVersion.isEmpty && defaults.string(forKey: "keyboardTrackerAckVersion") != trackerVersion {
+                        defaults.set(trackerVersion, forKey: "keyboardTrackerAckVersion")
+                        defaults.set(now, forKey: "keyboardTrackerLastReadAt")
+                        defaults.set(decodedReport?["id"] as? String ?? "", forKey: "keyboardTrackerLastReadReportID")
+                    }
+                    DispatchQueue.main.async {
+                        guard self.sharedSettingsTimer != nil else { return }
+                        if report != self.lastTrackerReport {
+                            self.lastTrackerReport = report
+                            self.trackerReport = decodedReport
+                            self.trackerActionsExpanded = false
+                            if self.selectedCategory == "tracker" { self.scheduleTrackerKeyboardRefresh() }
+                        }
+                    }
+                }
+            }
+
+            let videoEnabled = defaults.bool(forKey: "gtiVideoRecordingEnabled")
             let lastVideoFrameAt = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
-            let isBroadcastLive = broadcastStatus == "broadcasting" &&
-                Date().timeIntervalSince1970 - lastVideoFrameAt < 8
-            self.updateVideoRecordingUI(enabled: videoRecordingEnabled, live: isBroadcastLive)
-            // Confirm to the host app that this keyboard extension read the
-            // latest shared payload and settings from the App Group.
-            let decodedCommands = commands.data(using: .utf8).flatMap {
-                try? JSONSerialization.jsonObject(with: $0) as? [String: [[String: Any]]]
-            }
-            let version = defaults.string(forKey: "syncVersion") ?? ""
-            var diagnosticsChanged = false
-            if let decodedCommands,
-               !version.isEmpty,
-               defaults.string(forKey: "keyboardAckVersion") != version {
-                // Acknowledge only after the extension has successfully
-                // decoded the exact shared command payload it will render.
-                let commandCount = decodedCommands.values.reduce(0) { $0 + $1.count }
-                defaults.set(commandCount, forKey: "keyboardCommandsCount")
-                defaults.set(version, forKey: "keyboardAckVersion")
-                defaults.set(Date().timeIntervalSince1970, forKey: "keyboardLastReadAt")
-                defaults.set(normalizedLevel, forKey: "keyboardLastReadLevel")
-                diagnosticsChanged = true
-            }
-            let readStatus: String
-            if commands.isEmpty {
-                readStatus = "commands_missing"
-            } else if decodedCommands == nil {
-                readStatus = "commands_invalid_json"
-            } else if version.isEmpty {
-                readStatus = "sync_version_missing"
-            } else if defaults.string(forKey: "keyboardAckVersion") == version {
-                readStatus = "acknowledged"
-            } else {
-                readStatus = "payload_read_ack_pending"
-            }
-            let bundleIdentifier = Bundle.main.bundleIdentifier ?? ""
-            if defaults.string(forKey: "keyboardBundleIdentifier") != bundleIdentifier {
-                defaults.set(bundleIdentifier, forKey: "keyboardBundleIdentifier")
-                diagnosticsChanged = true
-            }
-            if defaults.string(forKey: "keyboardAppGroupIdentifier") != self.appGroup {
-                defaults.set(self.appGroup, forKey: "keyboardAppGroupIdentifier")
-                diagnosticsChanged = true
-            }
-            if !defaults.bool(forKey: "keyboardContainerAvailable") {
-                defaults.set(true, forKey: "keyboardContainerAvailable")
-                diagnosticsChanged = true
-            }
-            if defaults.string(forKey: "keyboardLastReadStatus") != readStatus {
-                defaults.set(readStatus, forKey: "keyboardLastReadStatus")
-                diagnosticsChanged = true
-            }
-            if diagnosticsChanged { defaults.synchronize() }
-            self.logSyncDiagnostic(
-                "Read stage=\(readStatus), bundle=\(bundleIdentifier), group=\(self.appGroup), commands=\(decodedCommands?.values.reduce(0) { $0 + $1.count } ?? 0)"
-            )
-
-            let reportChanged = report != self.lastTrackerReport
-
-            if reportChanged {
-                self.lastTrackerReport = report
-                self.trackerReport = self.decodeTrackerReport(report)
-            }
-
-            // Acknowledge only after this keyboard instance has read the
-            // current Tracker payload from the shared App Group.
-            if !trackerVersion.isEmpty,
-               defaults.string(forKey: "keyboardTrackerAckVersion") != trackerVersion {
-                defaults.set(trackerVersion, forKey: "keyboardTrackerAckVersion")
-                defaults.set(Date().timeIntervalSince1970, forKey: "keyboardTrackerLastReadAt")
-                defaults.set(self.trackerReport?["id"] as? String ?? "", forKey: "keyboardTrackerLastReadReportID")
-                defaults.synchronize()
-            }
-
-            let normalizedHeight = min(
-                max(height == 0 ? 225 : height, 150),
-                300
-            )
-
-            let heightChanged =
-                CGFloat(normalizedHeight) != self.keyboardHeight
-            let adminLevelChanged = normalizedLevel != self.adminLevel
-            if adminLevelChanged { self.adminLevel = normalizedLevel }
-
-            let commandsChanged = commands != self.lastSharedCommands
-
-            if commandsChanged {
-                self.lastSharedCommands = commands
-            }
-
-            if heightChanged {
-                self.applySavedKeyboardHeight()
-            }
-
-            if commandsChanged || heightChanged || adminLevelChanged {
-                self.buildKeyboard()
-            } else if reportChanged && self.selectedCategory == "tracker" {
-                // A report transition must not replace the input view in the middle
-                // of a key/button touch. Debounce the Tracker-only refresh until the
-                // current input event has fully completed.
-                self.scheduleTrackerKeyboardRefresh()
+            let videoLive = broadcastStatus == "broadcasting" && lastVideoFrameAt > 0 && now - lastVideoFrameAt < 8
+            let videoUIState = "\(videoEnabled)|\(videoLive)"
+            if videoUIState != self.lastVideoRecordingUIState {
+                self.lastVideoRecordingUIState = videoUIState
+                self.updateVideoRecordingUI(enabled: videoEnabled, live: videoLive)
             }
         }
-        // Common run-loop mode keeps synchronization active while the user
-        // interacts with the keyboard (default-mode timers can be deferred).
         RunLoop.main.add(timer, forMode: .common)
         sharedSettingsTimer = timer
-
-        // Keep lastTrackerReport unchanged here. On the first timer tick,
-        // a pre-existing App Group report must still count as a change so the
-        // keyboard rebuilds and reveals its Tracker reply buttons.
     }
 
     private func scheduleTrackerKeyboardRefresh() {
@@ -281,37 +246,25 @@ final class KeyboardViewController: UIInputViewController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
     }
 
-    private func latestTrackerReportPayload(from defaults: UserDefaults) -> String {
-        // The native ReplayKit queue is the source of truth. Derive the
-        // oldest unanswered report here so the keyboard doesn't depend on
-        // the app screen's slower WebView refresh cycle.
-        // Once the native queue key exists, it is authoritative even when empty.
-        // Falling back to trackerReport after every item was dismissed resurrected
-        // the stale report that the administrator had just rejected/skipped.
-        if defaults.object(forKey: "gtiTrackerNativeQueue") != nil {
-            let queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
-            let pending = queue
-                .filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }
-                .sorted {
-                    let leftSkipped = ($0["skippedAt"] as? Double ?? 0) > 0
-                    let rightSkipped = ($1["skippedAt"] as? Double ?? 0) > 0
-                    if leftSkipped != rightSkipped { return !leftSkipped }
-                    return ($0["createdAt"] as? Double ?? 0) < ($1["createdAt"] as? Double ?? 0)
-                }
-            if let next = pending.first,
-               let data = try? JSONSerialization.data(withJSONObject: next),
-               let json = String(data: data, encoding: .utf8) {
-                return json
-            }
-            return ""
+    private func latestTrackerReportPayload(from defaults: UserDefaults, startedAt: TimeInterval) -> String {
+        guard startedAt > 0, defaults.object(forKey: "gtiTrackerNativeQueue") != nil else { return "" }
+        let queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
+        let now = Date().timeIntervalSince1970
+        let handled = Set(
+            (defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? [])
+                .filter { now - ($0["timestamp"] as? Double ?? 0) < 30 * 24 * 60 * 60 }
+                .compactMap { $0["hash"] as? String }
+        )
+        let pending = queue.filter { item in
+            guard (item["status"] as? String ?? "unanswered") == "unanswered",
+                  (item["createdAt"] as? Double ?? 0) >= startedAt else { return false }
+            let fingerprint = trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "")
+            return !handled.contains(fingerprint)
         }
-
-        // Legacy fallback is used only before the native queue has been created.
-        let active = defaults.string(forKey: "gtiTrackerActiveReport") ?? ""
-        if !active.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return active
-        }
-        return defaults.string(forKey: "trackerReport") ?? ""
+        guard let next = pending.min(by: { ($0["createdAt"] as? Double ?? 0) < ($1["createdAt"] as? Double ?? 0) }),
+              let data = try? JSONSerialization.data(withJSONObject: next),
+              let json = String(data: data, encoding: .utf8) else { return "" }
+        return json
     }
 
     private func updateVideoRecordingUI(enabled: Bool, live: Bool) {
@@ -414,7 +367,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func trackerNormalize(_ value: String) -> String {
-        let compatible = value.precomposedStringWithCompatibilityMapping.lowercased().replacingOccurrences(of: "ё", with: "е")
+        let compatible = value.precomposedStringWithCompatibilityMapping.lowercased(with: Locale(identifier: "ru_RU")).replacingOccurrences(of: "ё", with: "е")
         let cleaned = compatible.replacingOccurrences(of: "[^\\p{L}\\p{N}_]+", with: " ", options: .regularExpression)
         return cleaned.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
     }
@@ -456,33 +409,34 @@ final class KeyboardViewController: UIInputViewController {
               let nickname = report["nickname"] as? String,
               let text = report["text"] as? String,
               let defaults = UserDefaults(suiteName: appGroup) else { return }
-        var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
-        let fingerprint = trackerFingerprint(id: id, nickname: nickname, text: text)
-        let now = Date().timeIntervalSince1970
-        var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
-        if !handled.contains(where: { ($0["hash"] as? String) == fingerprint }) {
-            handled.append(["hash": fingerprint, "timestamp": now])
-            let today = trackerTodayKey()
-            if defaults.string(forKey: "gtiTrackerAnsweredCountDate") != today {
-                defaults.set(today, forKey: "gtiTrackerAnsweredCountDate")
-                defaults.set(0, forKey: "gtiTrackerAnsweredCount")
+        trackerStateQueue.async { [weak self] in
+            guard let self else { return }
+            var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
+            let fingerprint = self.trackerFingerprint(id: id, nickname: nickname, text: text)
+            let now = Date().timeIntervalSince1970
+            var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
+            if !handled.contains(where: { ($0["hash"] as? String) == fingerprint }) {
+                handled.append(["hash": fingerprint, "timestamp": now])
+                let today = self.trackerTodayKey()
+                if defaults.string(forKey: "gtiTrackerAnsweredCountDate") != today {
+                    defaults.set(today, forKey: "gtiTrackerAnsweredCountDate")
+                    defaults.set(0, forKey: "gtiTrackerAnsweredCount")
+                }
+                defaults.set(defaults.integer(forKey: "gtiTrackerAnsweredCount") + 1, forKey: "gtiTrackerAnsweredCount")
             }
-            defaults.set(defaults.integer(forKey: "gtiTrackerAnsweredCount") + 1, forKey: "gtiTrackerAnsweredCount")
-        }
-        defaults.set(Array(handled.suffix(300)), forKey: "gtiTrackerHandledFingerprints")
-        for index in queue.indices {
-            let item = queue[index]
-            if trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "") == fingerprint {
-                queue[index]["status"] = "answered"
-                queue[index]["answeredAt"] = now
+            defaults.set(Array(handled.suffix(300)), forKey: "gtiTrackerHandledFingerprints")
+            for index in queue.indices {
+                let item = queue[index]
+                if self.trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "") == fingerprint {
+                    queue[index]["status"] = "answered"
+                    queue[index]["answeredAt"] = now
+                }
             }
+            defaults.set(queue, forKey: "gtiTrackerNativeQueue")
+            self.syncTrackerActiveReport(defaults, queue: queue)
+            defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
+            defaults.synchronize()
         }
-        defaults.set(queue, forKey: "gtiTrackerNativeQueue")
-        syncTrackerActiveReport(defaults, queue: queue)
-        defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
-        defaults.synchronize()
-        // Keep the previous snapshot until the watcher reads the next report (or empty state).
-        // This guarantees reportChanged becomes true and the visible card is rebuilt.
     }
 
     private func skipTrackerReport() {
@@ -491,29 +445,29 @@ final class KeyboardViewController: UIInputViewController {
               let nickname = report["nickname"] as? String,
               let text = report["text"] as? String,
               let defaults = UserDefaults(suiteName: appGroup) else { return }
-        var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
-        let fingerprint = trackerFingerprint(id: id, nickname: nickname, text: text)
-        let now = Date().timeIntervalSince1970
-        var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
-        handled = handled.filter { now - ($0["timestamp"] as? Double ?? 0) < 30 * 24 * 60 * 60 }
-        if !handled.contains(where: { ($0["hash"] as? String) == fingerprint }) {
-            handled.append(["hash": fingerprint, "timestamp": now])
-        }
-        defaults.set(Array(handled.suffix(300)), forKey: "gtiTrackerHandledFingerprints")
-        for index in queue.indices {
-            let item = queue[index]
-            if trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "") == fingerprint {
-                queue[index]["status"] = "skipped"
-                queue[index]["skippedAt"] = now
+        trackerStateQueue.async { [weak self] in
+            guard let self else { return }
+            var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
+            let fingerprint = self.trackerFingerprint(id: id, nickname: nickname, text: text)
+            let now = Date().timeIntervalSince1970
+            var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
+            handled = handled.filter { now - ($0["timestamp"] as? Double ?? 0) < 30 * 24 * 60 * 60 }
+            if !handled.contains(where: { ($0["hash"] as? String) == fingerprint }) {
+                handled.append(["hash": fingerprint, "timestamp": now])
             }
+            defaults.set(Array(handled.suffix(300)), forKey: "gtiTrackerHandledFingerprints")
+            for index in queue.indices {
+                let item = queue[index]
+                if self.trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "") == fingerprint {
+                    queue[index]["status"] = "skipped"
+                    queue[index]["skippedAt"] = now
+                }
+            }
+            defaults.set(queue, forKey: "gtiTrackerNativeQueue")
+            self.syncTrackerActiveReport(defaults, queue: queue)
+            defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
+            defaults.synchronize()
         }
-        defaults.set(queue, forKey: "gtiTrackerNativeQueue")
-        syncTrackerActiveReport(defaults, queue: queue)
-        defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
-        defaults.synchronize()
-        // Keep the previous snapshot until the watcher reads the next report (or empty state).
-        // This avoids replacing the input view inside the active key's touch callback
-        // while still guaranteeing the old card is removed on the next watcher tick.
     }
 
     private func trackerEventKey(_ report: [String: Any]) -> String {
@@ -522,22 +476,40 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func setTrackerReviewing(_ reviewing: Bool) {
-        guard let report = trackerReport, let defaults = UserDefaults(suiteName: appGroup) else { return }
-        let eventKey = trackerEventKey(report)
-        var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
-        let fingerprint = trackerFingerprint(id: report["id"] as? String ?? "", nickname: report["nickname"] as? String ?? "", text: report["text"] as? String ?? "")
-        for index in queue.indices {
-            let item = queue[index]
-            let itemFingerprint = trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "")
-            if itemFingerprint == fingerprint {
-                queue[index]["reviewing"] = reviewing
-                queue[index]["reviewingUpdatedAt"] = Date().timeIntervalSince1970
+        guard let report = trackerReport,
+              let defaults = UserDefaults(suiteName: appGroup) else { return }
+        trackerStateQueue.async { [weak self] in
+            guard let self else { return }
+            let eventKey = self.trackerEventKey(report)
+            var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
+            let fingerprint = self.trackerFingerprint(id: report["id"] as? String ?? "", nickname: report["nickname"] as? String ?? "", text: report["text"] as? String ?? "")
+            for index in queue.indices {
+                let item = queue[index]
+                let itemFingerprint = self.trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "")
+                if itemFingerprint == fingerprint {
+                    queue[index]["reviewing"] = reviewing
+                    queue[index]["reviewingUpdatedAt"] = Date().timeIntervalSince1970
+                }
             }
+            defaults.set(queue, forKey: "gtiTrackerNativeQueue")
+            defaults.set(reviewing ? eventKey : "", forKey: "gtiTrackerReviewingReportKey")
+            defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
+            defaults.synchronize()
         }
-        defaults.set(queue, forKey: "gtiTrackerNativeQueue")
-        defaults.set(reviewing ? eventKey : "", forKey: "gtiTrackerReviewingReportKey")
-        defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
-        defaults.synchronize()
+    }
+
+    private func insertTrackerCommand(_ template: String) {
+        guard let report = trackerReport,
+              let id = report["id"] as? String,
+              let nickname = report["nickname"] as? String,
+              let text = report["text"] as? String else { return }
+        let message = template
+            .replacingOccurrences(of: "{id}", with: id)
+            .replacingOccurrences(of: "{Nickname}", with: nickname)
+            .replacingOccurrences(of: "{Text}", with: text)
+        DispatchQueue.main.async { [weak self] in
+            self?.textDocumentProxy.insertText(message)
+        }
     }
 
     private func insertHelpPlayerMessage() {
@@ -546,19 +518,29 @@ final class KeyboardViewController: UIInputViewController {
               let nickname = report["nickname"] as? String,
               let text = report["text"] as? String,
               let defaults = UserDefaults(suiteName: appGroup) else { return }
-        let eventKey = trackerEventKey(report)
-        if defaults.string(forKey: "gtiTrackerHelpReportKey") != eventKey {
-            defaults.set(eventKey, forKey: "gtiTrackerHelpReportKey")
-            defaults.set(0, forKey: "gtiTrackerHelpStep")
+        trackerStateQueue.async { [weak self] in
+            guard let self else { return }
+            let eventKey = self.trackerEventKey(report)
+            if defaults.string(forKey: "gtiTrackerHelpReportKey") != eventKey {
+                defaults.set(eventKey, forKey: "gtiTrackerHelpReportKey")
+                defaults.set(0, forKey: "gtiTrackerHelpStep")
+            }
+            let step = defaults.integer(forKey: "gtiTrackerHelpStep") % 3
+            let message: String
+            switch step {
+            case 0:
+                message = "/ans \(id) Приветствую, передал ваш вопрос/жалобу, ожидайте."
+            case 1:
+                message = "/a [ATOOLS]: Нужна помощь!"
+            default:
+                message = "/a [ATOOLS]: \(nickname)[\(id)]: \(text)"
+            }
+            defaults.set((step + 1) % 3, forKey: "gtiTrackerHelpStep")
+            defaults.synchronize()
+            DispatchQueue.main.async { [weak self] in
+                self?.textDocumentProxy.insertText(message)
+            }
         }
-        if defaults.integer(forKey: "gtiTrackerHelpStep") == 0 {
-            textDocumentProxy.insertText("/a [ATOOLS]: Нужна помощь!")
-            defaults.set(1, forKey: "gtiTrackerHelpStep")
-        } else {
-            textDocumentProxy.insertText("/a [ATOOLS]: \(nickname)[\(id)]: \(text)")
-            defaults.set(0, forKey: "gtiTrackerHelpStep")
-        }
-        defaults.synchronize()
     }
 
     private func makeLargeTrackerButton(_ title: String, color: UIColor, action: @escaping () -> Void) -> UIButton {
@@ -647,6 +629,9 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func buildKeyboard() {
+        // A rebuilt keyboard may create a new video button; let the next cheap
+        // watcher tick apply the cached live/idle state to that new view.
+        lastVideoRecordingUIState = ""
         mapCoordinateLabel = nil
         mapInsertButton = nil
 
@@ -901,7 +886,7 @@ final class KeyboardViewController: UIInputViewController {
                 details.textColor = .white
                 details.font = .systemFont(ofSize: 11, weight: .semibold)
                 let reviewState = (report["reviewing"] as? Bool == true) ? "[✅ РАССМОТРЕНИЕ ОДОБРЕНО]" : "[🟢 НЕОТВЕЧЕННЫЙ РЕПОРТ]"
-                details.text = "\(reviewState)\n\(nickname) · ID: \(playerID)\n\(reportText)"
+                details.text = "[🟢 новый репорт]\n\(nickname)[\(playerID)]: \(reportText)"
                 details.translatesAutoresizingMaskIntoConstraints = false
                 card.addSubview(details)
                 NSLayoutConstraint.activate([
@@ -912,16 +897,37 @@ final class KeyboardViewController: UIInputViewController {
                 ])
                 card.heightAnchor.constraint(equalToConstant: 58).isActive = true
                 stack.addArrangedSubview(card)
-                stack.addArrangedSubview(makeLargeTrackerButton("✅ ОДОБРИТЬ РАССМОТРЕНИЕ", color: UIColor(red: 0.05, green: 0.78, blue: 0.35, alpha: 1)) { [weak self] in
+                stack.addArrangedSubview(makeLargeTrackerButton("ОДОБРИТЬ В РАССМОТРЕНИИ", color: UIColor(red: 0.05, green: 0.78, blue: 0.35, alpha: 1)) { [weak self] in
                     self?.setTrackerReviewing(true)
+                    self?.trackerActionsExpanded = true
+                    self?.scheduleTrackerKeyboardRefresh()
                 })
-                stack.addArrangedSubview(makeLargeTrackerButton("❌ ОТКАЗАТЬСЯ В РАССМОТРЕНИИ", color: UIColor(red: 0.92, green: 0.16, blue: 0.27, alpha: 1)) { [weak self] in
-                    self?.setTrackerReviewing(false)
+                stack.addArrangedSubview(makeLargeTrackerButton("ОТКАЗАТЬ В РАССМОТРЕНИИ", color: UIColor(red: 0.92, green: 0.16, blue: 0.27, alpha: 1)) { [weak self] in
                     self?.skipTrackerReport()
                 })
-                stack.addArrangedSubview(makeLargeTrackerButton("🛎️ ПОМОГИТЕ ИГРОКУ /A", color: UIColor(red: 0.08, green: 0.48, blue: 1, alpha: 1)) { [weak self] in
+                stack.addArrangedSubview(makeLargeTrackerButton("ПОМОГИТЕ ИГРОКУ", color: UIColor(red: 0.08, green: 0.48, blue: 1, alpha: 1)) { [weak self] in
                     self?.insertHelpPlayerMessage()
                 })
+                if trackerActionsExpanded {
+                    stack.addArrangedSubview(makeLargeTrackerButton("СЛЕДИТЬ ЗА ИГРОКОМ", color: UIColor.systemBlue) { [weak self] in
+                        self?.insertTrackerCommand("/sp \(playerID)")
+                    })
+                    stack.addArrangedSubview(makeLargeTrackerButton("ПРЕКРАТИТЬ СЛЕЖКУ", color: UIColor.systemBlue) { [weak self] in
+                        self?.insertTrackerCommand("/spoff \(playerID)")
+                    })
+                    for item in savedCommands() {
+                        let title = item["title"] as? String ?? item["name"] as? String ?? "Быстрый ответ"
+                        let command = item["command"] as? String ?? item["text"] as? String ?? ""
+                        if !command.isEmpty {
+                            stack.addArrangedSubview(makeLargeTrackerButton(title, color: UIColor(red: 0.10, green: 0.65, blue: 1, alpha: 1)) { [weak self] in
+                                self?.insertTrackerCommand(command)
+                            })
+                        }
+                    }
+                    stack.addArrangedSubview(makeLargeTrackerButton("ОТВЕТИЛ", color: UIColor.systemGreen) { [weak self] in
+                        self?.markTrackerReportAnswered()
+                    })
+                }
 
             } else {
                 let empty = UILabel()
@@ -985,8 +991,8 @@ final class KeyboardViewController: UIInputViewController {
             }
             stack.addArrangedSubview(trackerActionRow)
 
-            // Continue building the normal letter/number rows below so the
-            // Tracker tab remains a usable keyboard, not just a report panel.
+            // Tracker is a control-only surface: never append letter or number rows.
+            return
         }
 
         // The Ordinary tab is a clean typing layout: only the standard
@@ -1697,6 +1703,17 @@ final class KeyboardViewController: UIInputViewController {
     private func finishSmartCommand() {
         guard let template = smartCommand?["template"] as? String else {
             return
+        }
+
+        if selectedCategory == "famwar" {
+            let hasID = smartFields.contains { $0.key.lowercased() == "id" }
+            let hasTime = smartFields.contains { $0.key.lowercased() == "time" }
+            let id = smartValues.first { $0.key.lowercased() == "id" }?.value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let time = smartValues.first { $0.key.lowercased() == "time" }?.value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard hasID, hasTime, !id.isEmpty, !time.isEmpty else {
+                showKeyboardNotice("Для команды Fam-War заполни оба обязательных поля: ID и Time.")
+                return
+            }
         }
 
         var output = template

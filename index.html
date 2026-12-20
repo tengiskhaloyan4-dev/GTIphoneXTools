@@ -3257,30 +3257,30 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
   {id:'welcome',screen:'home',title:'Добро пожаловать',text:'Приветствую! Добро пожаловать в GTIphoneXTools. Я ваш голосовой помощник и буду сопровождать вас при знакомстве с приложением.',target:()=>document.querySelector('#home .tools-home-card'),voiceId:1},
   {id:'tools',screen:'tools',title:'Раздел инструментов',text:'Это раздел клавиатуры и инструментов. Здесь находятся команды администратора, быстрые ответы и другие полезные функции для работы в Grand Mobile.',target:()=>document.querySelector('#tools .tool-row[onclick*="commands"]'),voiceId:17},
   {id:'commands',screen:'detail',openCommands:true,title:'Обычные команды',text:'Чтобы добавить собственную команду, открой конструктор, введи текст команды, выбери нужную категорию и сохрани результат.',target:()=>document.querySelector('#detailContent .add-command'),voiceId:38},
-  {id:'create',screen:'detail',openCommands:true,openCreate:true,title:'Создание кнопки',text:'Открылось настоящее окно создания. Введи название своей кнопки в поле ниже.',target:()=>savedCommand?[...document.querySelectorAll('#detailContent .command-item-main')].at(-1):document.querySelector('#commandModalContent input')},
-  {id:'name',screen:'detail',keepModal:true,title:'Название кнопки',text:'Например, назови её «Убийство без причин». Можешь ввести своё название — оно будет отображаться на кнопке.',target:()=>savedCommand?[...document.querySelectorAll('#detailContent .command-item-main')].at(-1):document.querySelector('#commandModalContent input')},
-  {id:'template',screen:'detail',keepModal:true,title:'Шаблон команды',text:'Введи шаблон: /jail {id} {time} DM. /jail — команда заключения в тюрьму; {id} — ID игрока; {time} — время наказания. DM остаётся текстовой частью шаблона в конце команды.',target:()=>variablePhase===0?byId('gtiRepeatTrainingVarId'):byId('gtiRepeatTrainingVarTime'),variables:true},
-  {id:'save',screen:'detail',keepModal:true,title:'Сохранение кнопки',text:'Проверь название и шаблон, затем сам нажми «Сохранить кнопку». Сохранение и передача в клавиатуру выполняются существующей функцией приложения.',target:()=>savedCommand?[...document.querySelectorAll('#detailContent .command-item-main')].at(-1):[...document.querySelectorAll('#commandModalContent button')].find(b=>b.textContent.trim()==='Сохранить кнопку'),waitForSave:true},
+  {id:'create',screen:'detail',openCommands:true,openCreate:true,title:'Создание кнопки',text:'Открылось настоящее окно создания. Введи название своей кнопки в поле ниже.',voiceId:96,target:()=>savedCommand?[...document.querySelectorAll('#detailContent .command-item-main')].at(-1):document.querySelector('#commandModalContent input')},
+  {id:'name',screen:'detail',keepModal:true,title:'Название кнопки',text:'Например, назови её «Убийство без причин». Можешь ввести своё название — оно будет отображаться на кнопке.',voiceId:97,target:()=>savedCommand?[...document.querySelectorAll('#detailContent .command-item-main')].at(-1):document.querySelector('#commandModalContent input')},
+  {id:'template',screen:'detail',keepModal:true,title:'Шаблон команды',text:'Введи шаблон: /jail {id} {time} DM. /jail — команда заключения в тюрьму; {id} — ID игрока; {time} — время наказания. DM остаётся текстовой частью шаблона в конце команды.',target:()=>variablePhase===0?byId('gtiRepeatTrainingVarId'):byId('gtiRepeatTrainingVarTime'),variables:true,voiceId:91},
+  {id:'save',screen:'detail',keepModal:true,title:'Сохранение кнопки',text:'Проверь название и шаблон, затем сам нажми «Сохранить кнопку». Сохранение и передача в клавиатуру выполняются существующей функцией приложения.',voiceId:99,target:()=>savedCommand?[...document.querySelectorAll('#detailContent .command-item-main')].at(-1):[...document.querySelectorAll('#commandModalContent button')].find(b=>b.textContent.trim()==='Сохранить кнопку'),waitForSave:true},
   {id:'saved',screen:'detail',openCommands:true,title:'Кнопка сохранена',text:'Команда успешно сохранена. Теперь она должна появиться в выбранной категории клавиатуры.',target:()=>[...document.querySelectorAll('#detailContent .command-item-main')].at(-1),voiceId:41},
-  {id:'keyboard',screen:'detail',openCommands:true,title:'Как кнопка работает на клавиатуре',text:'Открой системную GTI Keyboard и выбери вкладку «Обычный». Нажми сохранённую кнопку. Клавиатура проверяет, есть ли уже сохранённые быстрые значения для переменных. Если значения {id} или {time} ещё не заданы, сверху появится подсказка «Введите id:» или «Введите time:». Введи значение буквенными или цифровыми клавишами и нажми «Далее», а для последнего поля — «Готово». После заполнения клавиатура подставит значения в шаблон и вставит собранную команду. Если значение уже сохранено в быстрых полях, клавиатура использует его без повторного ввода.',target:()=>document.querySelector('#detailContent [data-command-category="commands"] .command-item-main')},
+  {id:'keyboard',screen:'detail',openCommands:true,title:'Как кнопка работает на клавиатуре',text:'Открой системную GTI Keyboard и выбери вкладку «Обычный». Нажми сохранённую кнопку. Клавиатура проверяет, есть ли уже сохранённые быстрые значения для переменных. Если значения {id} или {time} ещё не заданы, сверху появится подсказка «Введите id:» или «Введите time:». Введи значение буквенными или цифровыми клавишами и нажми «Далее», а для последнего поля — «Готово». После заполнения клавиатура подставит значения в шаблон и вставит собранную команду. Если значение уже сохранено в быстрых полях, клавиатура использует его без повторного ввода.',voiceId:94,target:()=>document.querySelector('#detailContent [data-command-category="commands"] .command-item-main')},
   {id:'tracker',screen:'settings',title:'Включение Chat Tracker',text:'Нажми переключатель Chat Tracker. Если трансляция ещё не запущена, iPhone покажет системное окно — выбери GT Screen Tracker и подтверди трансляцию. После запуска вернись сюда: приложение покажет состояние распознавания. Если трансляция уже активна, переключатель включает или выключает распознавание.',target:()=>document.getElementById('chatTrackerSwitch'),voiceId:46,hint:'Переключатель Chat Tracker включает или выключает функцию.'},
-  {id:'language',screen:'settings',title:'Язык приложения',text:'Выбери нужный язык в списке и нажми «Сохранить». Изменение применится к интерфейсу приложения.',target:()=>document.querySelector('#commandModalContent select'),openLanguage:true,hint:'Язык можно изменить в любой момент в настройках.'},
-  {id:'profile',screen:'profile',title:'Профиль',text:'В профиле собраны сведения аккаунта, игровой ник, роль и VIP-статус.',target:()=>document.getElementById('profilePlayerNick')},
-  {id:'vip',screen:'promo',title:'VIP-раздел',text:'Здесь отображается VIP-статус и доступные возможности. Само обучение не меняет твой аккаунт или статус.',target:()=>document.getElementById('vipStatusCard')},
-  {id:'news',screen:'updates',title:'Новости и обновления',text:'В новостях публикуются изменения проекта и объявления. Проверка публикаций запускается отдельной кнопкой.',target:()=>document.querySelector('#updates button.primary')},
+  {id:'language',screen:'settings',title:'Язык приложения',text:'Выбери нужный язык в списке и нажми «Сохранить». Изменение применится к интерфейсу приложения.',voiceId:95,target:()=>document.querySelector('#commandModalContent select'),openLanguage:true,hint:'Язык можно изменить в любой момент в настройках.'},
+  {id:'profile',screen:'profile',title:'Профиль',text:'В профиле собраны сведения аккаунта, игровой ник, роль и VIP-статус.',voiceId:19,target:()=>document.getElementById('profilePlayerNick')},
+  {id:'vip',screen:'promo',title:'VIP-раздел',text:'Здесь отображается VIP-статус и доступные возможности. Само обучение не меняет твой аккаунт или статус.',voiceId:18,target:()=>document.getElementById('vipStatusCard')},
+  {id:'news',screen:'updates',title:'Новости и обновления',text:'В новостях публикуются изменения проекта и объявления. Проверка публикаций запускается отдельной кнопкой.',voiceId:21,target:()=>document.querySelector('#updates button.primary')},
   {id:'settings',screen:'settings',title:'Остальные настройки',text:'Вы открыли настройки GTIphoneXTools. Здесь можно управлять параметрами приложения и настраивать доступные инструменты.',target:()=>document.getElementById('adminLevelSelect'),voiceId:81},
-  {id:'done',screen:'home',title:'Обучение завершено',text:'Готово! Ты можешь открыть помощника снова из настроек. Автоматическое воспроизведение обучения остановлено.',target:()=>document.querySelector('#home .tools-home-card'),done:true}
+  {id:'done',screen:'home',title:'Обучение завершено',text:'Готово! Ты можешь открыть помощника снова из настроек. Автоматическое воспроизведение обучения остановлено.',voiceId:7,target:()=>document.querySelector('#home .tools-home-card'),done:true}
  ];
  let index=0,active=false,voice=null,token=0,variablePhase=0,saveBaseline=0,saveName='',saveTemplate='',savedCommand=false;
  const byId=id=>document.getElementById(id);
  function stopVoice(){token++;if(voice){voice.pause();voice.currentTime=0;voice=null}}
  function playVoice(step){
   stopVoice();
-  if(!step.voiceId)return;
+  if(!step.voiceId){byId('gtiRepeatTrainingHint').textContent=step.hint||'Для этого шага пока нет аудиозаписи. Прочитай текст и нажми «Далее», когда будешь готов.';return false;}
   const entry=Array.isArray(window.GTI_VOICE_LINES)?window.GTI_VOICE_LINES.find(x=>Number(x.id)===Number(step.voiceId)):null;
-  if(!entry?.filename)return;
+  if(!entry?.filename){byId('gtiRepeatTrainingHint').textContent=step.hint||'Для этого шага пока нет аудиозаписи. Прочитай текст и нажми «Далее», когда будешь готов.';return false;}
   const current=token;
-  try{const audio=new Audio('voice/Lines/'+entry.filename);voice=audio;audio.preload='auto';audio.volume=1;audio.onended=()=>{if(active&&current===token&&index<steps.length-1)next()};audio.onerror=()=>{if(current===token)voice=null};const p=audio.play();if(p?.catch)p.catch(()=>{if(current===token)voice=null})}catch(_){voice=null}
+  try{const audio=new Audio('voice/Lines/'+entry.filename);voice=audio;audio.preload='auto';audio.volume=1;audio.onended=()=>{if(active&&current===token&&index<steps.length-1)next()};audio.onerror=()=>{if(current===token){voice=null;byId('gtiRepeatTrainingHint').textContent='Аудиозапись пока недоступна. Прочитай текст и нажми «Далее», когда будешь готов.'}};const p=audio.play();if(p?.catch)p.catch(()=>{if(current===token){voice=null;byId('gtiRepeatTrainingHint').textContent='Аудиозапись пока недоступна. Прочитай текст и нажми «Далее», когда будешь готов.'}})}catch(_){voice=null;byId('gtiRepeatTrainingHint').textContent='Аудиозапись пока недоступна. Прочитай текст и нажми «Далее», когда будешь готов.'}return true;
  }
  function removeSpotlight(){document.querySelectorAll('.gti-training-spotlight').forEach(el=>el.classList.remove('gti-training-spotlight'));shade.hidden=true}
  function placeSpotlight(target){
@@ -3336,9 +3336,9 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
   byId('gtiRepeatTrainingProgress').style.width=((index+1)/steps.length*100)+'%';
   panel.hidden=false;
   requestAnimationFrame(()=>placeSpotlight(step.target?.()));
-  if(step.variables)setVarPhase(variablePhase);
-  if(step.done){stopVoice();return}
-  playVoice(step);
+  if(step.variables){setVarPhase(variablePhase);playVoice({voiceId:variablePhase===0?92:93})}
+  else if(step.done){stopVoice();return}
+  else playVoice(step);
  }
  function next(){
   if(!active)return;
@@ -3348,8 +3348,8 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
   if(step.id==='name'&&!document.querySelector('#commandModalContent input')?.value.trim()){byId('gtiRepeatTrainingHint').textContent='Введи название кнопки в поле выше. Например: «Убийство без причин». Никаких оценок — просто попробуй ещё раз.';return}
   if(step.id==='template'){
    const value=document.querySelector('#commandModalContent textarea')?.value.trim()||'';
-   if(!value){byId('gtiRepeatTrainingHint').textContent='Введи шаблон команды. Пример: /jail {id} {time} DM';return}
-   if(!value.includes('{id}')||!value.includes('{time}')){byId('gtiRepeatTrainingHint').textContent='В шаблоне должны быть обе переменные: {id} и {time}. Попробуй добавить недостающую.';return}
+   if(!value){byId('gtiRepeatTrainingHint').textContent='Введи шаблон команды. Пример: /jail {id} {time} DM';playVoice({voiceId:100});return}
+   if(!value.includes('{id}')||!value.includes('{time}')){byId('gtiRepeatTrainingHint').textContent='В шаблоне должны быть обе переменные: {id} и {time}. Попробуй добавить недостающую.';playVoice({voiceId:100});return}
   }
   if(step.waitForSave&&!savedCommand){byId('gtiRepeatTrainingHint').textContent='Сначала нажми «Сохранить кнопку» в окне создания.';return}
   if(step.openLanguage&&document.getElementById('commandModal')?.classList.contains('show'))window.closeCommandModal?.();
@@ -3374,7 +3374,7 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
  byId('gtiTrainingStart').addEventListener('click',start);
  byId('gtiRepeatTrainingBack').addEventListener('click',back);
  byId('gtiRepeatTrainingNext').addEventListener('click',next);
- byId('gtiRepeatTrainingSkip').addEventListener('click',()=>{byId('gtiTrainingSkipConfirm').hidden=false;byId('gtiTrainingSkipConfirm').classList.add('show')});
+ byId('gtiRepeatTrainingSkip').addEventListener('click',()=>{byId('gtiTrainingSkipConfirm').hidden=false;byId('gtiTrainingSkipConfirm').classList.add('show');playVoice({voiceId:101})});
  byId('gtiTrainingContinue').addEventListener('click',()=>{byId('gtiTrainingSkipConfirm').hidden=true;byId('gtiTrainingSkipConfirm').classList.remove('show')});
  byId('gtiTrainingSkip').addEventListener('click',()=>{byId('gtiTrainingSkipConfirm').hidden=true;byId('gtiTrainingSkipConfirm').classList.remove('show');finish()});
  document.addEventListener('click',event=>{
@@ -3402,7 +3402,7 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
    const items=window.getCustomCommands?.('commands')||[];
    const saved=items.find(item=>item.name===saveName&&item.template===saveTemplate);
    if(saved&&items.length>saveBaseline){savedCommand=true;stopVoice();index++;variablePhase=0;render()}
-   else{byId('gtiRepeatTrainingText').textContent='Кнопка пока не сохранена. Проверь название и шаблон, затем попробуй ещё раз.';byId('gtiRepeatTrainingHint').textContent='Если поле пустое, приложение покажет подсказку. Данные не удаляются.'}
+   else{byId('gtiRepeatTrainingText').textContent='Кнопка пока не сохранена. Проверь название и шаблон, затем попробуй ещё раз.';byId('gtiRepeatTrainingHint').textContent='Если поле пустое, приложение покажет подсказку. Данные не удаляются.';playVoice({voiceId:100})}
   },180);
  },true);
  window.addEventListener('pagehide',()=>{stopVoice();active=false;window.__gtiRepeatTrainingActive=false});

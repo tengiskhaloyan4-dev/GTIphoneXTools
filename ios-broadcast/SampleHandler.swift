@@ -372,7 +372,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     private func parseAdminActionLine(_ rawLine: String) -> (admLevel: Int, adminNickname: String, adminID: String, commandName: String, command: String, buttonTitle: String, fingerprint: String)? {
         let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
-        let pattern = #"^<ADM>\s+\((\d{1,2})\)\s+([A-Za-z][A-Za-z0-9]*(?:_[A-Za-z][A-Za-z0-9]*)+)\[(\d{1,12})\]:\s+/(jail|mute|ban|unjail|unmute|unban)(?:\s+(.+))?$"#
+        let pattern = #"^<ADM>\s+\((\d+)\)\s+([A-Za-z][A-Za-z0-9]*(?:_[A-Za-z][A-Za-z0-9]*)+)\[(\d{1,12})\]:\s+/(jail|mute|ban|unjail|unmute|unban)(?:\s+(.+))?$"#
         guard let regex = try? NSRegularExpression(pattern: pattern),
               let match = regex.firstMatch(in: line, range: NSRange(line.startIndex..<line.endIndex, in: line)),
               let levelRange = Range(match.range(at: 1), in: line),
@@ -390,7 +390,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         let args = match.range(at: 5).location == NSNotFound ? "" : (Range(match.range(at: 5), in: line).map { String(line[$0]).trimmingCharacters(in: .whitespacesAndNewlines) } ?? "")
         let command: String
         if ["jail", "mute", "ban"].contains(commandName) {
-            let argsPattern = #"^(\d{1,12})\s+(\d{1,6})\s+(.+)$"#
+            let argsPattern = #"^(\d{1,12})\s+(\d+)\s+(.+)$"#
             guard let argsRegex = try? NSRegularExpression(pattern: argsPattern),
                   let argsMatch = argsRegex.firstMatch(in: args, range: NSRange(args.startIndex..<args.endIndex, in: args)),
                   let idRange = Range(argsMatch.range(at: 1), in: args),

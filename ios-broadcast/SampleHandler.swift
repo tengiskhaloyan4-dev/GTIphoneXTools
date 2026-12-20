@@ -15,6 +15,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var adminActionBaselineReady = false
     private var adminActionSeen = Set<String>()
     private var punishmentLookupBaselineReady = false
+    private var punishmentLookupBaselineReports: [String: String] = [:]
     private var frameCount = 0
     private var lastVideoFrameAt: TimeInterval = 0
     private var assetWriter: AVAssetWriter?
@@ -64,6 +65,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         adminActionBaselineReady = false
         adminActionSeen = []
         punishmentLookupBaselineReady = false
+        punishmentLookupBaselineReports = [:]
         frameCount = 0
         lastVideoFrameAt = 0
         guard let defaults = sharedDefaults() else { return }
@@ -305,6 +307,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             defaults.set(averageConfidence, forKey: "gtiBroadcastLatestOCRConfidence")
             defaults.set("", forKey: "gtiBroadcastLastError")
             detectAdminActions(observations, defaults: defaults, capturedAt: now)
+            if !punishmentLookupBaselineReady { rememberPunishmentLookupBaseline(observations) }
             detectColorValidatedReports(observations, pixelBuffer: pixelBuffer, defaults: defaults, capturedAt: now)
             detectPunishmentLookup(observations, defaults: defaults, capturedAt: now)
             if !text.isEmpty { punishmentLookupBaselineReady = true }
@@ -542,6 +545,22 @@ final class SampleHandler: RPBroadcastSampleHandler {
     }
 
 
+    private func rememberPunishmentLookupBaseline(_ observations: [VNRecognizedTextObservation]) {
+        let pattern = #"^\s*\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+([\p{L}\p{N}_.-]{1,32})\[(\d{1,12})\]\s+(.{1,500}?)\s*$"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return }
+        for observation in observations {
+            guard let line = observation.topCandidates(1).first?.string else { continue }
+            let range = NSRange(line.startIndex..<line.endIndex, in: line)
+            guard let match = regex.firstMatch(in: line, range: range),
+                  let nickRange = Range(match.range(at: 2), in: line),
+                  let idRange = Range(match.range(at: 3), in: line),
+                  let bodyRange = Range(match.range(at: 4), in: line) else { continue }
+            let id = String(line[idRange])
+            let nickname = String(line[nickRange]).lowercased()
+            let body = String(line[bodyRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+            punishmentLookupBaselineReports[id + "|" + nickname] = body
+        }
+    }
     private func normalizePunishmentQuestion(_ value: String) -> String {
         return value.precomposedStringWithCompatibilityMapping
             .lowercased(with: Locale(identifier: "ru_RU"))
@@ -846,6 +865,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
             guard isPunishmentQuestion(body) else { continue }
             let id = report["id"] as? String ?? ""
             let nickname = report["nickname"] as? String ?? ""
+            let baselineKey = id + "|" + nickname.lowercased()
+            if let baselineBody = punishmentLookupBaselineReports[baselineKey], body.hasPrefix(baselineBody) || baselineBody.hasPrefix(body) { continue }
             let fingerprint = reportHash(id: id, nickname: nickname, text: body)
             guard !lookupQueue.contains(where: { ($0["fingerprint"] as? String) == fingerprint }) else { continue }
             lookupQueue.append([

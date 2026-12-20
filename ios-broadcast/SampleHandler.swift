@@ -442,7 +442,6 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 queueChanged = true
                 continue
             }
-            let identity = reportIdentity(id: id, nickname: nickname)
             // A handled fingerprint suppresses only this exact report.
             // Suppressing by player identity would hide every later report from that player.
             guard !handled.contains(where: { ($0["hash"] as? String) == hash }),

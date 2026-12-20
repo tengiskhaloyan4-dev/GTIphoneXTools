@@ -3227,6 +3227,8 @@ body.keyboard-open #gtiWinterFrame{display:none}
 body.gti-repeat-training-active #commandModal{z-index:10005!important}
 body.gti-repeat-training-active #modal{z-index:10006!important}
 body.gti-repeat-training-active .command-modal{max-height:70vh;overflow-y:auto}
+body.gti-training-practice #gtiRepeatTraining{top:calc(42px + env(safe-area-inset-top));bottom:auto;max-height:18vh;overflow-y:auto}
+body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow-y:auto}
 </style>
 <div id="gtiTrainingShade" hidden aria-hidden="true"><i class="top"></i><i class="left"></i><i class="right"></i><i class="bottom"></i></div>
 <div id="gtiTrainingConfirm" class="command-modal-bg" hidden>
@@ -3315,6 +3317,7 @@ body.gti-repeat-training-active .command-modal{max-height:70vh;overflow-y:auto}
  function render(){
   if(!active)return;
   const step=steps[index];stopVoice();removeSpotlight();
+  document.body.classList.toggle('gti-training-practice',!!step&&['create','name','template','save'].includes(step.id));
   if(!step){finish();return}
   if(step.screen!=='detail'||step.openCommands)setScreen(step);
   if(step.openLanguage&&!document.getElementById('commandModal')?.classList.contains('show')){if(typeof window.openLanguagePicker==='function')window.openLanguagePicker()}
@@ -3359,7 +3362,7 @@ body.gti-repeat-training-active .command-modal{max-height:70vh;overflow-y:auto}
   index--;variablePhase=0;render();
  }
  function finish(){
-  stopVoice();active=false;window.__gtiRepeatTrainingActive=false;document.body.classList.remove('gti-repeat-training-active');removeSpotlight();panel.hidden=true;
+  stopVoice();active=false;window.__gtiRepeatTrainingActive=false;document.body.classList.remove('gti-repeat-training-active','gti-training-practice');removeSpotlight();panel.hidden=true;
   if(typeof window.navigate==='function'){window.__gtiTrainingNavigating=true;window.navigate('home');window.__gtiTrainingNavigating=false}
  }
  function start(){

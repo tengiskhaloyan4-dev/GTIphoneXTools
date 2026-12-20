@@ -3,6 +3,9 @@ const assert = require("node:assert/strict");
 const core = require("./ChatTrackerCore");
 
 assert.equal(core.isSystemPrompt("Репортов нет"), true);
+assert.equal(core.isNoReportStatus("Репортов нет"), true);
+assert.equal(core.isNoReportStatus("Нет активных репортов"), true);
+assert.equal(core.isNoReportStatus("Новый репорт"), false);
 assert.equal(core.isSystemPrompt("Нет активных репортов"), true);
 assert.equal(core.isSystemPrompt("Укажите ник в формате maksim[262]"), true);
 assert.equal(core.parseReportText("maksim [262]"), null);

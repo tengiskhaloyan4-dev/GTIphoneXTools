@@ -629,9 +629,11 @@ final class SampleHandler: RPBroadcastSampleHandler {
         guard !text.isEmpty else { return }
         var changed = false
         for index in queue.indices {
+            let baselineOCR = queue[index]["requestBaselineOCR"] as? String ?? ""
             guard (queue[index]["stage"] as? String) == "waiting",
                   let id = queue[index]["id"] as? String,
                   capturedAt >= (queue[index]["requestedAt"] as? Double ?? 0),
+                  text != baselineOCR,
                   let parsed = parsePunishmentInfo(text, expectedID: id) else { continue }
             queue[index]["stage"] = "ready"
             queue[index]["hasPunishment"] = parsed.hasPunishment

@@ -434,6 +434,7 @@ final class KeyboardViewController: UIInputViewController {
         updateVideoRecordingUI(
             enabled: enabled,
             live: live,
+            broadcastActive: ["starting", "broadcasting", "paused"].contains(status),
             recordingStatus: defaults.string(forKey: "gtiRecordingStatus") ?? "starting",
             error: defaults.string(forKey: "gtiRecordingLastError") ?? ""
         )

@@ -133,7 +133,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         handled = handled.filter { now - ($0["timestamp"] as? Double ?? 0) < 30 * 24 * 60 * 60 }
         let wasAlreadyHandled = handled.contains(where: { ($0["hash"] as? String) == fingerprint })
         if !wasAlreadyHandled {
-            var entry: [String: Any] = ["hash": fingerprint, "timestamp": now]
+            let entry: [String: Any] = ["hash": fingerprint, "timestamp": now]
             // Store only the exact report fingerprint. Player identity is not a
             // permanent handled key: the same player may submit a new report later.
             handled.append(entry)

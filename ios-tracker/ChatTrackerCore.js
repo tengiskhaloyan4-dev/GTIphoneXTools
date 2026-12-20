@@ -198,8 +198,45 @@ function classifyOCRConfidence(fields, sensitivity = "high") {
   return { accepted: valid && hasFields, threshold, reason: !hasFields ? "missing-fields" : valid ? "accepted" : "low-confidence" };
 }
 
+
+function adminSignature(nickname) {
+  const parts = String(nickname || "").split("_");
+  if (parts.length < 2 || parts.some(part => !/^[A-Za-z][A-Za-z0-9]*$/.test(part))) return null;
+  return parts[0][0].toUpperCase() + "." + parts.slice(1).join("_");
+}
+function parseAdminActionLine(input) {
+  const line = String(input || "");
+  const match = line.match(/^<ADM>\s+\((\d+)\)\s+([A-Za-z][A-Za-z0-9]*(?:_[A-Za-z][A-Za-z0-9]*)+)\[(\d{1,12})\]:\s+\/(jail|mute|ban|unjail|unmute|unban)(?:\s+(.+))?\s*$/);
+  if (!match) return null;
+  const admLevel = Number(match[1]), adminNickname = match[2], adminID = match[3];
+  const commandName = match[4].toLowerCase(), args = String(match[5] || "").trim();
+  if (!Number.isInteger(admLevel) || admLevel < 0 || Number(adminID) <= 0) return null;
+  const signature = adminSignature(adminNickname);
+  if (!signature) return null;
+  let command;
+  if (["jail", "mute", "ban"].includes(commandName)) {
+    const parts = args.match(/^(\d{1,12})\s+(\d+)\s+(.+)$/);
+    if (!parts || Number(parts[1]) <= 0 || Number(parts[2]) <= 0) return null;
+    const reason = parts[3].trim();
+    if (!/^[A-Za-z][A-Za-z0-9 ,.!?'_-]*$/.test(reason)) return null;
+    command = `/${commandName} ${parts[1]} ${parts[2]} ${reason} | ${signature}`;
+  } else if (["unjail", "unmute"].includes(commandName)) {
+    if (!/^\d{1,12}$/.test(args) || Number(args) <= 0) return null;
+    command = `/${commandName} ${args}`;
+  } else {
+    if (!/^[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z][A-Za-z0-9]*)+$/.test(args)) return null;
+    command = `/unban ${args}`;
+  }
+  return {
+    admLevel, adminNickname, adminID, commandName, command,
+    buttonTitle: ["jail", "mute", "ban"].includes(commandName)
+      ? "Выдать наказание по форме админа"
+      : "Снять наказание по форме админа"
+  };
+}
+
 if (typeof window !== "undefined") window.ChatTrackerCore = {
-  parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport,
+  parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport, adminSignature, parseAdminActionLine,
   currentUnanswered, skipVisibleReport, confirmReportAnswer,
   localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
   classifyOCRConfidence, TRACKER_COLOR_THRESHOLDS, passesColorGate
@@ -207,7 +244,7 @@ if (typeof window !== "undefined") window.ChatTrackerCore = {
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport,
+    parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport, adminSignature, parseAdminActionLine,
     currentUnanswered, skipVisibleReport, confirmReportAnswer,
     localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
     classifyOCRConfidence, TRACKER_COLOR_THRESHOLDS, passesColorGate

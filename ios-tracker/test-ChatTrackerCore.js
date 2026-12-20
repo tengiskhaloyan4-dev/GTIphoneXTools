@@ -2,6 +2,42 @@
 const assert = require("node:assert/strict");
 const core = require("./ChatTrackerCore");
 
+
+const adminCases = [
+  ["<ADM> (1) Ivan_Ivanov[425]: /jail 26 30 DM", "Выдать наказание по форме админа", "/jail 26 30 DM | I.Ivanov"],
+  ["<ADM> (2) Ivan_Ivanov[425]: /mute 26 60 Flood", "Выдать наказание по форме админа", "/mute 26 60 Flood | I.Ivanov"],
+  ["<ADM> (3) Ivan_Ivanov[425]: /ban 26 1440 Cheats", "Выдать наказание по форме админа", "/ban 26 1440 Cheats | I.Ivanov"],
+  ["<ADM> (123) Ivan_Petrov_Sidorov[425]: /jail 26 1234567 LongReason", "Выдать наказание по форме админа", "/jail 26 1234567 LongReason | I.Petrov_Sidorov"],
+  ["<ADM> (1) Ivan_Ivanov[425]: /unjail 26", "Снять наказание по форме админа", "/unjail 26"],
+  ["<ADM> (1) Ivan_Ivanov[425]: /unmute 26", "Снять наказание по форме админа", "/unmute 26"],
+  ["<ADM> (1) Ivan_Ivanov[425]: /unban Nikolai_Morozov", "Снять наказание по форме админа", "/unban Nikolai_Morozov"]
+];
+for (const [line, button, command] of adminCases) {
+  const parsed = core.parseAdminActionLine(line);
+  assert.ok(parsed, "valid admin command parses: " + line);
+  assert.equal(parsed.buttonTitle, button);
+  assert.equal(parsed.command, command);
+}
+assert.equal(core.adminSignature("Ivan_Ivanov"), "I.Ivanov");
+assert.equal(core.adminSignature("Ivan_Petrov_Sidorov"), "I.Petrov_Sidorov",
+  "multi-part surnames remain intact after the first-name initial");
+const invalidAdminLines = [
+  "<ADM> (1) Ivan_Ivanov[425]: /jail 30 DM",             // missing target ID
+  "<ADM> (1) Ivan_Ivanov[425]: /jail 26 30 нарушение",   // Cyrillic reason
+  "ordinary chat <ADM> (1) Ivan_Ivanov[425]: /jail 26 30 DM",
+  "<ADM> (1) Ivan_Ivanov[425]: /unjail 26 extra",        // extra argument
+  "<ADM> (1) Ivan_Ivanov[425]: /unmute",                 // incomplete
+  "<ADM> (1) Ivan_Ivanov[425]: /unban Nikolai",          // missing surname
+  "<ADM> (1) Ivan_Ivanov[425]: /ban 26 0 Cheats",        // invalid time
+  "<ADM> (1) Ivan_Ivanov[425]: /mute 26 30",             // missing reason
+  "<ADM> (1) Ivan_Ivanov[425]: /jail 26 30 DM trailing >",
+  "<ADM> (1) IvanIvanov[425]: /jail 26 30 DM",           // nickname not Name_Surname
+  "<ADM> (1) Ivan_Ivanov[0]: /jail 26 30 DM"
+];
+for (const line of invalidAdminLines) {
+  assert.equal(core.parseAdminActionLine(line), null, "malformed admin line is ignored: " + line);
+}
+
 const parsed = core.parseReportText("[18:28:04] Ivan_Ivanov[523] Здравствуйте! Помогите, пожалуйста.");
 assert.deepEqual(parsed, {
   time: "18:28:04", nickname: "Ivan_Ivanov", id: "523",

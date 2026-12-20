@@ -771,7 +771,11 @@ final class KeyboardViewController: UIInputViewController {
                 // doing so can make the host input view dismiss itself.
                 self.selectedCategory = key
                 self.smartMode = false
-                self.buildKeyboard()
+                // Let UIKit finish dispatching the tab button touch before replacing its view hierarchy.
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.isViewLoaded else { return }
+                    self.buildKeyboard()
+                }
             }
 
             button.titleLabel?.font = .systemFont(ofSize: 10, weight: .bold)

@@ -254,10 +254,15 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 ])
                 defaults.set(recordings.sorted { ($0["createdAt"] as? Double ?? 0) > ($1["createdAt"] as? Double ?? 0) }, forKey: "gtiScreenRecordings")
                 defaults.set("saved", forKey: "gtiRecordingStatus")
+                defaults.set(finishingURL.path, forKey: "gtiRecordingLastFilePath")
+                defaults.set(fileSize, forKey: "gtiRecordingLastFileSize")
                 defaults.set("", forKey: "gtiRecordingLastError")
             } else {
                 let message = finishingWriter.error?.localizedDescription ?? "Видео не удалось завершить или файл пустой."
                 defaults.set(message, forKey: "gtiRecordingLastError")
+                defaults.set(finishingURL.path, forKey: "gtiRecordingLastFilePath")
+                let failedSize = (try? finishingURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+                defaults.set(failedSize, forKey: "gtiRecordingLastFileSize")
                 defaults.set("failed", forKey: "gtiRecordingStatus")
                 defaults.set(message, forKey: "gtiBroadcastLastError")
                 try? FileManager.default.removeItem(at: url)

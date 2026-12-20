@@ -29,6 +29,17 @@ function parseReportText(text) {
   return parseReportTexts(text)[0] || null;
 }
 
+const TRACKER_COLOR_THRESHOLDS = Object.freeze({
+  minimumRedFraction: 0.08,
+  minimumYellowFraction: 0.08
+});
+function passesColorGate(redFraction, yellowFraction) {
+  const red = Number(redFraction), yellow = Number(yellowFraction);
+  return Number.isFinite(red) && Number.isFinite(yellow) &&
+    red >= TRACKER_COLOR_THRESHOLDS.minimumRedFraction &&
+    yellow >= TRACKER_COLOR_THRESHOLDS.minimumYellowFraction;
+}
+
 function normalizeText(value) {
   return String(value || "")
     .normalize("NFKC")
@@ -191,7 +202,7 @@ if (typeof window !== "undefined") window.ChatTrackerCore = {
   parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport,
   currentUnanswered, skipVisibleReport, confirmReportAnswer,
   localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
-  classifyOCRConfidence
+  classifyOCRConfidence, TRACKER_COLOR_THRESHOLDS, passesColorGate
 };
 
 if (typeof module !== "undefined" && module.exports) {

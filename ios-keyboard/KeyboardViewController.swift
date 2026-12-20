@@ -87,6 +87,10 @@ final class KeyboardViewController: UIInputViewController {
     private var trackerActionsExpanded = false
     private weak var videoRecordingButton: UIButton?
     private weak var videoRecordingStatusLabel: UILabel?
+    private weak var keyboardBodyScroll: UIScrollView?
+    private weak var keyboardContentStack: UIStackView?
+    private weak var keyboardBrandButton: UIButton?
+    private var keyboardCategoryButtons: [String: UIButton] = [:]
     private weak var broadcastPickerView: RPSystemBroadcastPickerView?
     private var selectedMapCommand: String?
     private var mapCoordinateLabel: UILabel?
@@ -371,6 +375,33 @@ final class KeyboardViewController: UIInputViewController {
         defaults.set(Array(trail.suffix(80)), forKey: "keyboardBuildDiagnosticTrail")
         if flush { _ = defaults.synchronize() }
         NSLog("GTIphonexTools keyboard build: %@", stage)
+    }
+
+    private func updateCategoryTabAppearance() {
+        for (key, button) in keyboardCategoryButtons {
+            let tabColor: UIColor
+            switch key {
+            case "commands":
+                tabColor = UIColor(red: 0.02, green: 0.72, blue: 1.0, alpha: 1)
+            case "admin":
+                tabColor = UIColor(red: 0.25, green: 0.48, blue: 1.0, alpha: 1)
+            case "punishment":
+                tabColor = UIColor(red: 1.0, green: 0.20, blue: 0.28, alpha: 1)
+            case "famwar":
+                tabColor = UIColor(red: 1.0, green: 0.48, blue: 0.08, alpha: 1)
+            case "teleport":
+                tabColor = UIColor(red: 0.68, green: 0.38, blue: 1.0, alpha: 1)
+            default:
+                tabColor = UIColor(red: 0.02, green: 0.72, blue: 1.0, alpha: 1)
+            }
+            let selected = selectedCategory == key
+            button.backgroundColor = selected ? tabColor.withAlphaComponent(0.48) : tabColor.withAlphaComponent(0.20)
+            button.layer.borderColor = tabColor.cgColor
+            button.layer.borderWidth = selected ? 2.4 : 1.5
+            button.layer.shadowColor = tabColor.cgColor
+            button.layer.shadowRadius = selected ? 8 : 4
+            button.layer.shadowOpacity = selected ? 1.0 : 0.65
+        }
     }
 
     private func applySavedKeyboardHeight() {
@@ -766,7 +797,25 @@ final class KeyboardViewController: UIInputViewController {
         lastVideoRecordingUIState = ""
         mapCoordinateLabel = nil
         mapInsertButton = nil
+        if let existingStack = keyboardContentStack,
+           let existingBodyScroll = keyboardBodyScroll,
+           existingStack.superview != nil,
+           existingBodyScroll.superview != nil {
+            recordKeyboardBuildDiagnostic("build: reuse fixed keyboard shell")
+            keyboardBrandButton?.setTitle("[👑 GTIphoneXTools ур. \(adminLevel)]", for: .normal)
+            updateCategoryTabAppearance()
+            for child in existingStack.arrangedSubviews {
+                existingStack.removeArrangedSubview(child)
+                child.removeFromSuperview()
+            }
+            buildKeyboardContent(in: existingStack, bodyScroll: existingBodyScroll)
+            return
+        }
 
+        keyboardCategoryButtons.removeAll()
+        keyboardBrandButton = nil
+        keyboardContentStack = nil
+        keyboardBodyScroll = nil
         recordKeyboardBuildDiagnostic("build: removing old root views")
         view.subviews.forEach {
             $0.removeFromSuperview()
@@ -798,6 +847,7 @@ final class KeyboardViewController: UIInputViewController {
         brand.layer.cornerRadius = 12
         brand.layer.borderWidth = 2
         brand.layer.borderColor = UIColor(red: 0.07, green: 0.81, blue: 1.0, alpha: 1).cgColor
+        keyboardBrandButton = brand
         brand.heightAnchor.constraint(equalToConstant: 21).isActive = true
         rootStack.addArrangedSubview(brand)
 
@@ -956,6 +1006,7 @@ final class KeyboardViewController: UIInputViewController {
             button.layer.shadowRadius = selectedCategory == key ? 8 : 4
             button.layer.shadowOpacity = selectedCategory == key ? 1.0 : 0.65
             button.layer.shadowOffset = .zero
+            keyboardCategoryButtons[key] = button
 
             tabs.addArrangedSubview(button)
         }
@@ -1012,6 +1063,12 @@ final class KeyboardViewController: UIInputViewController {
             stack.heightAnchor.constraint(greaterThanOrEqualTo: bodyScroll.frameLayoutGuide.heightAnchor)
         ])
 
+        keyboardBodyScroll = bodyScroll
+        keyboardContentStack = stack
+        buildKeyboardContent(in: stack, bodyScroll: bodyScroll)
+    }
+
+    private func buildKeyboardContent(in stack: UIStackView, bodyScroll: UIScrollView) {
         if selectedCategory == "teleport" {
             buildTeleportMap(in: stack)
             return

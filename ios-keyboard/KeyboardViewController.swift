@@ -732,7 +732,7 @@ final class KeyboardViewController: UIInputViewController {
         // UIStackView fills arranged subviews horizontally by default.
         // Attach the scroll view before constraining its content guides.
         tabsScroll.heightAnchor.constraint(
-            equalToConstant: 25
+            equalToConstant: 29
         ).isActive = true
         rootStack.addArrangedSubview(tabsScroll)
 
@@ -777,12 +777,12 @@ final class KeyboardViewController: UIInputViewController {
                 self.buildKeyboard()
             }
 
-            button.titleLabel?.font = .systemFont(ofSize: 12, weight: .bold)
+            button.titleLabel?.font = .systemFont(ofSize: 10, weight: .bold)
             button.titleLabel?.numberOfLines = 2
             button.titleLabel?.lineBreakMode = .byWordWrapping
             button.titleLabel?.textAlignment = .center
             button.titleLabel?.adjustsFontSizeToFitWidth = true
-            button.titleLabel?.minimumScaleFactor = 0.88
+            button.titleLabel?.minimumScaleFactor = 0.62
             let symbolName: String
             switch key {
             case "commands":
@@ -803,8 +803,8 @@ final class KeyboardViewController: UIInputViewController {
             button.setImage(UIImage(systemName: symbolName), for: .normal)
             button.tintColor = .white
             button.imageView?.contentMode = .scaleAspectFit
-            button.imageEdgeInsets = UIEdgeInsets(top: 0, left: -3, bottom: 0, right: 4)
-            button.titleEdgeInsets = UIEdgeInsets(top: 0, left: 4, bottom: 0, right: -3)
+            button.imageEdgeInsets = UIEdgeInsets(top: 0, left: -1, bottom: 0, right: 2)
+            button.titleEdgeInsets = UIEdgeInsets(top: 0, left: 2, bottom: 0, right: -1)
             let tabColor: UIColor
             switch key {
             case "commands":
@@ -1014,7 +1014,7 @@ final class KeyboardViewController: UIInputViewController {
         commandsScroll.showsVerticalScrollIndicator = true
         commandsScroll.showsHorizontalScrollIndicator = false
         commandsScroll.alwaysBounceVertical = true
-        commandsScroll.heightAnchor.constraint(equalToConstant: 76).isActive = true
+        commandsScroll.heightAnchor.constraint(equalToConstant: 88).isActive = true
 
         let commandsGrid = UIStackView()
         commandsGrid.axis = .vertical
@@ -1039,7 +1039,7 @@ final class KeyboardViewController: UIInputViewController {
                 row.axis = .horizontal
                 row.spacing = 5
                 row.distribution = .fillEqually
-                row.heightAnchor.constraint(equalToConstant: 33).isActive = true
+                row.heightAnchor.constraint(equalToConstant: 40).isActive = true
                 commandsGrid.addArrangedSubview(row)
                 commandRow = row
             }
@@ -1158,7 +1158,7 @@ final class KeyboardViewController: UIInputViewController {
             row.spacing = 3
             row.distribution = .fillEqually
 
-            let keyRowHeight = CGFloat(min(max(keyboardHeight * 0.115, 18), 34))
+            let keyRowHeight = CGFloat(min(max(keyboardHeight * 0.145, 22), 38))
             row.heightAnchor.constraint(
                 equalToConstant: keyRowHeight
             ).isActive = true
@@ -1201,7 +1201,7 @@ final class KeyboardViewController: UIInputViewController {
             ).isActive = true
 
             button.heightAnchor.constraint(
-                equalToConstant: 30
+                equalToConstant: 34
             ).isActive = true
             button.layer.cornerRadius = 9
             button.layer.borderWidth = 1.8

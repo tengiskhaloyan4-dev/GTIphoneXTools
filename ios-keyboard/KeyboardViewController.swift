@@ -384,33 +384,34 @@ final class KeyboardViewController: UIInputViewController {
               let nickname = report["nickname"] as? String,
               let text = report["text"] as? String,
               let defaults = UserDefaults(suiteName: appGroup) else { return }
-        var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
-        let fingerprint = trackerFingerprint(id: id, nickname: nickname, text: text)
-        let now = Date().timeIntervalSince1970
-        var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
-        if !handled.contains(where: { ($0["hash"] as? String) == fingerprint }) {
-            handled.append(["hash": fingerprint, "timestamp": now])
-            let today = trackerTodayKey()
-            if defaults.string(forKey: "gtiTrackerAnsweredCountDate") != today {
-                defaults.set(today, forKey: "gtiTrackerAnsweredCountDate")
-                defaults.set(0, forKey: "gtiTrackerAnsweredCount")
+        trackerStateQueue.async { [weak self] in
+            guard let self else { return }
+            var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
+            let fingerprint = self.trackerFingerprint(id: id, nickname: nickname, text: text)
+            let now = Date().timeIntervalSince1970
+            var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
+            if !handled.contains(where: { ($0["hash"] as? String) == fingerprint }) {
+                handled.append(["hash": fingerprint, "timestamp": now])
+                let today = self.trackerTodayKey()
+                if defaults.string(forKey: "gtiTrackerAnsweredCountDate") != today {
+                    defaults.set(today, forKey: "gtiTrackerAnsweredCountDate")
+                    defaults.set(0, forKey: "gtiTrackerAnsweredCount")
+                }
+                defaults.set(defaults.integer(forKey: "gtiTrackerAnsweredCount") + 1, forKey: "gtiTrackerAnsweredCount")
             }
-            defaults.set(defaults.integer(forKey: "gtiTrackerAnsweredCount") + 1, forKey: "gtiTrackerAnsweredCount")
-        }
-        defaults.set(Array(handled.suffix(300)), forKey: "gtiTrackerHandledFingerprints")
-        for index in queue.indices {
-            let item = queue[index]
-            if trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "") == fingerprint {
-                queue[index]["status"] = "answered"
-                queue[index]["answeredAt"] = now
+            defaults.set(Array(handled.suffix(300)), forKey: "gtiTrackerHandledFingerprints")
+            for index in queue.indices {
+                let item = queue[index]
+                if self.trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "") == fingerprint {
+                    queue[index]["status"] = "answered"
+                    queue[index]["answeredAt"] = now
+                }
             }
+            defaults.set(queue, forKey: "gtiTrackerNativeQueue")
+            self.syncTrackerActiveReport(defaults, queue: queue)
+            defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
+            defaults.synchronize()
         }
-        defaults.set(queue, forKey: "gtiTrackerNativeQueue")
-        syncTrackerActiveReport(defaults, queue: queue)
-        defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
-        defaults.synchronize()
-        // Keep the previous snapshot until the watcher reads the next report (or empty state).
-        // This guarantees reportChanged becomes true and the visible card is rebuilt.
     }
 
     private func skipTrackerReport() {
@@ -419,29 +420,29 @@ final class KeyboardViewController: UIInputViewController {
               let nickname = report["nickname"] as? String,
               let text = report["text"] as? String,
               let defaults = UserDefaults(suiteName: appGroup) else { return }
-        var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
-        let fingerprint = trackerFingerprint(id: id, nickname: nickname, text: text)
-        let now = Date().timeIntervalSince1970
-        var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
-        handled = handled.filter { now - ($0["timestamp"] as? Double ?? 0) < 30 * 24 * 60 * 60 }
-        if !handled.contains(where: { ($0["hash"] as? String) == fingerprint }) {
-            handled.append(["hash": fingerprint, "timestamp": now])
-        }
-        defaults.set(Array(handled.suffix(300)), forKey: "gtiTrackerHandledFingerprints")
-        for index in queue.indices {
-            let item = queue[index]
-            if trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "") == fingerprint {
-                queue[index]["status"] = "skipped"
-                queue[index]["skippedAt"] = now
+        trackerStateQueue.async { [weak self] in
+            guard let self else { return }
+            var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
+            let fingerprint = self.trackerFingerprint(id: id, nickname: nickname, text: text)
+            let now = Date().timeIntervalSince1970
+            var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
+            handled = handled.filter { now - ($0["timestamp"] as? Double ?? 0) < 30 * 24 * 60 * 60 }
+            if !handled.contains(where: { ($0["hash"] as? String) == fingerprint }) {
+                handled.append(["hash": fingerprint, "timestamp": now])
             }
+            defaults.set(Array(handled.suffix(300)), forKey: "gtiTrackerHandledFingerprints")
+            for index in queue.indices {
+                let item = queue[index]
+                if self.trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "") == fingerprint {
+                    queue[index]["status"] = "skipped"
+                    queue[index]["skippedAt"] = now
+                }
+            }
+            defaults.set(queue, forKey: "gtiTrackerNativeQueue")
+            self.syncTrackerActiveReport(defaults, queue: queue)
+            defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
+            defaults.synchronize()
         }
-        defaults.set(queue, forKey: "gtiTrackerNativeQueue")
-        syncTrackerActiveReport(defaults, queue: queue)
-        defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
-        defaults.synchronize()
-        // Keep the previous snapshot until the watcher reads the next report (or empty state).
-        // This avoids replacing the input view inside the active key's touch callback
-        // while still guaranteeing the old card is removed on the next watcher tick.
     }
 
     private func trackerEventKey(_ report: [String: Any]) -> String {
@@ -450,22 +451,26 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func setTrackerReviewing(_ reviewing: Bool) {
-        guard let report = trackerReport, let defaults = UserDefaults(suiteName: appGroup) else { return }
-        let eventKey = trackerEventKey(report)
-        var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
-        let fingerprint = trackerFingerprint(id: report["id"] as? String ?? "", nickname: report["nickname"] as? String ?? "", text: report["text"] as? String ?? "")
-        for index in queue.indices {
-            let item = queue[index]
-            let itemFingerprint = trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "")
-            if itemFingerprint == fingerprint {
-                queue[index]["reviewing"] = reviewing
-                queue[index]["reviewingUpdatedAt"] = Date().timeIntervalSince1970
+        guard let report = trackerReport,
+              let defaults = UserDefaults(suiteName: appGroup) else { return }
+        trackerStateQueue.async { [weak self] in
+            guard let self else { return }
+            let eventKey = self.trackerEventKey(report)
+            var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
+            let fingerprint = self.trackerFingerprint(id: report["id"] as? String ?? "", nickname: report["nickname"] as? String ?? "", text: report["text"] as? String ?? "")
+            for index in queue.indices {
+                let item = queue[index]
+                let itemFingerprint = self.trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "")
+                if itemFingerprint == fingerprint {
+                    queue[index]["reviewing"] = reviewing
+                    queue[index]["reviewingUpdatedAt"] = Date().timeIntervalSince1970
+                }
             }
+            defaults.set(queue, forKey: "gtiTrackerNativeQueue")
+            defaults.set(reviewing ? eventKey : "", forKey: "gtiTrackerReviewingReportKey")
+            defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
+            defaults.synchronize()
         }
-        defaults.set(queue, forKey: "gtiTrackerNativeQueue")
-        defaults.set(reviewing ? eventKey : "", forKey: "gtiTrackerReviewingReportKey")
-        defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
-        defaults.synchronize()
     }
 
     private func insertHelpPlayerMessage() {

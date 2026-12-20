@@ -496,6 +496,20 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
+    private func insertTrackerCommand(_ template: String) {
+        guard let report = trackerReport,
+              let id = report["id"] as? String,
+              let nickname = report["nickname"] as? String,
+              let text = report["text"] as? String else { return }
+        let message = template
+            .replacingOccurrences(of: "{id}", with: id)
+            .replacingOccurrences(of: "{Nickname}", with: nickname)
+            .replacingOccurrences(of: "{Text}", with: text)
+        DispatchQueue.main.async { [weak self] in
+            self?.textDocumentProxy.insertText(message)
+        }
+    }
+
     private func insertHelpPlayerMessage() {
         guard let report = trackerReport,
               let id = report["id"] as? String,
@@ -881,16 +895,37 @@ final class KeyboardViewController: UIInputViewController {
                 ])
                 card.heightAnchor.constraint(equalToConstant: 58).isActive = true
                 stack.addArrangedSubview(card)
-                stack.addArrangedSubview(makeLargeTrackerButton("✅ ОДОБРИТЬ РАССМОТРЕНИЕ", color: UIColor(red: 0.05, green: 0.78, blue: 0.35, alpha: 1)) { [weak self] in
+                stack.addArrangedSubview(makeLargeTrackerButton("ОДОБРИТЬ В РАССМОТРЕНИИ", color: UIColor(red: 0.05, green: 0.78, blue: 0.35, alpha: 1)) { [weak self] in
                     self?.setTrackerReviewing(true)
+                    self?.trackerActionsExpanded = true
+                    self?.scheduleTrackerKeyboardRefresh()
                 })
-                stack.addArrangedSubview(makeLargeTrackerButton("❌ ОТКАЗАТЬСЯ В РАССМОТРЕНИИ", color: UIColor(red: 0.92, green: 0.16, blue: 0.27, alpha: 1)) { [weak self] in
-                    self?.setTrackerReviewing(false)
+                stack.addArrangedSubview(makeLargeTrackerButton("ОТКАЗАТЬ В РАССМОТРЕНИИ", color: UIColor(red: 0.92, green: 0.16, blue: 0.27, alpha: 1)) { [weak self] in
                     self?.skipTrackerReport()
                 })
-                stack.addArrangedSubview(makeLargeTrackerButton("🛎️ ПОМОГИТЕ ИГРОКУ /A", color: UIColor(red: 0.08, green: 0.48, blue: 1, alpha: 1)) { [weak self] in
+                stack.addArrangedSubview(makeLargeTrackerButton("ПОМОГИТЕ ИГРОКУ", color: UIColor(red: 0.08, green: 0.48, blue: 1, alpha: 1)) { [weak self] in
                     self?.insertHelpPlayerMessage()
                 })
+                if trackerActionsExpanded {
+                    stack.addArrangedSubview(makeLargeTrackerButton("СЛЕДИТЬ ЗА ИГРОКОМ", color: UIColor.systemBlue) { [weak self] in
+                        self?.insertTrackerCommand("/sp \(playerID)")
+                    })
+                    stack.addArrangedSubview(makeLargeTrackerButton("ПРЕКРАТИТЬ СЛЕЖКУ", color: UIColor.systemBlue) { [weak self] in
+                        self?.insertTrackerCommand("/spoff \(playerID)")
+                    })
+                    for item in savedCommands() {
+                        let title = item["title"] as? String ?? item["name"] as? String ?? "Быстрый ответ"
+                        let command = item["command"] as? String ?? item["text"] as? String ?? ""
+                        if !command.isEmpty {
+                            stack.addArrangedSubview(makeLargeTrackerButton(title, color: UIColor(red: 0.10, green: 0.65, blue: 1, alpha: 1)) { [weak self] in
+                                self?.insertTrackerCommand(command)
+                            })
+                        }
+                    }
+                    stack.addArrangedSubview(makeLargeTrackerButton("ОТВЕТИЛ", color: UIColor.systemGreen) { [weak self] in
+                        self?.markTrackerReportAnswered()
+                    })
+                }
 
             } else {
                 let empty = UILabel()

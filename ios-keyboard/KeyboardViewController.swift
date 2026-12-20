@@ -71,6 +71,8 @@ final class KeyboardViewController: UIInputViewController {
     private var trackerRefreshWorkItem: DispatchWorkItem?
     private var lastSeenSyncVersion: String?
     private var lastSeenTrackerSyncVersion: String?
+    private var lastSeenAdminActionsVersion: String?
+    private var trackerAdminActions: [[String: Any]] = []
     private var lastTrackerBroadcastLive = false
     private var lastVideoRecordingUIState = ""
     private let trackerStateQueue = DispatchQueue(label: "com.gtiphonextools.keyboard.tracker-state", qos: .userInitiated)
@@ -227,6 +229,21 @@ final class KeyboardViewController: UIInputViewController {
                             self.trackerActionsExpanded = false
                             if self.selectedCategory == "tracker" { self.scheduleTrackerKeyboardRefresh() }
                         }
+                    }
+                }
+            }
+
+
+            let adminActionsVersion = defaults.string(forKey: "gtiAdminActionsVersion") ?? ""
+            if self.lastSeenAdminActionsVersion != adminActionsVersion {
+                self.lastSeenAdminActionsVersion = adminActionsVersion
+                self.trackerStateQueue.async { [weak self] in
+                    guard let self else { return }
+                    let actions = defaults.array(forKey: "gtiAdminActionQueue") as? [[String: Any]] ?? []
+                    DispatchQueue.main.async {
+                        guard self.sharedSettingsTimer != nil else { return }
+                        self.trackerAdminActions = Array(actions.suffix(3))
+                        if self.selectedCategory == "tracker" { self.scheduleTrackerKeyboardRefresh() }
                     }
                 }
             }
@@ -905,6 +922,19 @@ final class KeyboardViewController: UIInputViewController {
             heading.textAlignment = .center
             heading.heightAnchor.constraint(equalToConstant: 24).isActive = true
             stack.addArrangedSubview(heading)
+
+            if lastTrackerBroadcastLive {
+                for action in trackerAdminActions.suffix(3) {
+                    guard let command = action["command"] as? String, !command.isEmpty,
+                          let buttonTitle = action["buttonTitle"] as? String else { continue }
+                    let title = buttonTitle + "\n" + command
+                    stack.addArrangedSubview(makeLargeTrackerButton(title, color: UIColor(red: 0.96, green: 0.55, blue: 0.12, alpha: 1)) { [weak self] in
+                        guard let self else { return }
+                        // Insert only. Sending the game command remains a manual action.
+                        self.textDocumentProxy.insertText(command)
+                    })
+                }
+            }
 
 
 

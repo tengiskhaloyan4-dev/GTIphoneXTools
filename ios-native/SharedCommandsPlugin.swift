@@ -134,18 +134,8 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         let wasAlreadyHandled = handled.contains(where: { ($0["hash"] as? String) == fingerprint })
         if !wasAlreadyHandled {
             var entry: [String: Any] = ["hash": fingerprint, "timestamp": now]
-            if let matching = queue.first(where: { item in
-                trackerReportHash(
-                    id: item["id"] as? String ?? "",
-                    nickname: item["nickname"] as? String ?? "",
-                    text: item["text"] as? String ?? ""
-                ) == fingerprint
-            }) {
-                entry["identity"] = trackerReportIdentity(
-                    id: matching["id"] as? String ?? "",
-                    nickname: matching["nickname"] as? String ?? ""
-                )
-            }
+            // Store only the exact report fingerprint. Player identity is not a
+            // permanent handled key: the same player may submit a new report later.
             handled.append(entry)
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: "en_US_POSIX")

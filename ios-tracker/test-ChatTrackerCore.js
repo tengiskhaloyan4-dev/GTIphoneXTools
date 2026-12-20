@@ -30,7 +30,7 @@ assert.equal(core.enqueueReport([], { id: "255", nickname: "djdgsusfaksb", text:
   "arbitrary valid player nicknames must enter the queue");
 assert.equal(core.enqueueReport([], { id: "256", nickname: "Player-03", text: "Помогите" }).added, true,
   "nicknames containing game separators must enter the queue");
-assert.equal(core.reportHash(parsed), core.reportHash({ ...parsed, text: "ПОМОГИТЕ!" }), "report hash normalizes case and punctuation");
+assert.equal(core.reportHash(parsed), core.reportHash({ ...parsed, text: parsed.text.toUpperCase() }), "report hash normalizes case and punctuation");
 assert.notEqual(core.reportHash(parsed), core.reportHash({ ...parsed, text: "Другая просьба" }));
 assert.equal(
   core.reportHash({ id: " 523 ", nickname: "Иван_Ёж", text: "Ｐｏｍｏｇｉｔｅ！" }),

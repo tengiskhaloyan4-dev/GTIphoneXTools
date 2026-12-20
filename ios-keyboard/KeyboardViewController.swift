@@ -30,7 +30,7 @@ private final class GTVideoBroadcastPickerView: RPSystemBroadcastPickerView {
 
     func setRecordingEnabled(_ enabled: Bool) {
         recordingEnabled = enabled
-        if let button = subviews.compactMap({ $0 as? UIButton }.first) {
+        if let button = subviews.compactMap({ $0 as? UIButton }).first {
             applyRecordingAppearance(to: button)
         }
     }

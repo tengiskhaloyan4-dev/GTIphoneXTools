@@ -37,6 +37,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         defaults.set("", forKey: "lastTrackerReport")
         defaults.set("", forKey: "gtiTrackerActiveReport")
         defaults.set([], forKey: "gtiTrackerNativeQueue")
+        defaults.set(0.0, forKey: "gtiBroadcastLastFrameAt")
         defaults.set(Date().timeIntervalSince1970, forKey: "gtiTrackerActiveReportUpdatedAt")
     }
 

@@ -330,8 +330,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
                     adminActionSeen.insert(action.fingerprint)
                 }
             }
-            adminActionBaselineReady = true
-            defaults.set(true, forKey: "gtiAdminActionBaselineReady")
+            let broadcastStartedAt = defaults.double(forKey: "gtiBroadcastStartedAt")
+            adminActionBaselineReady = broadcastStartedAt > 0 && capturedAt - broadcastStartedAt >= 1.5
+            defaults.set(adminActionBaselineReady, forKey: "gtiAdminActionBaselineReady")
             defaults.set(Array(adminActionSeen.suffix(500)), forKey: "gtiAdminActionSeenFingerprints")
             defaults.synchronize()
             return

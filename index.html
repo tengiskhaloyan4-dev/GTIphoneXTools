@@ -3339,6 +3339,7 @@ body.gti-repeat-training-active .command-modal{max-height:70vh;overflow-y:auto}
  function next(){
   if(!active)return;
   const step=steps[index];
+  if(step.done||index>=steps.length-1){finish();return}
   if(step.variables&&variablePhase===0){setVarPhase(1);return}
   if(step.id==='name'&&!document.querySelector('#commandModalContent input')?.value.trim()){byId('gtiRepeatTrainingHint').textContent='Введи название кнопки в поле выше. Например: «Убийство без причин». Никаких оценок — просто попробуй ещё раз.';return}
   if(step.id==='template'){

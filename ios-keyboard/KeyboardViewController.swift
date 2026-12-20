@@ -1719,7 +1719,7 @@ final class KeyboardViewController: UIInputViewController {
         if selectedCategory == "famwar" {
             let hasID = smartFields.contains { $0.key.lowercased() == "id" }
             let hasTime = smartFields.contains { $0.key.lowercased() == "time" }
-            let id = smartValues.first { $0.key.lowercased() == "id" }?.value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let id = smartValues.first { $0.key.lowercased() == "id" }?.value.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let time = smartValues.first { $0.key.lowercased() == "time" }?.value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             guard hasID, hasTime, !id.isEmpty, !time.isEmpty else {
                 showKeyboardNotice("Для команды Fam-War заполни оба обязательных поля: ID и Time.")

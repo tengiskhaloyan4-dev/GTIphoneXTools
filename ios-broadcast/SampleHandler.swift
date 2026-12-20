@@ -21,6 +21,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var recordingURL: URL?
     private var recordingStartedAt: TimeInterval = 0
     private var recordingFrameCount = 0
+    private var recordingFinishing = false
 
     // Resolve the same Team-ID-suffixed App Group used by the containing app.
     private var appGroupIdentifier: String {
@@ -70,6 +71,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         videoInput = nil
         recordingURL = nil
         recordingStartedAt = 0
+        recordingFinishing = false
         guard let defaults = sharedDefaults() else { return }
         defaults.set("starting", forKey: "gtiBroadcastStatus")
         // Tracker and Video modes are selected explicitly before the broadcast.
@@ -159,7 +161,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
             formatter.dateFormat = "yyyyMMdd-HHmmss"
             let filename = "GTI-\(formatter.string(from: Date()))-\(UUID().uuidString.prefix(8)).mp4"
             recordingURL = directory.appendingPathComponent(filename)
-            recordingStartedAt = Date().timeIntervalSince1970
+            recordingStartedAt = 0
+            recordingFinishing = false
             recordingFrameCount = 0
             assetWriter = nil
             videoInput = nil
@@ -211,8 +214,14 @@ final class SampleHandler: RPBroadcastSampleHandler {
               writer.status == .writing, input.isReadyForMoreMediaData else { return }
         if input.append(sampleBuffer) {
             recordingFrameCount += 1
+            let frameAt = Date().timeIntervalSince1970
+            if recordingFrameCount == 1 {
+                recordingStartedAt = frameAt
+                defaults.set(frameAt, forKey: "gtiRecordingStartedAt")
+                defaults.set("recording", forKey: "gtiRecordingStatus")
+            }
             defaults.set(recordingFrameCount, forKey: "gtiRecordingFrameCount")
-            defaults.set(Date().timeIntervalSince1970, forKey: "gtiRecordingLastFrameAt")
+            defaults.set(frameAt, forKey: "gtiRecordingLastFrameAt")
             if recordingFrameCount == 1 || recordingFrameCount % 30 == 0 {
                 defaults.synchronize()
             }
@@ -222,21 +231,30 @@ final class SampleHandler: RPBroadcastSampleHandler {
     }
 
     private func finishVideoRecording(defaults: UserDefaults) {
+        // ReplayKit can deliver more frames while finishWriting is asynchronous.
+        // Detach the writer immediately so finalization is performed exactly once.
+        guard !recordingFinishing else { return }
         guard let writer = assetWriter, let input = videoInput, let url = recordingURL else {
             if let url = recordingURL { try? FileManager.default.removeItem(at: url) }
             recordingURL = nil
             assetWriter = nil
             videoInput = nil
             defaults.set(false, forKey: "gtiVideoRecordingEnabled")
+            defaults.set(0.0, forKey: "gtiRecordingStartedAt")
             if defaults.string(forKey: "gtiRecordingStatus") != "failed" {
                 defaults.set("stopped", forKey: "gtiRecordingStatus")
             }
             defaults.synchronize()
             return
         }
+        recordingFinishing = true
         input.markAsFinished()
         let startedAt = recordingStartedAt
         let writtenFrames = recordingFrameCount
+        assetWriter = nil
+        videoInput = nil
+        recordingURL = nil
+        recordingFrameCount = 0
         writer.finishWriting { [weak self] in
             if writer.status == .completed,
                writtenFrames > 0,
@@ -264,10 +282,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
             }
             defaults.set(false, forKey: "gtiVideoRecordingEnabled")
             defaults.synchronize()
-            self?.assetWriter = nil
-            self?.videoInput = nil
-            self?.recordingURL = nil
-            self?.recordingFrameCount = 0
+            self?.recordingFinishing = false
+            defaults.set(0.0, forKey: "gtiRecordingStartedAt")
         }
     }
 

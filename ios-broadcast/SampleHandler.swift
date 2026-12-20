@@ -351,6 +351,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 "commandName": action.commandName,
                 "command": action.command,
                 "buttonTitle": action.buttonTitle,
+                "approvalState": "pending",
+                "stage": "approval",
                 "capturedAt": capturedAt
             ]
             item["line"] = line.trimmingCharacters(in: .whitespacesAndNewlines)

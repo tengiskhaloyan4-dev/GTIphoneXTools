@@ -14,6 +14,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var reportStability: [String: (text: String, hits: Int, stableSince: TimeInterval)] = [:]
     private var adminActionBaselineReady = false
     private var adminActionSeen = Set<String>()
+    private var punishmentLookupBaselineReady = false
     private var frameCount = 0
     private var lastVideoFrameAt: TimeInterval = 0
     private var assetWriter: AVAssetWriter?
@@ -62,6 +63,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         lastRecognizedText = ""
         adminActionBaselineReady = false
         adminActionSeen = []
+        punishmentLookupBaselineReady = false
         frameCount = 0
         lastVideoFrameAt = 0
         guard let defaults = sharedDefaults() else { return }
@@ -82,6 +84,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
         defaults.set([], forKey: "gtiAdminActionSeenFingerprints")
         defaults.set(false, forKey: "gtiAdminActionBaselineReady")
         defaults.set(UUID().uuidString, forKey: "gtiAdminActionsVersion")
+        defaults.set([], forKey: "gtiPunishmentLookupQueue")
+        defaults.set(UUID().uuidString, forKey: "gtiPunishmentLookupVersion")
         adminActionSeen = []
         // Start each explicitly enabled Tracker broadcast with a clean live queue.
         // This prevents a stale unanswered report from a previous session appearing
@@ -303,6 +307,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             detectAdminActions(observations, defaults: defaults, capturedAt: now)
             detectColorValidatedReports(observations, pixelBuffer: pixelBuffer, defaults: defaults, capturedAt: now)
             detectPunishmentLookup(observations, defaults: defaults, capturedAt: now)
+            if !text.isEmpty { punishmentLookupBaselineReady = true }
             if !text.isEmpty && text != lastRecognizedText {
                 let latest = [[
                     "id": UUID().uuidString,
@@ -835,6 +840,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         // and duplicate fingerprints are already excluded by the report queue above.
         var lookupQueue = defaults.array(forKey: "gtiPunishmentLookupQueue") as? [[String: Any]] ?? []
         var lookupChanged = false
+        if punishmentLookupBaselineReady {
         for report in newReports {
             let body = report["text"] as? String ?? ""
             guard isPunishmentQuestion(body) else { continue }
@@ -848,6 +854,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 "createdAt": capturedAt, "punishment": "", "duration": ""
             ])
             lookupChanged = true
+        }
         }
         if lookupChanged {
             defaults.set(Array(lookupQueue.suffix(20)), forKey: "gtiPunishmentLookupQueue")

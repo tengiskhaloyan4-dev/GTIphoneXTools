@@ -198,7 +198,7 @@ final class KeyboardViewController: UIInputViewController {
                         guard self.sharedSettingsTimer != nil else { return }
                         let commandsChanged = commands != self.lastSharedCommands
                         if commandsChanged { self.lastSharedCommands = commands }
-                        let normalizedHeight = 270
+                        let normalizedHeight = 296
                         let heightChanged = CGFloat(normalizedHeight) != self.keyboardHeight
                         let adminLevelChanged = normalizedLevel != self.adminLevel
                         if adminLevelChanged { self.adminLevel = normalizedLevel }
@@ -407,7 +407,7 @@ final class KeyboardViewController: UIInputViewController {
     private func applySavedKeyboardHeight() {
         // Keep one stable extension height across every category. The middle
         // content scrolls; only the body region changes when tabs are switched.
-        keyboardHeight = 270
+        keyboardHeight = 296
 
         recordKeyboardBuildDiagnostic("height: apply=\(keyboardHeight) existingConstraint=\(keyboardHeightConstraint != nil)")
         if let constraint = keyboardHeightConstraint {
@@ -1443,7 +1443,7 @@ final class KeyboardViewController: UIInputViewController {
             row.spacing = 3
             row.distribution = .fillEqually
 
-            let keyRowHeight: CGFloat = 40
+            let keyRowHeight: CGFloat = 48
             row.heightAnchor.constraint(
                 equalToConstant: keyRowHeight
             ).isActive = true

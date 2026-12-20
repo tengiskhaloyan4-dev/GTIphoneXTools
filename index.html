@@ -3203,7 +3203,7 @@ body.keyboard-open #gtiWinterFrame{display:none}
 <style id="gti-repeat-training-style">
 /* Guided tutorial: crisp screen, a soft 24% dim, and a real interactive spotlight. */
 #gtiTrainingShade{position:fixed;inset:0;z-index:9997;pointer-events:none}
-#gtiTrainingConfirm,#gtiTrainingSkipConfirm{z-index:10020!important}
+#gtiTrainingConfirm,#gtiTrainingResume{z-index:10020!important}
 #gtiTrainingShade i{position:absolute;display:block;background:rgba(0,0,0,.24);pointer-events:auto}
 #gtiTrainingShade .top{left:0;right:0;top:0}
 #gtiTrainingShade .left{left:0}
@@ -3212,15 +3212,15 @@ body.keyboard-open #gtiWinterFrame{display:none}
 .gti-training-spotlight{position:relative!important;z-index:9999!important;outline:2px solid #55dfff!important;outline-offset:4px!important;border-radius:12px!important;box-shadow:0 0 0 5px rgba(0,207,255,.16),0 0 22px rgba(0,207,255,.65)!important;animation:gtiTrainingPulse 1.25s ease-in-out infinite alternate}
 @keyframes gtiTrainingPulse{from{outline-color:#55dfff;box-shadow:0 0 0 4px rgba(0,207,255,.12),0 0 12px rgba(0,207,255,.4)}to{outline-color:#fff;box-shadow:0 0 0 7px rgba(0,207,255,.22),0 0 26px rgba(0,207,255,.8)}}
 #gtiRepeatTraining{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:10010;max-width:460px;margin:0 auto;padding:13px 14px;border:1px solid #4ddcff;border-radius:16px;background:linear-gradient(145deg,#092443,#061222 72%);color:#fff;box-shadow:0 12px 35px #000b,0 0 22px #00bfff55}
-#gtiRepeatTraining[hidden],#gtiTrainingConfirm[hidden],#gtiTrainingSkipConfirm[hidden]{display:none!important}
+#gtiRepeatTraining[hidden],#gtiTrainingConfirm[hidden],#gtiTrainingResume[hidden]{display:none!important}
 #gtiRepeatTraining .gti-rt-kicker{font-size:10px;font-weight:900;letter-spacing:1px;color:#7de8ff}
 #gtiRepeatTraining h3{font-size:15px;line-height:1.25;margin:6px 0}
 #gtiRepeatTraining p{font-size:12px;line-height:1.45;color:#e3f2ff;margin:6px 0}
 #gtiRepeatTraining .gti-rt-progress{height:4px;border-radius:8px;background:#ffffff24;margin:8px 0;overflow:hidden}
 #gtiRepeatTraining .gti-rt-progress span{display:block;height:100%;background:#38d9ff;transition:width .2s}
 #gtiRepeatTraining .gti-rt-actions{display:flex;gap:7px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px}
-#gtiRepeatTraining button,#gtiTrainingConfirm button,#gtiTrainingSkipConfirm button{min-height:34px;padding:7px 12px;border:1px solid #2689b8;border-radius:10px;background:#0b2947;color:#fff;font-size:11px;font-weight:850}
-#gtiRepeatTraining button.primary-action,#gtiTrainingConfirm button.primary-action,#gtiTrainingSkipConfirm button.primary-action{background:linear-gradient(135deg,#087ec4,#07528f);border-color:#65dfff}
+#gtiTrainingConfirm button,#gtiTrainingResume button{min-height:34px;padding:7px 12px;border:1px solid #2689b8;border-radius:10px;background:#0b2947;color:#fff;font-size:11px;font-weight:850}
+#gtiTrainingConfirm button.primary-action,#gtiTrainingResume button.primary-action{background:linear-gradient(135deg,#087ec4,#07528f);border-color:#65dfff}
 #gtiRepeatTraining .gti-rt-variables{display:flex;gap:8px;margin:9px 0}
 #gtiRepeatTraining .gti-rt-variables code{display:inline-block;padding:6px 10px;border:1px solid #39718e;border-radius:8px;background:#071a2c;color:#c7e9ff;font-size:13px;font-weight:900}
 #gtiRepeatTraining .gti-rt-variables code.active{color:#fff;border-color:#fff;background:#0876b5;box-shadow:0 0 14px #00cfff}
@@ -3235,8 +3235,8 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
 <div id="gtiTrainingConfirm" class="command-modal-bg" hidden>
  <div class="command-modal"><h3>Начать обучение заново?</h3><p class="hint">Ассистент проведёт тебя по основным разделам и поможет создать первую кнопку.</p><div class="modal-buttons"><button type="button" id="gtiTrainingCancel">Отмена</button><button type="button" class="primary-action" id="gtiTrainingStart">Начать</button></div></div>
 </div>
-<div id="gtiTrainingSkipConfirm" class="command-modal-bg" hidden>
- <div class="command-modal"><h3>Пропустить обучение?</h3><p class="hint">Ты сможешь открыть помощника позже и пройти обучение снова.</p><div class="modal-buttons"><button type="button" id="gtiTrainingContinue">Продолжить обучение</button><button type="button" class="primary-action" id="gtiTrainingSkip">Пропустить</button></div></div>
+<div id="gtiTrainingResume" class="command-modal-bg" hidden>
+ <div class="command-modal"><h3>Обучение было прервано</h3><p class="hint">Продолжить с того же шага или начать заново?</p><div class="modal-buttons"><button type="button" id="gtiTrainingResumeContinue" class="primary-action">Продолжить</button><button type="button" id="gtiTrainingResumeRestart">Начать заново</button></div></div>
 </div>
 <section id="gtiRepeatTraining" hidden role="dialog" aria-modal="false" aria-live="polite">
  <div class="gti-rt-kicker">GTI ASSISTANT · ОБУЧЕНИЕ</div>
@@ -3244,11 +3244,6 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
  <h3 id="gtiRepeatTrainingTitle"></h3><p id="gtiRepeatTrainingText"></p>
  <div id="gtiRepeatTrainingVariables" class="gti-rt-variables" hidden><code id="gtiRepeatTrainingVarId">{id}</code><code id="gtiRepeatTrainingVarTime">{time}</code></div>
  <div class="gti-rt-note" id="gtiRepeatTrainingHint"></div>
- <div class="gti-rt-actions">
-  <button type="button" id="gtiRepeatTrainingBack">Назад</button>
-  <button type="button" id="gtiRepeatTrainingNext" class="primary-action">Далее</button>
-  <button type="button" id="gtiRepeatTrainingSkip">Пропустить</button>
- </div>
 </section>
 <script id="gti-repeat-training-runtime">
 (()=>{

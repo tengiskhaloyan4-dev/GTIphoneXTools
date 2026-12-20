@@ -198,7 +198,7 @@ final class KeyboardViewController: UIInputViewController {
                         guard self.sharedSettingsTimer != nil else { return }
                         let commandsChanged = commands != self.lastSharedCommands
                         if commandsChanged { self.lastSharedCommands = commands }
-                        let normalizedHeight = 296
+                        let normalizedHeight = 270
                         let heightChanged = CGFloat(normalizedHeight) != self.keyboardHeight
                         let adminLevelChanged = normalizedLevel != self.adminLevel
                         if adminLevelChanged { self.adminLevel = normalizedLevel }
@@ -407,7 +407,7 @@ final class KeyboardViewController: UIInputViewController {
     private func applySavedKeyboardHeight() {
         // Keep one stable extension height across every category. The middle
         // content scrolls; only the body region changes when tabs are switched.
-        keyboardHeight = 296
+        keyboardHeight = 270
 
         recordKeyboardBuildDiagnostic("height: apply=\(keyboardHeight) existingConstraint=\(keyboardHeightConstraint != nil)")
         if let constraint = keyboardHeightConstraint {
@@ -1276,9 +1276,32 @@ final class KeyboardViewController: UIInputViewController {
             return
         }
 
-        // The Ordinary tab is a clean typing layout: only the standard
-        // letter/number keys remain, with no custom fields or command buttons.
-        if selectedCategory != "commands" && !smartMode {
+        // Admin, Punishment and Fam-War keep a normal typing keyboard and expose ID/Time quick fields.
+        let usesQuickFields = ["admin", "punishment", "famwar"].contains(selectedCategory)
+        if usesQuickFields && !smartMode {
+            let fieldsRow = UIStackView()
+            fieldsRow.axis = .horizontal
+            fieldsRow.spacing = 5
+            fieldsRow.distribution = .fillEqually
+            fieldsRow.heightAnchor.constraint(equalToConstant: 27).isActive = true
+            for (key, title) in [("id", "ID"), ("time", "Time")] {
+                let value = quickValues[key] ?? ""
+                let shownValue = value.isEmpty ? " " : value
+                let fieldButton = makeKey("[\\(title): \\(shownValue)]", special: activeQuickField == key) { [weak self] in
+                    guard let self else { return }
+                    self.activeQuickField = self.activeQuickField == key ? "" : key
+                    self.smartMode = false
+                    self.buildKeyboard()
+                }
+                fieldButton.titleLabel?.font = .systemFont(ofSize: 10, weight: .bold)
+                fieldButton.titleLabel?.adjustsFontSizeToFitWidth = true
+                fieldButton.titleLabel?.minimumScaleFactor = 0.65
+                fieldButton.heightAnchor.constraint(equalToConstant: 27).isActive = true
+                fieldsRow.addArrangedSubview(fieldButton)
+            }
+            stack.addArrangedSubview(fieldsRow)
+        }
+
         // The outer bodyScroll already provides vertical scrolling. Keep the
         // command grid directly in its content stack to avoid nested scroll views
         // with competing fixed-height constraints during category changes.
@@ -1412,9 +1435,8 @@ final class KeyboardViewController: UIInputViewController {
             stack.addArrangedSubview(actions)
         }
 
-        // Letter rows are shown on Ordinary, or while entering smart fields.
-        // Saved-command categories use their scrollable grid instead.
-        if selectedCategory == "commands" || smartMode {
+        // Ordinary, Admin, Punishment and Fam-War retain full typing keys.
+        if ["commands", "admin", "punishment", "famwar"].contains(selectedCategory) || smartMode {
         let rows = isNumbers ? numbers : letters
 
         for keys in rows {
@@ -1423,7 +1445,7 @@ final class KeyboardViewController: UIInputViewController {
             row.spacing = 3
             row.distribution = .fillEqually
 
-            let keyRowHeight: CGFloat = 48
+            let keyRowHeight: CGFloat = 40
             row.heightAnchor.constraint(
                 equalToConstant: keyRowHeight
             ).isActive = true

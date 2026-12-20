@@ -71,6 +71,7 @@ final class KeyboardViewController: UIInputViewController {
     private var lastTrackerBroadcastLive = false
     private var lastVideoRecordingUIState = ""
     private let trackerStateQueue = DispatchQueue(label: "com.gtiphonextools.keyboard.tracker-state", qos: .userInitiated)
+    private let sharedSettingsQueue = DispatchQueue(label: "com.gtiphonextools.keyboard.shared-settings", qos: .utility)
     private var lastSyncDiagnostic = ""
     private var lastSharedCommands = ""
     private var lastTrackerReport = ""
@@ -132,6 +133,8 @@ final class KeyboardViewController: UIInputViewController {
 
     private func startSharedSettingsWatcher() {
         sharedSettingsTimer?.invalidate()
+        lastSeenSyncVersion = nil
+        lastSeenTrackerSyncVersion = nil
 
         let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
             guard let self else { return }
@@ -141,45 +144,51 @@ final class KeyboardViewController: UIInputViewController {
                 return
             }
 
-            // Ordinary ticks read version tokens only. Payload decoding happens once per change.
+            // The main-thread timer reads only small state/version values. Payload
+            // parsing and queue filtering run on a serial utility queue.
             let syncVersion = defaults.string(forKey: "syncVersion") ?? ""
             if self.lastSeenSyncVersion != syncVersion {
                 self.lastSeenSyncVersion = syncVersion
-                let commands = defaults.string(forKey: "commands") ?? ""
-                let height = defaults.integer(forKey: "keyboardHeight")
-                let storedLevel = defaults.integer(forKey: "adminLevel")
-                let normalizedLevel = min(max(storedLevel == 0 ? 1 : storedLevel, 1), 5)
-                let decodedCommands = commands.data(using: .utf8).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: [[String: Any]]] }
-                var diagnosticsChanged = false
-                if let decodedCommands, !syncVersion.isEmpty, defaults.string(forKey: "keyboardAckVersion") != syncVersion {
-                    let commandCount = decodedCommands.values.reduce(0) { $0 + $1.count }
-                    defaults.set(commandCount, forKey: "keyboardCommandsCount")
-                    defaults.set(syncVersion, forKey: "keyboardAckVersion")
-                    defaults.set(Date().timeIntervalSince1970, forKey: "keyboardLastReadAt")
-                    defaults.set(normalizedLevel, forKey: "keyboardLastReadLevel")
-                    diagnosticsChanged = true
+                self.sharedSettingsQueue.async { [weak self] in
+                    guard let self else { return }
+                    let commands = defaults.string(forKey: "commands") ?? ""
+                    let height = defaults.integer(forKey: "keyboardHeight")
+                    let storedLevel = defaults.integer(forKey: "adminLevel")
+                    let normalizedLevel = min(max(storedLevel == 0 ? 1 : storedLevel, 1), 5)
+                    let decodedCommands = commands.data(using: .utf8).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: [[String: Any]]] }
+                    var diagnosticsChanged = false
+                    if let decodedCommands, !syncVersion.isEmpty, defaults.string(forKey: "keyboardAckVersion") != syncVersion {
+                        defaults.set(decodedCommands.values.reduce(0) { $0 + $1.count }, forKey: "keyboardCommandsCount")
+                        defaults.set(syncVersion, forKey: "keyboardAckVersion")
+                        defaults.set(Date().timeIntervalSince1970, forKey: "keyboardLastReadAt")
+                        defaults.set(normalizedLevel, forKey: "keyboardLastReadLevel")
+                        diagnosticsChanged = true
+                    }
+                    let readStatus: String
+                    if commands.isEmpty { readStatus = "commands_missing" }
+                    else if decodedCommands == nil { readStatus = "commands_invalid_json" }
+                    else if syncVersion.isEmpty { readStatus = "sync_version_missing" }
+                    else if defaults.string(forKey: "keyboardAckVersion") == syncVersion { readStatus = "acknowledged" }
+                    else { readStatus = "payload_read_ack_pending" }
+                    let bundleIdentifier = Bundle.main.bundleIdentifier ?? ""
+                    if defaults.string(forKey: "keyboardBundleIdentifier") != bundleIdentifier { defaults.set(bundleIdentifier, forKey: "keyboardBundleIdentifier"); diagnosticsChanged = true }
+                    if defaults.string(forKey: "keyboardAppGroupIdentifier") != self.appGroup { defaults.set(self.appGroup, forKey: "keyboardAppGroupIdentifier"); diagnosticsChanged = true }
+                    if !defaults.bool(forKey: "keyboardContainerAvailable") { defaults.set(true, forKey: "keyboardContainerAvailable"); diagnosticsChanged = true }
+                    if defaults.string(forKey: "keyboardLastReadStatus") != readStatus { defaults.set(readStatus, forKey: "keyboardLastReadStatus"); diagnosticsChanged = true }
+                    if diagnosticsChanged { defaults.set(Date().timeIntervalSince1970, forKey: "keyboardDiagnosticsUpdatedAt") }
+                    DispatchQueue.main.async {
+                        guard self.sharedSettingsTimer != nil else { return }
+                        let commandsChanged = commands != self.lastSharedCommands
+                        if commandsChanged { self.lastSharedCommands = commands }
+                        let normalizedHeight = min(max(height == 0 ? 225 : height, 150), 300)
+                        let heightChanged = CGFloat(normalizedHeight) != self.keyboardHeight
+                        let adminLevelChanged = normalizedLevel != self.adminLevel
+                        if adminLevelChanged { self.adminLevel = normalizedLevel }
+                        if heightChanged { self.applySavedKeyboardHeight() }
+                        if commandsChanged || heightChanged || adminLevelChanged { self.buildKeyboard() }
+                        self.logSyncDiagnostic("Read stage=\(readStatus), bundle=\(bundleIdentifier), group=\(self.appGroup), commands=\(decodedCommands?.values.reduce(0) { $0 + $1.count } ?? 0)")
+                    }
                 }
-                let readStatus: String
-                if commands.isEmpty { readStatus = "commands_missing" }
-                else if decodedCommands == nil { readStatus = "commands_invalid_json" }
-                else if syncVersion.isEmpty { readStatus = "sync_version_missing" }
-                else if defaults.string(forKey: "keyboardAckVersion") == syncVersion { readStatus = "acknowledged" }
-                else { readStatus = "payload_read_ack_pending" }
-                let bundleIdentifier = Bundle.main.bundleIdentifier ?? ""
-                if defaults.string(forKey: "keyboardBundleIdentifier") != bundleIdentifier { defaults.set(bundleIdentifier, forKey: "keyboardBundleIdentifier"); diagnosticsChanged = true }
-                if defaults.string(forKey: "keyboardAppGroupIdentifier") != self.appGroup { defaults.set(self.appGroup, forKey: "keyboardAppGroupIdentifier"); diagnosticsChanged = true }
-                if !defaults.bool(forKey: "keyboardContainerAvailable") { defaults.set(true, forKey: "keyboardContainerAvailable"); diagnosticsChanged = true }
-                if defaults.string(forKey: "keyboardLastReadStatus") != readStatus { defaults.set(readStatus, forKey: "keyboardLastReadStatus"); diagnosticsChanged = true }
-                if diagnosticsChanged { defaults.set(Date().timeIntervalSince1970, forKey: "keyboardDiagnosticsUpdatedAt") }
-                let commandsChanged = commands != self.lastSharedCommands
-                if commandsChanged { self.lastSharedCommands = commands }
-                let normalizedHeight = min(max(height == 0 ? 225 : height, 150), 300)
-                let heightChanged = CGFloat(normalizedHeight) != self.keyboardHeight
-                let adminLevelChanged = normalizedLevel != self.adminLevel
-                if adminLevelChanged { self.adminLevel = normalizedLevel }
-                if heightChanged { self.applySavedKeyboardHeight() }
-                if commandsChanged || heightChanged || adminLevelChanged { self.buildKeyboard() }
-                self.logSyncDiagnostic("Read stage=\(readStatus), bundle=\(bundleIdentifier), group=\(self.appGroup), commands=\(decodedCommands?.values.reduce(0) { $0 + $1.count } ?? 0)")
             }
 
             let trackerVersion = defaults.string(forKey: "trackerSyncVersion") ?? ""
@@ -191,17 +200,24 @@ final class KeyboardViewController: UIInputViewController {
             if self.lastSeenTrackerSyncVersion != trackerVersion || self.lastTrackerBroadcastLive != trackerLive {
                 self.lastSeenTrackerSyncVersion = trackerVersion
                 self.lastTrackerBroadcastLive = trackerLive
-                let startedAt = defaults.double(forKey: "trackerStartedAt")
-                let report = trackerLive ? self.latestTrackerReportPayload(from: defaults, startedAt: startedAt) : ""
-                if report != self.lastTrackerReport {
-                    self.lastTrackerReport = report
-                    self.trackerReport = self.decodeTrackerReport(report)
-                    if self.selectedCategory == "tracker" { self.scheduleTrackerKeyboardRefresh() }
-                }
-                if !trackerVersion.isEmpty && defaults.string(forKey: "keyboardTrackerAckVersion") != trackerVersion {
-                    defaults.set(trackerVersion, forKey: "keyboardTrackerAckVersion")
-                    defaults.set(now, forKey: "keyboardTrackerLastReadAt")
-                    defaults.set(self.trackerReport?["id"] as? String ?? "", forKey: "keyboardTrackerLastReadReportID")
+                self.sharedSettingsQueue.async { [weak self] in
+                    guard let self else { return }
+                    let startedAt = defaults.double(forKey: "trackerStartedAt")
+                    let report = trackerLive ? self.latestTrackerReportPayload(from: defaults, startedAt: startedAt) : ""
+                    let decodedReport = self.decodeTrackerReport(report)
+                    if !trackerVersion.isEmpty && defaults.string(forKey: "keyboardTrackerAckVersion") != trackerVersion {
+                        defaults.set(trackerVersion, forKey: "keyboardTrackerAckVersion")
+                        defaults.set(now, forKey: "keyboardTrackerLastReadAt")
+                        defaults.set(decodedReport?["id"] as? String ?? "", forKey: "keyboardTrackerLastReadReportID")
+                    }
+                    DispatchQueue.main.async {
+                        guard self.sharedSettingsTimer != nil else { return }
+                        if report != self.lastTrackerReport {
+                            self.lastTrackerReport = report
+                            self.trackerReport = decodedReport
+                            if self.selectedCategory == "tracker" { self.scheduleTrackerKeyboardRefresh() }
+                        }
+                    }
                 }
             }
 

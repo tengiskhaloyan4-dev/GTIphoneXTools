@@ -89,7 +89,7 @@ jobs:
           cp index.html www/index.html
           cp voice-lines.js www/voice-lines.js
           mkdir -p www/voice/Lines
-          for i in $(seq -w 1 90); do cp "$i.mp3" www/voice/Lines/; done
+          for i in $(seq 1 90); do clip=$(printf "%03d.mp3" "$i"); test -s "$clip"; cp "$clip" www/voice/Lines/; done
           test "$(find www/voice/Lines -maxdepth 1 -name '*.mp3' | wc -l | tr -d ' ')" = 90
           cp chat-tracker.js www/chat-tracker.js
           cp chat-tracker.json www/chat-tracker.json

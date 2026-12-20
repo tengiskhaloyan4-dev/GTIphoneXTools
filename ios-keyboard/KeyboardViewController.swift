@@ -593,7 +593,8 @@ final class KeyboardViewController: UIInputViewController {
             defaults.set(queue, forKey: "gtiTrackerNativeQueue")
             self.syncTrackerActiveReport(defaults, queue: queue)
             defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
-            defaults.synchronize()        }
+            defaults.synchronize()
+        }
     }
 
     private func trackerEventKey(_ report: [String: Any]) -> String {
@@ -1695,7 +1696,8 @@ final class KeyboardViewController: UIInputViewController {
         let anchors: [
             (
                 px: Double,
-                py: Double,                x: Double,
+                py: Double,
+                x: Double,
                 y: Double,
                 z: Double
             )

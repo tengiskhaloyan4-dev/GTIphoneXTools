@@ -342,12 +342,14 @@ final class KeyboardViewController: UIInputViewController {
             let lastVideoFrameAt = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
             let videoLive = broadcastStatus == "broadcasting" && lastVideoFrameAt > 0 && now - lastVideoFrameAt < 8
             let recordingStatus = defaults.string(forKey: "gtiRecordingStatus") ?? "waiting"
+            let recordingStartedAt = defaults.double(forKey: "gtiRecordingStartedAt")
+            let recordingElapsedSecond = recordingStartedAt > 0 ? max(0, Int(now - recordingStartedAt)) : 0
             let recordingError = defaults.string(forKey: "gtiRecordingLastError") ?? ""
             let broadcastActive = ["starting", "broadcasting", "paused"].contains(broadcastStatus)
-            let videoUIState = "\(videoEnabled)|\(videoLive)|\(broadcastActive)|\(recordingStatus)|\(recordingError)"
+            let videoUIState = "\(videoEnabled)|\(videoLive)|\(broadcastActive)|\(recordingStatus)|\(recordingError)|\(recordingElapsedSecond)"
             if videoUIState != self.lastVideoRecordingUIState {
                 self.lastVideoRecordingUIState = videoUIState
-                self.updateVideoRecordingUI(enabled: videoEnabled, live: videoLive, broadcastActive: broadcastActive, recordingStatus: recordingStatus, error: recordingError)
+                self.updateVideoRecordingUI(enabled: videoEnabled, live: videoLive, broadcastActive: broadcastActive, recordingStatus: recordingStatus, recordingStartedAt: recordingStartedAt, error: recordingError)
             }
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -385,7 +387,7 @@ final class KeyboardViewController: UIInputViewController {
         return json
     }
 
-    private func updateVideoRecordingUI(enabled: Bool, live: Bool, broadcastActive: Bool, recordingStatus: String, error: String) {
+    private func updateVideoRecordingUI(enabled: Bool, live: Bool, broadcastActive: Bool, recordingStatus: String, recordingStartedAt: TimeInterval, error: String) {
         broadcastPickerView?.setRecordingEnabled(enabled)
         broadcastPickerView?.setBroadcastLive(broadcastActive)
         videoRecordingButton?.setTitle(enabled ? "■ СТОП REC" : "📹 ВИДЕО REC", for: .normal)
@@ -396,7 +398,11 @@ final class KeyboardViewController: UIInputViewController {
         if recordingStatus == "failed" {
             message = "Ошибка записи: " + (error.isEmpty ? "проверь разрешения и хранилище" : error)
         } else if recordingStatus == "recording" && enabled {
-            message = "● Идёт реальная запись экрана"
+            let elapsed = max(0, Int(Date().timeIntervalSince1970 - recordingStartedAt))
+            let hours = elapsed / 3600
+            let minutes = (elapsed % 3600) / 60
+            let seconds = elapsed % 60
+            message = String(format: "🔴 REC %02d:%02d:%02d", hours, minutes, seconds)
         } else if enabled && live {
             message = "Трансляция активна · запускаю запись…"
         } else if enabled {

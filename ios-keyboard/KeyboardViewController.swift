@@ -509,14 +509,17 @@ final class KeyboardViewController: UIInputViewController {
                 defaults.set(eventKey, forKey: "gtiTrackerHelpReportKey")
                 defaults.set(0, forKey: "gtiTrackerHelpStep")
             }
+            let step = defaults.integer(forKey: "gtiTrackerHelpStep") % 3
             let message: String
-            if defaults.integer(forKey: "gtiTrackerHelpStep") == 0 {
+            switch step {
+            case 0:
+                message = "/ans \(id) Приветствую, передал ваш вопрос/жалобу, ожидайте."
+            case 1:
                 message = "/a [ATOOLS]: Нужна помощь!"
-                defaults.set(1, forKey: "gtiTrackerHelpStep")
-            } else {
+            default:
                 message = "/a [ATOOLS]: \(nickname)[\(id)]: \(text)"
-                defaults.set(0, forKey: "gtiTrackerHelpStep")
             }
+            defaults.set((step + 1) % 3, forKey: "gtiTrackerHelpStep")
             defaults.synchronize()
             DispatchQueue.main.async { [weak self] in
                 self?.textDocumentProxy.insertText(message)

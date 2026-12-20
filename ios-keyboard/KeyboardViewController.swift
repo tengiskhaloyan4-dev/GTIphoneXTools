@@ -378,7 +378,7 @@ final class KeyboardViewController: UIInputViewController {
         // content scrolls; only the body region changes when tabs are switched.
         keyboardHeight = 296
 
-        recordKeyboardBuildDiagnostic("height: apply=\\(keyboardHeight) existingConstraint=\\(keyboardHeightConstraint != nil)")
+        recordKeyboardBuildDiagnostic("height: apply=\(keyboardHeight) existingConstraint=\(keyboardHeightConstraint != nil)")
         if let constraint = keyboardHeightConstraint {
             constraint.constant = keyboardHeight
         } else {
@@ -694,11 +694,11 @@ final class KeyboardViewController: UIInputViewController {
         let raw = defaults.string(forKey: "commands") ?? ""
         let version = defaults.string(forKey: "syncVersion") ?? ""
         if raw == cachedCommandsJSON && version == cachedCommandsVersion {
-            recordKeyboardBuildDiagnostic("commands: cache hit version=\\(version)")
+            recordKeyboardBuildDiagnostic("commands: cache hit version=\(version)")
             return cachedCommandsObject
         }
 
-        recordKeyboardBuildDiagnostic("commands: читаю JSON bytes=\\(raw.utf8.count) version=\\(version)", flush: true)
+        recordKeyboardBuildDiagnostic("commands: читаю JSON bytes=\(raw.utf8.count) version=\(version)", flush: true)
         guard !raw.isEmpty, let data = raw.data(using: .utf8) else {
             cachedCommandsJSON = raw
             cachedCommandsVersion = version
@@ -721,32 +721,32 @@ final class KeyboardViewController: UIInputViewController {
                 if let items = value as? [[String: Any]] {
                     result[key] = items
                 } else {
-                    recordKeyboardBuildDiagnostic("commands: пропущена категория с неверным типом key=\\(key)")
+                    recordKeyboardBuildDiagnostic("commands: пропущена категория с неверным типом key=\(key)")
                 }
             }
             cachedCommandsJSON = raw
             cachedCommandsVersion = version
             cachedCommandsObject = result
             let count = result.values.reduce(0) { $0 + $1.count }
-            recordKeyboardBuildDiagnostic("commands: JSON прочитан категорий=\\(result.count) команд=\\(count)")
+            recordKeyboardBuildDiagnostic("commands: JSON прочитан категорий=\(result.count) команд=\(count)")
             return result
         } catch {
             cachedCommandsJSON = raw
             cachedCommandsVersion = version
             cachedCommandsObject = [:]
-            recordKeyboardBuildDiagnostic("commands: ошибка JSON: \\(error.localizedDescription)", flush: true)
+            recordKeyboardBuildDiagnostic("commands: ошибка JSON: \(error.localizedDescription)", flush: true)
             return [:]
         }
     }
 
     private func savedCommands() -> [[String: Any]] {
         let category = selectedCategory
-        recordKeyboardBuildDiagnostic("commands: filter start category=\\(category) adminLevel=\\(adminLevel)")
+        recordKeyboardBuildDiagnostic("commands: filter start category=\(category) adminLevel=\(adminLevel)")
         // Quick replies are stored under "replies" but shown inside the Tracker tab.
         let storageKey = category == "tracker" ? "replies" : category
         let items = savedObject()[storageKey] ?? []
         guard ["admin", "punishment", "famwar"].contains(category) else {
-            recordKeyboardBuildDiagnostic("commands: filter skipped category=\\(category) count=\\(items.count)")
+            recordKeyboardBuildDiagnostic("commands: filter skipped category=\(category) count=\(items.count)")
             return items
         }
         // NSNumber handles JSON integer values consistently across Foundation versions.
@@ -755,12 +755,12 @@ final class KeyboardViewController: UIInputViewController {
             let minimumLevel = (1...5).contains(storedMinimumLevel) ? storedMinimumLevel : 1
             return minimumLevel <= adminLevel
         }
-        recordKeyboardBuildDiagnostic("commands: filter done category=\\(category) level=\\(adminLevel) total=\\(items.count) visible=\\(filtered.count)")
+        recordKeyboardBuildDiagnostic("commands: filter done category=\(category) level=\(adminLevel) total=\(items.count) visible=\(filtered.count)")
         return filtered
     }
 
     private func buildKeyboard() {
-        recordKeyboardBuildDiagnostic("build: start category=\\(selectedCategory) level=\\(adminLevel)", flush: true)
+        recordKeyboardBuildDiagnostic("build: start category=\(selectedCategory) level=\(adminLevel)", flush: true)
         // A rebuilt keyboard may create a new video button; let the next cheap
         // watcher tick apply the cached live/idle state to that new view.
         lastVideoRecordingUIState = ""
@@ -894,7 +894,7 @@ final class KeyboardViewController: UIInputViewController {
                 // doing so can make the host input view dismiss itself.
                 self.selectedCategory = key
                 self.smartMode = false
-                self.recordKeyboardBuildDiagnostic("tab: selected category=\\(key) level=\\(self.adminLevel)", flush: true)
+                self.recordKeyboardBuildDiagnostic("tab: selected category=\(key) level=\(self.adminLevel)", flush: true)
                 // Let UIKit finish dispatching the tab button touch before replacing its view hierarchy.
                 DispatchQueue.main.async { [weak self] in
                     guard let self, self.isViewLoaded else { return }
@@ -1094,11 +1094,11 @@ final class KeyboardViewController: UIInputViewController {
                 stack.addArrangedSubview(card)
                 let normalizedReportText = reportText.lowercased().replacingOccurrences(of: "ё", with: "е")
                 let isPunishmentInquiry = normalizedReportText.range(
-                    of: #"(проверь(?:те)?\\s+мое\\s+наказан|есть\\s+ли\\s+у\\s+меня\\s+наказан)"#,
+                    of: #"(проверь(?:те)?\s+мое\s+наказан|есть\s+ли\s+у\s+меня\s+наказан)"#,
                     options: .regularExpression
                 ) != nil
                 if isPunishmentInquiry {
-                    let inquiryFingerprint = "\\(nickname.lowercased())|\\(playerID)|\\(normalizedReportText)"
+                    let inquiryFingerprint = "\(nickname.lowercased())|\(playerID)|\(normalizedReportText)"
                     let defaults = UserDefaults(suiteName: appGroup)
                     if defaults?.string(forKey: "gtiTrackerPunishmentInquiryFingerprint") != inquiryFingerprint {
                         defaults?.set(inquiryFingerprint, forKey: "gtiTrackerPunishmentInquiryFingerprint")
@@ -1111,13 +1111,13 @@ final class KeyboardViewController: UIInputViewController {
                         let currentStep = defaults.string(forKey: "gtiTrackerPunishmentInquiryFingerprint") == inquiryFingerprint
                             ? defaults.integer(forKey: "gtiTrackerPunishmentInquiryStep") : 0
                         let command = currentStep == 0
-                            ? "/getinfo \\(playerID)"
+                            ? "/getinfo \(playerID)"
                             : "/ans \\(playerID) Приветствую, какое наказание и на какой срок?"
                         defaults.set(inquiryFingerprint, forKey: "gtiTrackerPunishmentInquiryFingerprint")
                         defaults.set(currentStep == 0 ? 1 : 0, forKey: "gtiTrackerPunishmentInquiryStep")
                         defaults.synchronize()
                         self.textDocumentProxy.insertText(command)
-                        self.recordKeyboardBuildDiagnostic("tracker: punishment inquiry inserted step=\\(currentStep + 1) id=\\(playerID)", flush: true)
+                        self.recordKeyboardBuildDiagnostic("tracker: punishment inquiry inserted step=\(currentStep + 1) id=\(playerID)", flush: true)
                         self.scheduleTrackerKeyboardRefresh()
                     })
                 }
@@ -1266,10 +1266,10 @@ final class KeyboardViewController: UIInputViewController {
         // Other keyboard categories continue to show their saved commands.
         if selectedCategory != "tracker" || trackerReport != nil {
             let visibleCommands = savedCommands()
-            recordKeyboardBuildDiagnostic("build: creating command buttons count=\\(visibleCommands.count) category=\\(selectedCategory)")
+            recordKeyboardBuildDiagnostic("build: creating command buttons count=\(visibleCommands.count) category=\(selectedCategory)")
             for (index, item) in visibleCommands.enumerated() {
                 let name = item["name"] as? String ?? "Кнопка"
-                recordKeyboardBuildDiagnostic("build: create button \\(index + 1)/\\(visibleCommands.count) name=\\(name)")
+                recordKeyboardBuildDiagnostic("build: create button \(index + 1)/\(visibleCommands.count) name=\(name)")
                 let button = makeKey(name, special: true) { [weak self] in
                     self?.runCommand(item)
                 }
@@ -1279,9 +1279,9 @@ final class KeyboardViewController: UIInputViewController {
                 button.titleLabel?.textAlignment = .center
                 button.titleLabel?.adjustsFontSizeToFitWidth = true
                 button.titleLabel?.minimumScaleFactor = 0.72
-                recordKeyboardBuildDiagnostic("build: add button \\(index + 1)/\\(visibleCommands.count) name=\\(name)")
+                recordKeyboardBuildDiagnostic("build: add button \(index + 1)/\(visibleCommands.count) name=\(name)")
                 addCommandButton(button)
-                recordKeyboardBuildDiagnostic("build: button added \\(index + 1)/\\(visibleCommands.count)")
+                recordKeyboardBuildDiagnostic("build: button added \(index + 1)/\(visibleCommands.count)")
             }
         }
 
@@ -1403,7 +1403,7 @@ final class KeyboardViewController: UIInputViewController {
         }
 
         }
-        recordKeyboardBuildDiagnostic("build: complete category=\\(selectedCategory) level=\\(adminLevel)")
+        recordKeyboardBuildDiagnostic("build: complete category=\(selectedCategory) level=\(adminLevel)")
     }
 
     // Загрузка новой карты из ресурсов клавиатуры.

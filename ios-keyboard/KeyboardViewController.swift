@@ -910,7 +910,7 @@ final class KeyboardViewController: UIInputViewController {
         videoRow.alignment = .center
         videoRow.spacing = 6
         videoRow.distribution = .fill
-        videoRow.heightAnchor.constraint(equalToConstant: 18).isActive = true
+        videoRow.heightAnchor.constraint(equalToConstant: 22).isActive = true
 
         let broadcastPicker = GTVideoBroadcastPickerView(frame: .zero)
         broadcastPicker.preferredExtension = broadcastExtensionIdentifier
@@ -927,7 +927,7 @@ final class KeyboardViewController: UIInputViewController {
         broadcastPicker.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             broadcastPicker.widthAnchor.constraint(equalToConstant: 92),
-            broadcastPicker.heightAnchor.constraint(equalToConstant: 18)
+            broadcastPicker.heightAnchor.constraint(equalToConstant: 22)
         ])
         videoRow.addArrangedSubview(broadcastPicker)
 

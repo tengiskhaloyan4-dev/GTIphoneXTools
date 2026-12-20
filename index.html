@@ -3399,7 +3399,7 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
   if(step.screen!=='detail'||step.openCommands)setScreen(step);
   if(step.openLanguage&&!document.getElementById('commandModal')?.classList.contains('show'))window.openLanguagePicker?.();
   if(step.openCreate&&!savedCommand&&!document.getElementById('commandModal')?.classList.contains('show'))window.openCreateCommand?.('admin',document.querySelector('#detailContent [data-command-category="admin"]'));
-  if(step.keepModal&&!savedCommand&&!document.getElementById('commandModal')?.classList.contains('show'))window.openCreateCommand?.('commands',document.querySelector('#detailContent [data-command-category="commands"]'));
+  if(step.keepModal&&!savedCommand&&!document.getElementById('commandModal')?.classList.contains('show'))window.openCreateCommand?.('admin',document.querySelector('#detailContent [data-command-category="admin"]'));
   byId('gtiRepeatTrainingTitle').textContent=step.title;byId('gtiRepeatTrainingText').textContent=step.text;byId('gtiRepeatTrainingHint').textContent='';
   byId('gtiRepeatTrainingVariables').hidden=!step.variables;
   byId('gtiRepeatTrainingProgress').style.width=((index+1)/steps.length*100)+'%';

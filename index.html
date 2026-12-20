@@ -1796,7 +1796,7 @@ body.gti-holiday-theme .bottom-nav{border-top:1px solid #d5b45c!important;backgr
   <div class="setting" onclick="openTool(&quot;keyboardSize&quot;)"><span class="symbol">↕️</span><strong>Размер клавиатуры</strong><span class="setting-value" id="keyboardSizeValue">Средний ›</span></div>
   <div class="setting"><span class="symbol">👑</span><strong>Актуальный уровень администрации</strong><select id="adminLevelSelect" aria-label="Уровень администрации" onchange="saveAdminLevelSetting(this.value)" style="max-width:76px;padding:7px 8px"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></div>
   <div class="setting" onclick="openLanguagePicker()"><span class="symbol">🌐</span><strong>Язык приложения</strong><span class="setting-value" id="languageSettingValue">Русский　›</span></div>
-  <div class="setting" role="button" tabindex="0" onclick="window.gtiStartOnboarding()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.gtiStartOnboarding()}"><span class="symbol">🎓</span><strong>Пройти повторное обучение</strong><span class="setting-value">Начать ›</span></div>
+  <div class="setting" role="button" tabindex="0" onclick="window.gtiStartOnboarding()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.gtiStartOnboarding()}"><span class="symbol">🎓</span><strong>Открыть помощника</strong><span class="setting-value">Повторить обучение ›</span></div>
   <div class="setting" onclick="showMessage('GTIphonexTools — инструменты для iPhone.')"><span class="symbol">ⓘ</span><strong>О приложении</strong><span class="setting-value">›</span></div>
  </div>
  <button class="danger" onclick="showMessage('Очистка данных пока не подключена.')">▤　Очистить данные</button>
@@ -3390,7 +3390,7 @@ body.gti-repeat-training-active .command-modal{max-height:70vh;overflow-y:auto}
    if(!active||steps[index]?.id!=='save')return;
    const items=window.getCustomCommands?.('commands')||[];
    const saved=items.find(item=>item.name===saveName&&item.template===saveTemplate);
-   if(saved&&items.length>=saveBaseline){savedCommand=true;stopVoice();index++;variablePhase=0;render()}
+   if(saved&&items.length>saveBaseline){savedCommand=true;stopVoice();index++;variablePhase=0;render()}
    else{byId('gtiRepeatTrainingText').textContent='Кнопка пока не сохранена. Проверь название и шаблон, затем попробуй ещё раз.';byId('gtiRepeatTrainingHint').textContent='Если поле пустое, приложение покажет подсказку. Данные не удаляются.'}
   },180);
  },true);

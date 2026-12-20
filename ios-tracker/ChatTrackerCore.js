@@ -252,7 +252,7 @@ const PUNISHMENT_QUESTION_PATTERNS = [
 ];
 function isPunishmentQuestion(input) {
   const value = normalizeText(input);
-  if (!value || (!/[?？]/u.test(String(input)) && !/(?:ли|какое|какой|какая|почему|сколько|за что|когда)\b/u.test(value))) return false;
+  if (!value || (!/[?？]/u.test(String(input)) && !/(?:^|\s)(?:ли|какое|какой|какая|почему|сколько|за что|когда|у меня есть|на мне есть)(?:\s|$)/u.test(value))) return false;
   return PUNISHMENT_QUESTION_PATTERNS.some(pattern => pattern.test(value));
 }
 // Placeholder parser: update these patterns after receiving a real /getinfo OCR sample.

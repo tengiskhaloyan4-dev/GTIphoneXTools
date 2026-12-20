@@ -244,7 +244,7 @@ if (typeof window !== "undefined") window.ChatTrackerCore = {
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport,
+    parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport, adminSignature, parseAdminActionLine,
     currentUnanswered, skipVisibleReport, confirmReportAnswer,
     localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
     classifyOCRConfidence, TRACKER_COLOR_THRESHOLDS, passesColorGate

@@ -6,6 +6,7 @@ private final class GTVideoBroadcastPickerView: RPSystemBroadcastPickerView {
     var onBroadcastTouchDown: (() -> Void)?
     var onButtonConfigured: ((UIButton) -> Void)?
     private weak var configuredButton: UIButton?
+    private var recordingEnabled = false
 
     override func layoutSubviews() {
         super.layoutSubviews()
@@ -14,24 +15,29 @@ private final class GTVideoBroadcastPickerView: RPSystemBroadcastPickerView {
             button.addTarget(self, action: #selector(handleBroadcastTouchDown), for: .touchDown)
             configuredButton = button
         }
-        button.setTitle("📹 ВИДЕО REC", for: .normal)
         button.setImage(nil, for: .normal)
         button.titleLabel?.font = .systemFont(ofSize: 9, weight: .heavy)
         button.titleLabel?.adjustsFontSizeToFitWidth = true
         button.titleLabel?.minimumScaleFactor = 0.72
         button.setTitleColor(.white, for: .normal)
-        button.backgroundColor = UIColor(red: 0.02, green: 0.27, blue: 0.56, alpha: 1)
         button.layer.cornerRadius = 7
         button.layer.borderWidth = 1
         button.layer.borderColor = UIColor(red: 0.02, green: 0.86, blue: 1, alpha: 1).cgColor
         button.accessibilityLabel = "Начать или остановить запись экрана GTIphoneXTools"
+        applyRecordingAppearance(to: button)
         onButtonConfigured?(button)
     }
 
     func setRecordingEnabled(_ enabled: Bool) {
-        let button = subviews.compactMap { $0 as? UIButton }.first
-        button?.setTitle(enabled ? "■ СТОП REC" : "📹 ВИДЕО REC", for: .normal)
-        button?.backgroundColor = enabled
+        recordingEnabled = enabled
+        if let button = subviews.compactMap({ $0 as? UIButton }.first) {
+            applyRecordingAppearance(to: button)
+        }
+    }
+
+    private func applyRecordingAppearance(to button: UIButton) {
+        button.setTitle(recordingEnabled ? "■ СТОП REC" : "📹 ВИДЕО REC", for: .normal)
+        button.backgroundColor = recordingEnabled
             ? UIColor(red: 0.55, green: 0.08, blue: 0.12, alpha: 1)
             : UIColor(red: 0.02, green: 0.27, blue: 0.56, alpha: 1)
     }

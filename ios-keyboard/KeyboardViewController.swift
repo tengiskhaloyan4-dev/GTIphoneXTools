@@ -231,7 +231,12 @@ final class KeyboardViewController: UIInputViewController {
     private func latestTrackerReportPayload(from defaults: UserDefaults, startedAt: TimeInterval) -> String {
         guard startedAt > 0, defaults.object(forKey: "gtiTrackerNativeQueue") != nil else { return "" }
         let queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
-        let handled = Set((defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []).compactMap { $0["hash"] as? String })
+        let now = Date().timeIntervalSince1970
+        let handled = Set(
+            (defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? [])
+                .filter { now - ($0["timestamp"] as? Double ?? 0) < 30 * 24 * 60 * 60 }
+                .compactMap { $0["hash"] as? String }
+        )
         let pending = queue.filter { item in
             guard (item["status"] as? String ?? "unanswered") == "unanswered",
                   (item["createdAt"] as? Double ?? 0) >= startedAt else { return false }
@@ -589,6 +594,9 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func buildKeyboard() {
+        // A rebuilt keyboard may create a new video button; let the next cheap
+        // watcher tick apply the cached live/idle state to that new view.
+        lastVideoRecordingUIState = ""
         mapCoordinateLabel = nil
         mapInsertButton = nil
 

@@ -127,7 +127,7 @@ final class KeyboardViewController: UIInputViewController {
         sharedSettingsTimer?.invalidate()
 
         let timer = Timer(
-            timeInterval: 0.05,
+            timeInterval: 0.20,
             repeats: true
         ) { [weak self] _ in
             guard let self else { return }
@@ -379,7 +379,7 @@ final class KeyboardViewController: UIInputViewController {
         let saved = UserDefaults(suiteName: appGroup)?
             .integer(forKey: "keyboardHeight") ?? 225
 
-        keyboardHeight = CGFloat(min(max(saved == 0 || saved == 170 || saved == 185 || saved == 220 || saved == 235 ? 225 : saved, 150), 300))
+        keyboardHeight = CGFloat(min(max(saved == 0 ? 225 : saved, 150), 300))
 
         if let constraint = keyboardHeightConstraint {
             constraint.constant = keyboardHeight
@@ -1474,6 +1474,13 @@ final class KeyboardViewController: UIInputViewController {
             red: 0.25, green: 0.9, blue: 0.5, alpha: 0.8
         ).cgColor
 
+        if title == "⌫" {
+            let holdToClear = UILongPressGestureRecognizer(target: self, action: #selector(clearAllInputFromLongPress(_:)))
+            holdToClear.minimumPressDuration = 0.55
+            holdToClear.cancelsTouchesInView = true
+            button.addGestureRecognizer(holdToClear)
+        }
+
         if title == "🌐" {
             if needsInputModeSwitchKey {
                 // Use UIKit's standard input-mode list where a custom
@@ -1732,6 +1739,28 @@ final class KeyboardViewController: UIInputViewController {
         smartValues = [:]
 
         buildKeyboard()
+    }
+
+    @objc private func clearAllInputFromLongPress(_ gesture: UILongPressGestureRecognizer) {
+        guard gesture.state == .began else { return }
+        if smartMode {
+            smartInput = ""
+            buildKeyboard()
+            return
+        }
+        if !activeQuickField.isEmpty {
+            quickValues[activeQuickField] = ""
+            buildKeyboard()
+            return
+        }
+        // UITextDocumentProxy intentionally exposes only nearby context.
+        // Delete everything available before the cursor without moving focus.
+        var safety = 0
+        while let context = textDocumentProxy.documentContextBeforeInput,
+              !context.isEmpty, safety < 1000 {
+            textDocumentProxy.deleteBackward()
+            safety += 1
+        }
     }
 
     private func handle(_ key: String) {

@@ -1,61 +1,69 @@
 "use strict";
-// Tests for the in-app updater (index.html inline script) and the release script.
+// Tests for the update/release pipeline that is actually present in this repository.
+// The former test tried to extract a removed GTIUpdater inline script from index.html.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const vm = require("node:vm");
 const crypto = require("node:crypto");
 const rel = require("./release-update");
 
-const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
-const src = /<script id="gti-update-checker">([\s\S]*?)<\/script>/.exec(html)[1];
-const sandbox = { globalThis: null, console, crypto: crypto.webcrypto, Date, Promise, Uint8Array, Math, isFinite, Number, String, Object, Array, JSON, setTimeout, setInterval };
-sandbox.globalThis = sandbox; sandbox.window = sandbox; sandbox.fetch = undefined;
-vm.createContext(sandbox);
-vm.runInContext(src, sandbox);
-const U = sandbox.GTIUpdater;
-assert.ok(U, "GTIUpdater exposed");
+const root = path.join(__dirname, "..");
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+const manifestPath = path.join(root, "update-manifest.json");
 
-const ipa = Buffer.from("pretend-ipa-contents");
-const sha = crypto.createHash("sha256").update(ipa).digest("hex");
-const good = { version: "1.0.9", build: 9, ipaUrl: "https://example.com/a.ipa", sha256: sha };
+assert.ok(html.includes("</head>"), "index.html must have a closing head tag for build marker insertion");
 
-assert.ok(U.validManifest(good));
-assert.ok(!U.validManifest({ ...good, sha256: "abc" }));
-assert.ok(!U.validManifest({ ...good, ipaUrl: "http://insecure" }));
-assert.ok(!U.validManifest({ ...good, ipaUrl: "" }));
-assert.ok(!U.validManifest(null));
-assert.ok(U.isNewer(good, { build: 8 }));
-assert.ok(!U.isNewer(good, { build: 9 }));
-assert.ok(!U.isNewer(good, { build: 10 }));
-assert.ok(!U.isNewer({ ...good, sha256: "" }, { build: 1 }));          // placeholder manifest never prompts
-assert.ok(!U.isNewer({ build: 0, ipaUrl: "", sha256: "" }, { build: 0 }));
+const build = 42;
+const expectedVersion = rel.versionFor(build, pkg);
+assert.equal(expectedVersion, "1.0.42");
 
-const ab = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
-const mkFetch = (body, ok = true) => async () => ({ ok, status: ok ? 200 : 500, json: async () => body, arrayBuffer: async () => ab(body) });
+// Version stamping must insert a missing marker, update it, and remain idempotent.
+const stamped = rel.stampHtml(html, build);
+assert.ok(stamped.includes('window.GTI_APP_BUILD = { version: "1.0.42", build: 42 };'));
+const restamped = rel.stampHtml(stamped, 43);
+assert.equal((restamped.match(/build: 43/g) || []).length, 1);
+const inserted = rel.stampHtml("<html><head></head><body></body></html>", 1);
+assert.ok(inserted.includes('<script id="gti-app-build">'));
+assert.ok(inserted.includes('window.GTI_APP_BUILD = { version: "1.0.1", build: 1 };'));
+assert.ok(inserted.includes("</script>"));
+assert.throws(() => rel.stampHtml("<html></html>", 1), /head closing tag/);
 
-(async () => {
-  assert.deepEqual((await U.verifyIpa(ab(ipa), sha)).ok, true);
-  assert.deepEqual((await U.verifyIpa(ab(ipa), "0".repeat(64))).ok, false);
-  assert.equal(Buffer.from(await U.downloadAndVerify(good, mkFetch(ipa))).toString(), "pretend-ipa-contents");
-  await assert.rejects(U.downloadAndVerify({ ...good, sha256: "f".repeat(64) }, mkFetch(ipa)), /SHA-256/);
-  await assert.rejects(U.downloadAndVerify(good, mkFetch(ipa, false)), /HTTP 500/);
-  assert.equal((await U.checkForUpdate({ fetch: mkFetch(good), current: { build: 3 } })).build, 9);
-  assert.equal(await U.checkForUpdate({ fetch: mkFetch(good), current: { build: 9 } }), null);
-  await assert.rejects(U.checkForUpdate({ fetch: mkFetch({}, false), current: { build: 1 } }), /HTTP 500/);
+// A release manifest must describe the exact IPA bytes and provide a stable URL.
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "gti-update-test-"));
+try {
+  const ipaPath = path.join(tmpDir, "GTIphoneXTools.ipa");
+  const ipa = Buffer.from("test IPA payload for GTIphoneXTools");
+  fs.writeFileSync(ipaPath, ipa);
+  const sha = crypto.createHash("sha256").update(ipa).digest("hex");
+  const manifest = rel.buildManifest({
+    ipaPath,
+    build,
+    notes: "Тестовая сборка",
+    now: new Date("2026-12-20T00:00:00.000Z")
+  });
 
-  // release script
-  assert.equal(rel.versionFor(42, { version: "1.2.0" }), "1.2.42");
-  const stamped = rel.stampHtml(html, 42);
-  assert.match(stamped, /window\.GTI_APP_BUILD = \{ version: "1\.0\.42", build: 42 \};/);
-  assert.equal(rel.stampHtml(stamped, 43).match(/build: 43/).length, 1);       // idempotent re-stamp
-  assert.throws(() => rel.stampHtml("<html></html>", 1), /marker/);
-  const f = path.join(os.tmpdir(), "t.ipa"); fs.writeFileSync(f, ipa);
-  const m = rel.buildManifest({ ipaPath: f, build: 9, notes: "n" });
-  assert.equal(m.sha256, sha); assert.equal(m.build, 9);
-  assert.match(m.ipaUrl, /tengiskhaloyan4-dev\/GTIphoneXTools\/releases\/download\/build-9\/GTIphoneXTools\.ipa$/);
-  assert.ok(U.validManifest(m));
-  assert.ok(!U.validManifest(JSON.parse(fs.readFileSync(path.join(__dirname, "..", "update-manifest.json"), "utf8"))));
-  console.log("app updater tests passed");
-})().catch(e => { console.error(e); process.exit(1); });
+  assert.equal(manifest.version, expectedVersion);
+  assert.equal(manifest.build, build);
+  assert.equal(manifest.tag, "build-42");
+  assert.equal(manifest.sha256, sha);
+  assert.equal(manifest.size, ipa.length);
+  assert.equal(manifest.notes, "Тестовая сборка");
+  assert.equal(manifest.publishedAt, "2026-12-20T00:00:00.000Z");
+  assert.equal(
+    manifest.ipaUrl,
+    "https://github.com/tengiskhaloyan4-dev/GTIphoneXTools/releases/download/build-42/GTIphoneXTools.ipa"
+  );
+} finally {
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+}
+
+// The checked-in manifest is a placeholder until a successful main-branch release.
+const checkedInManifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+assert.ok(checkedInManifest && typeof checkedInManifest === "object");
+assert.equal(typeof checkedInManifest.build, "number");
+assert.equal(typeof checkedInManifest.ipaUrl, "string");
+assert.equal(typeof checkedInManifest.sha256, "string");
+
+console.log("update release pipeline tests passed");

@@ -15,6 +15,26 @@
   let pollBusy = false;
   let lastNativeErrorToast = "";
   let startupResetStarted = false;
+  let reportKeywordsSyncStarted = false;
+
+  async function syncReportKeywordsFromConfig() {
+    if (reportKeywordsSyncStarted) return;
+    const p = plugin();
+    if (!p?.saveTrackerPatterns) return;
+    reportKeywordsSyncStarted = true;
+    try {
+      const response = await fetch("./chat-tracker.json", { cache: "no-store" });
+      if (!response.ok) throw new Error("chat-tracker.json unavailable");
+      const config = await response.json();
+      const patterns = Array.isArray(config?.tracking?.reportKeywords)
+        ? config.tracking.reportKeywords.map(value => String(value || "").trim()).filter(Boolean)
+        : [];
+      if (patterns.length) await p.saveTrackerPatterns({ patterns });
+    } catch (error) {
+      console.warn("Tracker report keywords could not be loaded", error);
+      reportKeywordsSyncStarted = false;
+    }
+  }
 
   async function resetTrackerOnAppLaunch() {
     if (startupResetStarted) return;
@@ -403,6 +423,7 @@
   }
   function install() {
     resetTrackerOnAppLaunch();
+    syncReportKeywordsFromConfig();
     if(typeof window.renderChatTrackerSettings==="function" && !window.renderChatTrackerSettings.__runtimeWrapped) {
       const old=window.renderChatTrackerSettings;
       const wrapped=function(container){container.innerHTML="";mount(container);};

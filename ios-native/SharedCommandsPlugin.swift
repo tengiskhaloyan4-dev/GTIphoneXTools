@@ -128,11 +128,25 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         let now = Date().timeIntervalSince1970
+        var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
         var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
-        handled = handled.filter { now - ($0["timestamp"] as? Double ?? 0) < 7 * 24 * 60 * 60 }
+        handled = handled.filter { now - ($0["timestamp"] as? Double ?? 0) < 30 * 24 * 60 * 60 }
         let wasAlreadyHandled = handled.contains(where: { ($0["hash"] as? String) == fingerprint })
         if !wasAlreadyHandled {
-            handled.append(["hash": fingerprint, "timestamp": now])
+            var entry: [String: Any] = ["hash": fingerprint, "timestamp": now]
+            if let matching = queue.first(where: { item in
+                trackerReportHash(
+                    id: item["id"] as? String ?? "",
+                    nickname: item["nickname"] as? String ?? "",
+                    text: item["text"] as? String ?? ""
+                ) == fingerprint
+            }) {
+                entry["identity"] = trackerReportIdentity(
+                    id: matching["id"] as? String ?? "",
+                    nickname: matching["nickname"] as? String ?? ""
+                )
+            }
+            handled.append(entry)
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: "en_US_POSIX")
             formatter.timeZone = TimeZone.current
@@ -145,7 +159,6 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             defaults.set(defaults.integer(forKey: "gtiTrackerAnsweredCount") + 1, forKey: "gtiTrackerAnsweredCount")
         }
         defaults.set(Array(handled.suffix(300)), forKey: "gtiTrackerHandledFingerprints")
-        var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
         for index in queue.indices {
             let item = queue[index]
             let hash = trackerReportHash(
@@ -172,6 +185,15 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve(["saved": true, "updatedQueue": true])
     }
 
+
+    private func trackerReportIdentity(id: String, nickname: String) -> String {
+        func normalize(_ value: String) -> String {
+            let compatible = value.precomposedStringWithCompatibilityMapping.lowercased().replacingOccurrences(of: "ё", with: "е")
+            let cleaned = compatible.replacingOccurrences(of: "[^\\p{L}\\p{N}_]+", with: " ", options: .regularExpression)
+            return cleaned.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        }
+        return "\(id.trimmingCharacters(in: .whitespacesAndNewlines))|\(normalize(nickname))"
+    }
 
     private func trackerReportHash(id: String, nickname: String, text: String) -> String {
         func normalize(_ value: String) -> String {

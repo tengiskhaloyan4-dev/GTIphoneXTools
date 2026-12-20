@@ -145,6 +145,12 @@
       if(state.nativeStatus==="paused") {state.connectionIssue=false;state.issueAcknowledged=false;}
       if(previousStatus!==state.nativeStatus || trackerStateChanged) { save(); renderAll(); }
       if(state.enabled&&!state.paused&&state.hadBroadcast&&["finished","stopped","error","unavailable"].includes(state.nativeStatus)&&!state.connectionIssue){state.connectionIssue=true;state.issueAcknowledged=false;renderAll();}
+      if(Core.isNoReportStatus(data?.latestOCRText) && state.queue.length) {
+        // The live screen explicitly says there are no reports. Clear stale local OCR entries.
+        state.queue=state.queue.filter(item=>item.status==="answered");
+        persistQueue();
+        renderAll();
+      }
       if(Array.isArray(data?.queue)) {
         const nativeQueue=data.queue.filter(item=>item && !Core.isSystemPrompt(item.text));
         // Clear false positives already written by ReplayKit to the shared keyboard state.

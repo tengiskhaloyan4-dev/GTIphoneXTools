@@ -551,6 +551,7 @@ final class KeyboardViewController: UIInputViewController {
         if stage == "step1" {
             queue[index]["stage"] = "waiting"
             queue[index]["requestedAt"] = Date().timeIntervalSince1970
+            queue[index]["requestBaselineOCR"] = defaults.string(forKey: "gtiBroadcastLatestOCRText") ?? ""
             command = "/getinfo \(playerID)"
         } else if stage == "ready" {
             let hasPunishment = queue[index]["hasPunishment"] as? Bool ?? false

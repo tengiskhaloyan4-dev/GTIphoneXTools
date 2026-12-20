@@ -3224,8 +3224,8 @@ body.keyboard-open #gtiWinterFrame{display:none}
 #gtiRepeatTraining .gti-rt-variables code{display:inline-block;padding:6px 10px;border:1px solid #39718e;border-radius:8px;background:#071a2c;color:#c7e9ff;font-size:13px;font-weight:900}
 #gtiRepeatTraining .gti-rt-variables code.active{color:#fff;border-color:#fff;background:#0876b5;box-shadow:0 0 14px #00cfff}
 #gtiRepeatTraining .gti-rt-note{font-size:10px;color:#a8cde4}
-body.gti-repeat-training-active #commandModal{z-index:10005!important}
-body.gti-repeat-training-active #modal{z-index:10006!important}
+body.gti-repeat-training-active #commandModal{z-index:9996!important}
+body.gti-repeat-training-active #modal{z-index:9996!important}
 body.gti-repeat-training-active .command-modal{max-height:70vh;overflow-y:auto}
 body.gti-training-practice #gtiRepeatTraining{top:calc(42px + env(safe-area-inset-top));bottom:auto;max-height:18vh;overflow-y:auto}
 body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow-y:auto}
@@ -3280,7 +3280,7 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
   const entry=Array.isArray(window.GTI_VOICE_LINES)?window.GTI_VOICE_LINES.find(x=>Number(x.id)===Number(step.voiceId)):null;
   if(!entry?.filename){byId('gtiRepeatTrainingHint').textContent=step.hint||'Для этого шага пока нет аудиозаписи. Прочитай текст и нажми «Далее», когда будешь готов.';return false;}
   const current=token;
-  try{const audio=new Audio('voice/Lines/'+entry.filename);voice=audio;audio.preload='auto';audio.volume=1;audio.onended=()=>{if(active&&current===token&&index<steps.length-1)next()};audio.onerror=()=>{if(current===token){voice=null;byId('gtiRepeatTrainingHint').textContent='Аудиозапись пока недоступна. Прочитай текст и нажми «Далее», когда будешь готов.'}};const p=audio.play();if(p?.catch)p.catch(()=>{if(current===token){voice=null;byId('gtiRepeatTrainingHint').textContent='Аудиозапись пока недоступна. Прочитай текст и нажми «Далее», когда будешь готов.'}})}catch(_){voice=null;byId('gtiRepeatTrainingHint').textContent='Аудиозапись пока недоступна. Прочитай текст и нажми «Далее», когда будешь готов.'}return true;
+  try{const audio=new Audio('voice/Lines/'+entry.filename);voice=audio;audio.preload='auto';audio.volume=1;audio.onended=()=>{if(step.advanceOnEnd!==false&&active&&current===token&&index<steps.length-1)next()};audio.onerror=()=>{if(current===token){voice=null;byId('gtiRepeatTrainingHint').textContent='Аудиозапись пока недоступна. Прочитай текст и нажми «Далее», когда будешь готов.'}};const p=audio.play();if(p?.catch)p.catch(()=>{if(current===token){voice=null;byId('gtiRepeatTrainingHint').textContent='Аудиозапись пока недоступна. Прочитай текст и нажми «Далее», когда будешь готов.'}})}catch(_){voice=null;byId('gtiRepeatTrainingHint').textContent='Аудиозапись пока недоступна. Прочитай текст и нажми «Далее», когда будешь готов.'}return true;
  }
  function removeSpotlight(){document.querySelectorAll('.gti-training-spotlight').forEach(el=>el.classList.remove('gti-training-spotlight'));shade.hidden=true}
  function placeSpotlight(target){
@@ -3349,10 +3349,10 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
   if(step.variables&&variablePhase===-1){setVarPhase(0);playVoice({voiceId:92});return}
   if(step.variables&&variablePhase===0){setVarPhase(1);playVoice({voiceId:93});return}
   if(step.variables&&variablePhase===1){setVarPhase(2);playVoice({voiceId:98});return}
-  if(step.id==='name'&&!document.querySelector('#commandModalContent input')?.value.trim()){byId('gtiRepeatTrainingHint').textContent='Введи название кнопки в поле выше. Например: «Убийство без причин». Никаких оценок — просто попробуй ещё раз.';return}
+  if(step.id==='name'&&!document.querySelector('#commandModalContent input')?.value.trim()){byId('gtiRepeatTrainingHint').textContent='Введи название кнопки в поле выше. Например: «Убийство без причин». Никаких оценок — просто попробуй ещё раз.';playVoice({voiceId:100,advanceOnEnd:false});return}
   if(step.id==='template'){
    const value=document.querySelector('#commandModalContent textarea')?.value.trim()||'';
-   if(!value){byId('gtiRepeatTrainingHint').textContent='Введи шаблон команды. Пример: /jail {id} {time} DM';playVoice({voiceId:100});return}
+   if(!value){byId('gtiRepeatTrainingHint').textContent='Введи шаблон команды. Пример: /jail {id} {time} DM';playVoice({voiceId:100,advanceOnEnd:false});return}
    if(!value.includes('{id}')||!value.includes('{time}')){byId('gtiRepeatTrainingHint').textContent='В шаблоне должны быть обе переменные: {id} и {time}. Попробуй добавить недостающую.';playVoice({voiceId:100});return}
   }
   if(step.waitForSave&&!savedCommand){byId('gtiRepeatTrainingHint').textContent='Сначала нажми «Сохранить кнопку» в окне создания.';return}
@@ -3378,18 +3378,18 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
  byId('gtiTrainingStart').addEventListener('click',start);
  byId('gtiRepeatTrainingBack').addEventListener('click',back);
  byId('gtiRepeatTrainingNext').addEventListener('click',next);
- byId('gtiRepeatTrainingSkip').addEventListener('click',()=>{byId('gtiTrainingSkipConfirm').hidden=false;byId('gtiTrainingSkipConfirm').classList.add('show');playVoice({voiceId:101})});
+ byId('gtiRepeatTrainingSkip').addEventListener('click',()=>{byId('gtiTrainingSkipConfirm').hidden=false;byId('gtiTrainingSkipConfirm').classList.add('show');playVoice({voiceId:101,advanceOnEnd:false})});
  byId('gtiTrainingContinue').addEventListener('click',()=>{byId('gtiTrainingSkipConfirm').hidden=true;byId('gtiTrainingSkipConfirm').classList.remove('show')});
  byId('gtiTrainingSkip').addEventListener('click',()=>{byId('gtiTrainingSkipConfirm').hidden=true;byId('gtiTrainingSkipConfirm').classList.remove('show');finish()});
  document.addEventListener('click',event=>{
   if(!active)return;
-  if(panel.contains(event.target)||event.target.closest('#commandModal')||event.target.closest('#modal')||event.target.closest('#gtiTrainingSkipConfirm'))return;
+  if(panel.contains(event.target)||event.target.closest('#gtiTrainingSkipConfirm'))return;
   const step=steps[index],target=step.target?.();
   if(target&&(event.target===target||target.contains(event.target)))return;
   event.preventDefault();event.stopImmediatePropagation();
  },true);
  document.addEventListener('pointerdown',event=>{
-  if(!active||panel.contains(event.target)||event.target.closest('#commandModal')||event.target.closest('#modal')||event.target.closest('#gtiTrainingSkipConfirm'))return;
+  if(!active||panel.contains(event.target)||event.target.closest('#gtiTrainingSkipConfirm'))return;
   const target=steps[index].target?.();
   if(target&&(event.target===target||target.contains(event.target)))return;
   event.preventDefault();event.stopImmediatePropagation();

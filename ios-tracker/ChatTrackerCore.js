@@ -206,7 +206,7 @@ function adminSignature(nickname) {
 }
 function parseAdminActionLine(input) {
   const line = String(input || "");
-  const match = line.match(/^<ADM>\s+\((\d{1,2})\)\s+([A-Za-z][A-Za-z0-9]*(?:_[A-Za-z][A-Za-z0-9]*)+)\[(\d{1,12})\]:\s+\/(jail|mute|ban|unjail|unmute|unban)(?:\s+(.+))?\s*$/);
+  const match = line.match(/^<ADM>\s+\((\d+)\)\s+([A-Za-z][A-Za-z0-9]*(?:_[A-Za-z][A-Za-z0-9]*)+)\[(\d{1,12})\]:\s+\/(jail|mute|ban|unjail|unmute|unban)(?:\s+(.+))?\s*$/);
   if (!match) return null;
   const admLevel = Number(match[1]), adminNickname = match[2], adminID = match[3];
   const commandName = match[4].toLowerCase(), args = String(match[5] || "").trim();
@@ -215,7 +215,7 @@ function parseAdminActionLine(input) {
   if (!signature) return null;
   let command;
   if (["jail", "mute", "ban"].includes(commandName)) {
-    const parts = args.match(/^(\d{1,12})\s+(\d{1,6})\s+(.+)$/);
+    const parts = args.match(/^(\d{1,12})\s+(\d+)\s+(.+)$/);
     if (!parts || Number(parts[1]) <= 0 || Number(parts[2]) <= 0) return null;
     const reason = parts[3].trim();
     if (!/^[A-Za-z][A-Za-z0-9 ,.!?'_-]*$/.test(reason)) return null;

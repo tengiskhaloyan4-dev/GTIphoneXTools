@@ -39,7 +39,7 @@ final class KeyboardViewController: UIInputViewController {
     private let categoryTabs: [(String, String)] = [
         ("Обычный", "commands"),
         ("Admin", "admin"),
-        ("🔨 Наказания", "punishment"),
+        ("Наказания", "punishment"),
         ("Fam-War", "famwar"),
         ("Teleport", "teleport"),
         ("Трекер", "tracker")
@@ -61,7 +61,10 @@ final class KeyboardViewController: UIInputViewController {
     private var smartFieldIndex = 0
     private var smartInput = ""
     private var pendingSpectateID: String?
-    private var keyboardHeight: CGFloat = 225
+    private var keyboardHeight: CGFloat = 296
+    // Space reserved below the typing row for iOS-owned globe/dictation controls.
+    // Keep this small (0–8 pt) unless device testing shows overlap with iOS controls.
+    private let bottomSystemInset: CGFloat = 6
     private var adminLevel: Int = 1
     private var keyboardHeightConstraint: NSLayoutConstraint?
     private var sharedSettingsTimer: Timer?
@@ -103,9 +106,15 @@ final class KeyboardViewController: UIInputViewController {
         super.viewDidLoad()
         view.insetsLayoutMarginsFromSafeArea = false
         view.layoutMargins = .zero
-        view.backgroundColor = isHolidayTheme
+        let keyboardBackground = isHolidayTheme
             ? UIColor(red: 0.012, green: 0.075, blue: 0.045, alpha: 1)
             : UIColor(red: 0.008, green: 0.024, blue: 0.067, alpha: 1)
+        view.backgroundColor = keyboardBackground
+        view.isOpaque = true
+        if let inputView = view as? UIInputView {
+            inputView.backgroundColor = keyboardBackground
+            inputView.isOpaque = true
+        }
         selectedMapCommand = UserDefaults.standard.string(forKey: "lastSelectedMapCommand")
         let defaults = UserDefaults(suiteName: appGroup)
         let savedLevel = defaults?.integer(forKey: "adminLevel") ?? 1
@@ -153,7 +162,6 @@ final class KeyboardViewController: UIInputViewController {
                 self.sharedSettingsQueue.async { [weak self] in
                     guard let self else { return }
                     let commands = defaults.string(forKey: "commands") ?? ""
-                    let height = defaults.integer(forKey: "keyboardHeight")
                     let storedLevel = defaults.integer(forKey: "adminLevel")
                     let normalizedLevel = min(max(storedLevel == 0 ? 1 : storedLevel, 1), 5)
                     let decodedCommands = commands.data(using: .utf8).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: [[String: Any]]] }
@@ -181,7 +189,7 @@ final class KeyboardViewController: UIInputViewController {
                         guard self.sharedSettingsTimer != nil else { return }
                         let commandsChanged = commands != self.lastSharedCommands
                         if commandsChanged { self.lastSharedCommands = commands }
-                        let normalizedHeight = min(max(height == 0 ? 225 : height, 150), 300)
+                        let normalizedHeight = 296
                         let heightChanged = CGFloat(normalizedHeight) != self.keyboardHeight
                         let adminLevelChanged = normalizedLevel != self.adminLevel
                         if adminLevelChanged { self.adminLevel = normalizedLevel }
@@ -329,10 +337,9 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func applySavedKeyboardHeight() {
-        let saved = UserDefaults(suiteName: appGroup)?
-            .integer(forKey: "keyboardHeight") ?? 225
-
-        keyboardHeight = CGFloat(min(max(saved == 0 ? 225 : saved, 150), 300))
+        // Keep one stable extension height across every category. The middle
+        // content scrolls; only the body region changes when tabs are switched.
+        keyboardHeight = 296
 
         if let constraint = keyboardHeightConstraint {
             constraint.constant = keyboardHeight
@@ -346,6 +353,10 @@ final class KeyboardViewController: UIInputViewController {
         }
 
         if let inputView = view as? UIInputView {
+            inputView.backgroundColor = isHolidayTheme
+                ? UIColor(red: 0.012, green: 0.075, blue: 0.045, alpha: 1)
+                : UIColor(red: 0.008, green: 0.024, blue: 0.067, alpha: 1)
+            inputView.isOpaque = true
             inputView.allowsSelfSizing = true
         }
 
@@ -639,9 +650,8 @@ final class KeyboardViewController: UIInputViewController {
             $0.removeFromSuperview()
         }
 
-        // Keep the brand and category tabs fixed in place.
-        // The content below scrolls inside the 225 px keyboard so Tracker and
-        // Teleport controls are not clipped by their taller panels.
+        // Header, category tabs and bottom typing row stay fixed. Only the
+        // middle content region scrolls when a category has more content.
         let rootStack = UIStackView()
         rootStack.axis = .vertical
         rootStack.spacing = 2
@@ -652,14 +662,10 @@ final class KeyboardViewController: UIInputViewController {
             rootStack.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             rootStack.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             rootStack.topAnchor.constraint(equalTo: view.topAnchor),
-            rootStack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -3)
+            rootStack.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
-
-        // Keep the custom keyboard UI below the host app's input bar.
-        // This top breathing space matches the user's marked red boundary.
-        let topSpacer = UIView()
-        topSpacer.heightAnchor.constraint(equalToConstant: 0).isActive = true
-        rootStack.addArrangedSubview(topSpacer)
+        rootStack.isLayoutMarginsRelativeArrangement = false
+        rootStack.layoutMargins = .zero
 
         let brandTitle = "[👑 GTIphoneXTools ур. \(adminLevel)]"
         let brand = makeKey(brandTitle, special: true) { }
@@ -723,7 +729,7 @@ final class KeyboardViewController: UIInputViewController {
         // UIStackView fills arranged subviews horizontally by default.
         // Attach the scroll view before constraining its content guides.
         tabsScroll.heightAnchor.constraint(
-            equalToConstant: 25
+            equalToConstant: 29
         ).isActive = true
         rootStack.addArrangedSubview(tabsScroll)
 
@@ -768,12 +774,12 @@ final class KeyboardViewController: UIInputViewController {
                 self.buildKeyboard()
             }
 
-            button.titleLabel?.font = .systemFont(ofSize: 12, weight: .bold)
+            button.titleLabel?.font = .systemFont(ofSize: 10, weight: .bold)
             button.titleLabel?.numberOfLines = 2
             button.titleLabel?.lineBreakMode = .byWordWrapping
             button.titleLabel?.textAlignment = .center
             button.titleLabel?.adjustsFontSizeToFitWidth = true
-            button.titleLabel?.minimumScaleFactor = 0.88
+            button.titleLabel?.minimumScaleFactor = 0.62
             let symbolName: String
             switch key {
             case "commands":
@@ -794,8 +800,8 @@ final class KeyboardViewController: UIInputViewController {
             button.setImage(UIImage(systemName: symbolName), for: .normal)
             button.tintColor = .white
             button.imageView?.contentMode = .scaleAspectFit
-            button.imageEdgeInsets = UIEdgeInsets(top: 0, left: -3, bottom: 0, right: 4)
-            button.titleEdgeInsets = UIEdgeInsets(top: 0, left: 4, bottom: 0, right: -3)
+            button.imageEdgeInsets = UIEdgeInsets(top: 0, left: -1, bottom: 0, right: 2)
+            button.titleEdgeInsets = UIEdgeInsets(top: 0, left: 2, bottom: 0, right: -1)
             let tabColor: UIColor
             switch key {
             case "commands":
@@ -833,6 +839,36 @@ final class KeyboardViewController: UIInputViewController {
         bodyScroll.delaysContentTouches = false
         bodyScroll.translatesAutoresizingMaskIntoConstraints = false
         rootStack.addArrangedSubview(bodyScroll)
+
+        // Fixed bottom typing row: it is outside bodyScroll, so it cannot
+        // disappear while the category content is scrolled.
+        let bottom = UIStackView()
+        bottom.axis = .horizontal
+        bottom.spacing = 5
+        bottom.distribution = .fillEqually
+        bottom.heightAnchor.constraint(equalToConstant: 34).isActive = true
+        for (key, width) in [("123", 42.0), ("space", 150.0), (".", 30.0), ("↵", 42.0)] {
+            let title = key == "space" ? "Space" : key
+            let button = makeKey(title, special: true) { [weak self] in
+                self?.handle(key)
+            }
+            button.widthAnchor.constraint(greaterThanOrEqualToConstant: width * 0.85).isActive = true
+            button.heightAnchor.constraint(equalToConstant: 34).isActive = true
+            button.layer.cornerRadius = 9
+            button.layer.borderWidth = 1.8
+            button.layer.borderColor = (isHolidayTheme
+                ? UIColor(red: 0.92, green: 0.76, blue: 0.38, alpha: 0.98)
+                : UIColor(red: 0.07, green: 0.81, blue: 1.0, alpha: 0.95)).cgColor
+            bottom.addArrangedSubview(button)
+        }
+        rootStack.addArrangedSubview(bottom)
+
+        let systemControlsClearance = UIView()
+        systemControlsClearance.translatesAutoresizingMaskIntoConstraints = false
+        systemControlsClearance.heightAnchor.constraint(equalToConstant: bottomSystemInset).isActive = true
+        systemControlsClearance.backgroundColor = .clear
+        systemControlsClearance.isUserInteractionEnabled = false
+        rootStack.addArrangedSubview(systemControlsClearance)
 
         let stack = UIStackView()
         stack.axis = .vertical
@@ -997,7 +1033,7 @@ final class KeyboardViewController: UIInputViewController {
 
         // The Ordinary tab is a clean typing layout: only the standard
         // letter/number keys remain, with no custom fields or command buttons.
-        if selectedCategory != "commands" {
+        if selectedCategory != "commands" && !smartMode {
         // Render saved commands in a three-column grid on categories with custom buttons.
         // The vertical scroll view keeps every button reachable when a category
         // contains more than the two visible rows.
@@ -1005,7 +1041,7 @@ final class KeyboardViewController: UIInputViewController {
         commandsScroll.showsVerticalScrollIndicator = true
         commandsScroll.showsHorizontalScrollIndicator = false
         commandsScroll.alwaysBounceVertical = true
-        commandsScroll.heightAnchor.constraint(equalToConstant: 76).isActive = true
+        commandsScroll.heightAnchor.constraint(equalTo: bodyScroll.frameLayoutGuide.heightAnchor).isActive = true
 
         let commandsGrid = UIStackView()
         commandsGrid.axis = .vertical
@@ -1030,7 +1066,7 @@ final class KeyboardViewController: UIInputViewController {
                 row.axis = .horizontal
                 row.spacing = 5
                 row.distribution = .fillEqually
-                row.heightAnchor.constraint(equalToConstant: 33).isActive = true
+                row.heightAnchor.constraint(equalToConstant: 39).isActive = true
                 commandsGrid.addArrangedSubview(row)
                 commandRow = row
             }
@@ -1141,6 +1177,9 @@ final class KeyboardViewController: UIInputViewController {
             stack.addArrangedSubview(actions)
         }
 
+        // Letter rows are shown on Ordinary, or while entering smart fields.
+        // Saved-command categories use their scrollable grid instead.
+        if selectedCategory == "commands" || smartMode {
         let rows = isNumbers ? numbers : letters
 
         for keys in rows {
@@ -1149,7 +1188,7 @@ final class KeyboardViewController: UIInputViewController {
             row.spacing = 3
             row.distribution = .fillEqually
 
-            let keyRowHeight = CGFloat(min(max(keyboardHeight * 0.115, 18), 34))
+            let keyRowHeight: CGFloat = 48
             row.heightAnchor.constraint(
                 equalToConstant: keyRowHeight
             ).isActive = true
@@ -1170,35 +1209,7 @@ final class KeyboardViewController: UIInputViewController {
             stack.addArrangedSubview(row)
         }
 
-        let bottom = UIStackView()
-        bottom.axis = .horizontal
-        bottom.spacing = 5
-        bottom.distribution = .fillProportionally
-
-        for (key, width) in [
-            ("123", 42.0),
-            ("space", 150.0),
-            (".", 30.0),
-            ("↵", 42.0)
-        ] {
-            let title = key == "space" ? "Space" : key
-
-            let button = makeKey(title, special: true) { [weak self] in
-                self?.handle(key)
-            }
-
-            button.widthAnchor.constraint(
-                greaterThanOrEqualToConstant: width * 0.85
-            ).isActive = true
-
-            button.heightAnchor.constraint(
-                equalToConstant: 22
-            ).isActive = true
-
-            bottom.addArrangedSubview(button)
         }
-
-        stack.addArrangedSubview(bottom)
     }
 
     // Загрузка новой карты из ресурсов клавиатуры.

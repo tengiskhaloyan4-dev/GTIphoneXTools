@@ -4,41 +4,45 @@
  */
 "use strict";
 
-function parseReportTexts(text) {
-  const source = String(text || "");
-  const legacy = source.match(/\[\s*🟢?\s*вы не ответили на репорт\s*\]\s*[:：-]\s*\[\s*([\p{L}\p{N}_.-]{1,32})\s*\]\s*\[\s*(\d{1,12})\s*\]\s*[:：-]\s*\[\s*([^\]]{1,500})\s*\]/iu);
-  if (legacy) {
-    const report = { nickname: legacy[1].trim(), id: legacy[2], text: legacy[3].trim() };
-    return Number(report.id) > 0 && report.text ? [report] : [];
-  }
-  const lines = source.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-  const fullLine = /^([\p{L}\p{N}_.-]{1,32})\s*\[\s*(\d{1,12})\s*\]\s*[:：;]\s*(.{1,500})$/u;
-  const headerOnly = /^([\p{L}\p{N}_.-]{1,32})\s*\[\s*(\d{1,12})\s*\]\s*[:：;]?$/u;
-  const found = [];
-  for (let index = 0; index < lines.length; index += 1) {
-    const match = lines[index].match(fullLine);
-    let nickname, id, body;
-    if (match) {
-      [, nickname, id, body] = match;
-    } else {
-      const header = lines[index].match(headerOnly);
-      const next = lines[index + 1];
-      if (!header || !next || headerOnly.test(next)) continue;
-      [, nickname, id] = header;
-      body = next;
-      index += 1;
-    }
-    body = String(body || "").trim();
-    if (!/^\d{1,12}$/.test(id) || Number(id) <= 0 || !body) continue;
-    const report = { nickname: nickname.trim(), id, text: body };
-    const fingerprint = [report.id, report.nickname.toLocaleLowerCase(), report.text.toLocaleLowerCase()].join("|");
-    if (!found.some(item => item.fingerprint === fingerprint)) found.push({ ...report, fingerprint });
-  }
-  return found.map(({ fingerprint, ...report }) => report);
-}
+// Game chat format: [HH:MM[:SS]] Nickname[ID] Text. Color validation is
+// mandatory in the ReplayKit OCR path; this text-only helper is used for
+// deterministic structure tests and never authorizes a live report by itself.
+const GAME_REPORT_LINE_PATTERN = /^\s*(?:\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+)?([\p{L}\p{N}_.-]{1,32})\[(\d{1,12})\]\s*:?\s+(.{1,500}?)\s*$/u;
 
+function parseReportTexts(text) {
+  const lines = String(text || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const found = [];
+  for (const line of lines) {
+    const match = line.match(GAME_REPORT_LINE_PATTERN);
+    if (!match) continue;
+    const report = { time: match[1], nickname: match[2], id: match[3], text: match[4].trim() };
+    if (Number(report.id) > 0 && report.text) found.push(report);
+  }
+  const unique = new Map();
+  for (const report of found) {
+    const fingerprint = [report.id, normalizeText(report.nickname), normalizeText(report.text)].join("|");
+    if (!unique.has(fingerprint)) unique.set(fingerprint, report);
+  }
+  return [...unique.values()];
+}
 function parseReportText(text) {
   return parseReportTexts(text)[0] || null;
+}
+
+function isPunishmentInquiry(text) {
+  const normalized = normalizeText(text);
+  return /(?:проверь(?:те)?\s+мое\s+наказан|есть\s+ли\s+у\s+меня\s+наказан)/u.test(normalized);
+}
+
+const TRACKER_COLOR_THRESHOLDS = Object.freeze({
+  minimumRedFraction: 0.08,
+  minimumYellowFraction: 0.08
+});
+function passesColorGate(redFraction, yellowFraction) {
+  const red = Number(redFraction), yellow = Number(yellowFraction);
+  return Number.isFinite(red) && Number.isFinite(yellow) &&
+    red >= TRACKER_COLOR_THRESHOLDS.minimumRedFraction &&
+    yellow >= TRACKER_COLOR_THRESHOLDS.minimumYellowFraction;
 }
 
 function normalizeText(value) {
@@ -199,18 +203,73 @@ function classifyOCRConfidence(fields, sensitivity = "high") {
   return { accepted: valid && hasFields, threshold, reason: !hasFields ? "missing-fields" : valid ? "accepted" : "low-confidence" };
 }
 
+
+function adminSignature(nickname) {
+  const parts = String(nickname || "").split("_");
+  if (parts.length < 2 || parts.some(part => !/^[A-Za-z][A-Za-z0-9]*$/.test(part))) return null;
+  return parts[0][0].toUpperCase() + "." + parts.slice(1).join("_");
+}
+function parseAdminActionLine(input) {
+  const line = String(input || "");
+  const match = line.match(/^<ADM>\s+\((\d+)\)\s+([A-Za-z][A-Za-z0-9]*(?:_[A-Za-z][A-Za-z0-9]*)+)\[(\d{1,12})\]:\s+\/(jail|mute|ban|unjail|unmute|unban)(?:\s+(.+))?\s*$/);
+  if (!match) return null;
+  const admLevel = Number(match[1]), adminNickname = match[2], adminID = match[3];
+  const commandName = match[4].toLowerCase(), args = String(match[5] || "").trim();
+  if (!Number.isInteger(admLevel) || admLevel < 0 || Number(adminID) <= 0) return null;
+  const signature = adminSignature(adminNickname);
+  if (!signature) return null;
+  let command;
+  if (["jail", "mute", "ban"].includes(commandName)) {
+    const parts = args.match(/^(\d{1,12})\s+(\d+)\s+(.+)$/);
+    if (!parts || Number(parts[1]) <= 0 || Number(parts[2]) <= 0) return null;
+    const reason = parts[3].trim();
+    if (!/^[A-Za-z][A-Za-z0-9 ,.!?'_-]*$/.test(reason)) return null;
+    command = `/${commandName} ${parts[1]} ${parts[2]} ${reason} | ${signature}`;
+  } else if (["unjail", "unmute"].includes(commandName)) {
+    if (!/^\d{1,12}$/.test(args) || Number(args) <= 0) return null;
+    command = `/${commandName} ${args}`;
+  } else {
+    if (!/^[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z][A-Za-z0-9]*)+$/.test(args)) return null;
+    command = `/unban ${args}`;
+  }
+  const fingerprint = [admLevel, adminNickname.toLowerCase(), adminID, command].join("|");
+  return {
+    admLevel, adminNickname, adminID, commandName, command, fingerprint,
+    buttonTitle: ["jail", "mute", "ban"].includes(commandName)
+      ? "Выдать наказание по форме админа"
+      : "Снять наказание по форме админа"
+  };
+}
+
+const ADMIN_ACTION_TEMPLATES = Object.freeze({ followup: "/a [ATOOLS]: +" });
+function createAdminActionState(parsed) {
+  if (!parsed || !parsed.command || !parsed.fingerprint) return null;
+  return { ...parsed, approvalState: "pending", stage: "approval" };
+}
+function decideAdminAction(state, approve) {
+  if (!state || state.approvalState !== "pending") return { state: null, insert: "" };
+  if (!approve) return { state: null, insert: "" };
+  return { state: { ...state, approvalState: "approved", stage: "step1" }, insert: "" };
+}
+function pressApprovedAdminAction(state, templates = ADMIN_ACTION_TEMPLATES) {
+  if (!state || state.approvalState !== "approved") return { state, insert: "" };
+  if (state.stage === "step1") return { state: { ...state, stage: "step2" }, insert: state.command };
+  if (state.stage === "step2") return { state: { ...state, stage: "closed" }, insert: String(templates.followup || ADMIN_ACTION_TEMPLATES.followup) };
+  return { state, insert: "" };
+}
+
 if (typeof window !== "undefined") window.ChatTrackerCore = {
-  parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport,
+  parseReportText, parseReportTexts, isPunishmentInquiry, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport, adminSignature, parseAdminActionLine, createAdminActionState, decideAdminAction, pressApprovedAdminAction, ADMIN_ACTION_TEMPLATES,
   currentUnanswered, skipVisibleReport, confirmReportAnswer,
   localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
-  classifyOCRConfidence
+  classifyOCRConfidence, TRACKER_COLOR_THRESHOLDS, passesColorGate
 };
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport,
+    parseReportText, parseReportTexts, isPunishmentInquiry, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport, adminSignature, parseAdminActionLine, createAdminActionState, decideAdminAction, pressApprovedAdminAction, ADMIN_ACTION_TEMPLATES,
     currentUnanswered, skipVisibleReport, confirmReportAnswer,
     localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
-    classifyOCRConfidence
+    classifyOCRConfidence, TRACKER_COLOR_THRESHOLDS, passesColorGate
   };
 }

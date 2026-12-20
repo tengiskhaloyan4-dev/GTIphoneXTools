@@ -6,7 +6,7 @@
   const STORE = "gtiTrackerRuntimeV1";
   const DEFAULTS = {
     enabled:false, paused:false, sensitivity:"high", adminNick:"",
-    sound:true, startedAt:0, elapsedMs:0, queue:[], daily:null, history:[],
+    sound:true, diagnosticsMode:false, colorDiagnostics:[], startedAt:0, elapsedMs:0, queue:[], daily:null, history:[],
     lastEventId:"", lastAllDoneAt:0, lastCheckAt:0, nativeStatus:"waiting", connectionIssue:false, issueAcknowledged:false, hadBroadcast:false, lastWarningAt:0
   };
   let state = load();
@@ -14,6 +14,52 @@
   state.history=Array.isArray(state.history)?state.history:[];
   let pollBusy = false;
   let lastNativeErrorToast = "";
+  let startupResetStarted = false;
+  let reportKeywordsSyncStarted = false;
+
+  async function syncReportKeywordsFromConfig() {
+    if (reportKeywordsSyncStarted) return;
+    const p = plugin();
+    if (!p?.saveTrackerPatterns) return;
+    reportKeywordsSyncStarted = true;
+    try {
+      const response = await fetch("./chat-tracker.json", { cache: "no-store" });
+      if (!response.ok) throw new Error("chat-tracker.json unavailable");
+      const config = await response.json();
+      const patterns = Array.isArray(config?.tracking?.reportKeywords)
+        ? config.tracking.reportKeywords.map(value => String(value || "").trim()).filter(Boolean)
+        : [];
+      if (patterns.length) await p.saveTrackerPatterns({ patterns });
+    } catch (error) {
+      console.warn("Tracker report keywords could not be loaded", error);
+      reportKeywordsSyncStarted = false;
+    }
+  }
+
+  async function resetTrackerOnAppLaunch() {
+    if (startupResetStarted) return;
+    const p = plugin();
+    if (!p?.setTrackerEnabled) return;
+    startupResetStarted = true;
+    // A new app process must not inherit a stale live queue or enabled session.
+    // Answer counters and handled fingerprints remain in the native App Group.
+    state.queue = [];
+    state.enabled = false;
+    state.paused = false;
+    state.startedAt = 0;
+    state.hadBroadcast = false;
+    state.connectionIssue = false;
+    ensureDay();
+    state.daily.unanswered = 0;
+    refreshHistory();
+    save();
+    try {
+      await p.setTrackerEnabled({ enabled: false });
+    } catch (error) {
+      console.warn("Tracker launch reset failed", error);
+      startupResetStarted = false;
+    }
+  }
 
   function load() {
     try { return {...DEFAULTS, ...JSON.parse(localStorage.getItem(STORE) || "{}")}; }
@@ -122,7 +168,7 @@
       const data=await p.getBroadcastStatus();
       const previousStatus=state.nativeStatus;
       state.nativeStatus=String(data?.status||"waiting");
-      const nativeTrackerLive=state.nativeStatus==="broadcasting" && data?.trackerEnabled===true;
+      const nativeTrackerLive=state.nativeStatus==="broadcasting" && data?.trackerEnabled===true && data?.trackerHeartbeatFresh===true;
       let trackerStateChanged=false;
       if(nativeTrackerLive) {
         if(!state.enabled || state.paused) {
@@ -162,7 +208,9 @@
           }
         }
         const before=new Set(state.queue.map(item=>Core.reportFingerprint(item)));
-        for(const item of nativeQueue.filter(item=>item.status!=="answered")) {
+        // Only unanswered reports belong in the app's active queue.
+        // Re-importing skipped/closed entries here resurrected old reports after a refresh.
+        for(const item of nativeQueue.filter(item=>!item.status || item.status==="unanswered")) {
           const fingerprint=item?Core.reportFingerprint(item):"";
           if(item && !before.has(fingerprint)) {
             before.add(fingerprint);
@@ -200,6 +248,7 @@
     try {
       const d=await p.getBroadcastStatus();
       state.nativeStatus=String(d?.status||"waiting");
+      state.colorDiagnostics=Array.isArray(d?.colorDiagnostics)?d.colorDiagnostics.slice(-20):state.colorDiagnostics;
       const fresh=Number(d.lastFrameAt)>0 && (Date.now()/1000-Number(d.lastFrameAt))<12;
       const ok=d.status==="broadcasting" && d.trackerEnabled===true && fresh && Number(d.frameCount)>0 && !d.lastError;
       if(state.enabled&&!state.paused&&state.hadBroadcast&&!ok&&!["waiting","paused"].includes(d.status)&&!state.connectionIssue){state.connectionIssue=true;state.issueAcknowledged=false;}
@@ -212,8 +261,18 @@
   async function start() {
     const p=plugin();
     if(!p?.showBroadcastPicker || !p?.setTrackerEnabled) {toast("ReplayKit ещё не доступен в этой сборке.",true);return;}
-    state.enabled=true; state.paused=false; state.connectionIssue=false; state.issueAcknowledged=false; state.hadBroadcast=false; state.startedAt=Date.now(); save();
+    // A new Tracker session must start with an empty live queue. Preserve
+    // handled fingerprints and daily statistics, but never show stale reports
+    // left over from a previous screen broadcast or app session.
+    state.queue=[];
+    state.enabled=true; state.paused=false; state.connectionIssue=false; state.issueAcknowledged=false; state.hadBroadcast=false; state.startedAt=Date.now();
+    ensureDay(); state.daily.unanswered=0; refreshHistory(); save();
     try {
+      if(p.clearTrackerReports) await p.clearTrackerReports();
+      else {
+        await p.saveTrackerQueue?.({json:"[]"});
+        await p.saveTrackerReport?.({json:"{}"});
+      }
       // Starting the Tracker must never start local video recording.
       if(p.setVideoRecordingEnabled) await p.setVideoRecordingEnabled({enabled:false});
       await p.setTrackerEnabled({enabled:true});
@@ -226,8 +285,8 @@
         }
       }
       await p.showBroadcastPicker();
-      toast("Запусти трансляцию GT Screen Tracker в системном окне.");
-    } catch(e) {state.enabled=false;save();toast("Не удалось запустить трансляцию.",true);}
+      toast("Запусти трансляцию GT Screen Tracker в системном окне. Новые репорты появятся после запуска распознавания.");
+    } catch(e) {state.enabled=false;state.startedAt=0;save();toast("Не удалось запустить трансляцию.",true);}
     renderAll();
   }
   async function pause() {
@@ -300,8 +359,11 @@
       '<label>Чувствительность распознавания<select id="gtiTrackerSensitivity"><option value="normal">Обычная</option><option value="high">Высокая</option><option value="maximum">Максимальная</option></select></label>'+
       '<label>Игровой ник администратора<input id="gtiTrackerAdminNick" value="'+esc(state.adminNick)+'" placeholder="Например, Admin_Name"></label>'+
       '<label class="gti-tracker-sound"><input type="checkbox" id="gtiTrackerSound" '+(state.sound?"checked":"")+'> Звуковой сигнал при новом репорте</label>';
+    root.innerHTML += '<label class="gti-tracker-sound"><input type="checkbox" id="gtiTrackerDiagnosticsEnabled" '+(state.diagnosticsMode?"checked":"")+'> Режим диагностики цвета</label>'+
+      (state.diagnosticsMode?'<div class="gti-tracker-error"><b>Последние отклонения OCR</b><span>'+state.colorDiagnostics.slice(-10).map(esc).join("<br>")+'</span></div>':'');
     renderProfileStats();
     root.querySelector("#gtiTrackerSensitivity").value=state.sensitivity;
+    root.querySelector("#gtiTrackerDiagnosticsEnabled").addEventListener("change",e=>{state.diagnosticsMode=e.target.checked;save();renderAll();});
     root.querySelectorAll("[data-action]").forEach(btn=>btn.addEventListener("click",async()=>{
       const a=btn.dataset.action;
       if(a==="start")await start();
@@ -364,6 +426,8 @@
     container.appendChild(root); renderAll();
   }
   function install() {
+    resetTrackerOnAppLaunch();
+    syncReportKeywordsFromConfig();
     if(typeof window.renderChatTrackerSettings==="function" && !window.renderChatTrackerSettings.__runtimeWrapped) {
       const old=window.renderChatTrackerSettings;
       const wrapped=function(container){container.innerHTML="";mount(container);};
@@ -377,8 +441,8 @@
   renderProfileStats();
   document.addEventListener("DOMContentLoaded",()=>{install();renderProfileStats();});
   window.addEventListener("gtiSharedCommandsReady",install);
-  // The keyboard extension polls the native App Group directly every 50 ms.
-  // Keep the app's visual mirror deliberately secondary so it never wins the race.
+  // The keyboard extension checks the App Group version token every 500 ms and
+  // decodes Tracker payloads only when that token changes.
   setInterval(poll,1000);
   setInterval(async()=>{if(!state.enabled||state.paused)return;const ok=await checkConnection(false);if(!ok&&state.connectionIssue&&!state.issueAcknowledged&&Date.now()-state.lastWarningAt>20000){state.lastWarningAt=Date.now();save();toast("Chat Tracker остановил распознавание. Проверь трансляцию экрана.",true);}renderAll();},60000);
   setInterval(()=>{if(state.enabled&&state.startedAt)renderAll();},1000);

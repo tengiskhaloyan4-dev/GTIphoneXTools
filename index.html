@@ -3355,7 +3355,7 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
    if(!value){byId('gtiRepeatTrainingHint').textContent='Введи шаблон команды. Пример: /jail {id} {time} DM';playVoice({voiceId:100,advanceOnEnd:false});return}
    if(!value.includes('{id}')||!value.includes('{time}')){byId('gtiRepeatTrainingHint').textContent='В шаблоне должны быть обе переменные: {id} и {time}. Попробуй добавить недостающую.';playVoice({voiceId:100});return}
   }
-  if(step.waitForSave&&!savedCommand){byId('gtiRepeatTrainingHint').textContent='Сначала нажми «Сохранить кнопку» в окне создания.';return}
+  if(step.waitForSave&&!savedCommand){byId('gtiRepeatTrainingHint').textContent='Сначала нажми «Сохранить кнопку» в окне создания.';playVoice({voiceId:100,advanceOnEnd:false});return}
   if(step.openLanguage&&document.getElementById('commandModal')?.classList.contains('show'))window.closeCommandModal?.();
   stopVoice();index=Math.min(index+1,steps.length-1);variablePhase=0;render();
  }
@@ -3406,7 +3406,7 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
    const items=window.getCustomCommands?.('commands')||[];
    const saved=items.find(item=>item.name===saveName&&item.template===saveTemplate);
    if(saved&&items.length>saveBaseline){savedCommand=true;stopVoice();index++;variablePhase=0;render()}
-   else{byId('gtiRepeatTrainingText').textContent='Кнопка пока не сохранена. Проверь название и шаблон, затем попробуй ещё раз.';byId('gtiRepeatTrainingHint').textContent='Если поле пустое, приложение покажет подсказку. Данные не удаляются.';playVoice({voiceId:100})}
+   else{byId('gtiRepeatTrainingText').textContent='Кнопка пока не сохранена. Проверь название и шаблон, затем попробуй ещё раз.';byId('gtiRepeatTrainingHint').textContent='Если поле пустое, приложение покажет подсказку. Данные не удаляются.';playVoice({voiceId:100,advanceOnEnd:false})}
   },180);
  },true);
  window.addEventListener('pagehide',()=>{stopVoice();active=false;window.__gtiRepeatTrainingActive=false});

@@ -76,6 +76,7 @@ final class KeyboardViewController: UIInputViewController {
     private var lastSharedCommands = ""
     private var lastTrackerReport = ""
     private var trackerReport: [String: Any]?
+    private var trackerActionsExpanded = false
     private weak var videoRecordingButton: UIButton?
     private weak var videoRecordingStatusLabel: UILabel?
     private weak var broadcastPickerView: RPSystemBroadcastPickerView?
@@ -215,6 +216,7 @@ final class KeyboardViewController: UIInputViewController {
                         if report != self.lastTrackerReport {
                             self.lastTrackerReport = report
                             self.trackerReport = decodedReport
+                            self.trackerActionsExpanded = false
                             if self.selectedCategory == "tracker" { self.scheduleTrackerKeyboardRefresh() }
                         }
                     }

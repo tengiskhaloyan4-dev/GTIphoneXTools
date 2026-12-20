@@ -31,7 +31,7 @@ function parseReportText(text) {
 
 function isPunishmentInquiry(text) {
   const normalized = normalizeText(text);
-  return /(?:проверь(?:те)?\\s+мое\\s+наказан|есть\\s+ли\\s+у\\s+меня\\s+наказан)/u.test(normalized);
+  return /(?:проверь(?:те)?\s+мое\s+наказан|есть\s+ли\s+у\s+меня\s+наказан)/u.test(normalized);
 }
 
 const TRACKER_COLOR_THRESHOLDS = Object.freeze({

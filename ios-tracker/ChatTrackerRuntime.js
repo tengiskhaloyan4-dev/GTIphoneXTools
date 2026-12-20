@@ -221,8 +221,21 @@
   async function start() {
     const p=plugin();
     if(!p?.showBroadcastPicker || !p?.setTrackerEnabled) {toast("ReplayKit ещё не доступен в этой сборке.",true);return;}
+    // A new Tracker session must start with an empty report queue. This prevents
+    // stale OCR candidates from the previous session (including false positives)
+    // from appearing as soon as the user enables tracking.
+    state.queue=[];
+    state.lastEventId="";
+    state.daily=state.daily || Core.createDailyStats(Date.now());
+    state.daily.unanswered=0;
     state.enabled=true; state.paused=false; state.connectionIssue=false; state.issueAcknowledged=false; state.hadBroadcast=false; state.startedAt=Date.now(); save();
     try {
+      if(p.clearTrackerReports) {
+        await p.clearTrackerReports();
+      } else {
+        await p.saveTrackerQueue?.({json:"[]"});
+        await p.saveTrackerReport?.({json:"{}"});
+      }
       // Starting the Tracker must never start local video recording.
       if(p.setVideoRecordingEnabled) await p.setVideoRecordingEnabled({enabled:false});
       await p.setTrackerEnabled({enabled:true});

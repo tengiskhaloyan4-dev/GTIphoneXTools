@@ -3256,7 +3256,7 @@ body.gti-repeat-training-active .command-modal{max-height:70vh;overflow-y:auto}
   {id:'commands',screen:'detail',openCommands:true,title:'Обычные команды',text:'В этом разделе хранятся твои собственные кнопки. Нажми «Создать кнопку», чтобы добавить первую.',target:()=>document.querySelector('#detailContent .add-command')},
   {id:'create',screen:'detail',openCommands:true,openCreate:true,title:'Создание кнопки',text:'Открылось настоящее окно создания. Введи название своей кнопки в поле ниже.',target:()=>document.querySelector('#commandModalContent input')},
   {id:'name',screen:'detail',keepModal:true,title:'Название кнопки',text:'Например, назови её «Убийство без причин». Можешь ввести своё название — оно будет отображаться на кнопке.',target:()=>document.querySelector('#commandModalContent input')},
-  {id:'template',screen:'detail',keepModal:true,title:'Шаблон команды',text:'Введи шаблон: /jail {id} {time} DM. Это текст команды, который клавиатура соберёт после заполнения переменных.',target:()=>document.querySelector('#commandModalContent textarea'),variables:true},
+  {id:'template',screen:'detail',keepModal:true,title:'Шаблон команды',text:'Введи шаблон: /jail {id} {time} DM. Это текст команды, который клавиатура соберёт после заполнения переменных.',target:()=>variablePhase===0?byId('gtiRepeatTrainingVarId'):byId('gtiRepeatTrainingVarTime'),variables:true},
   {id:'save',screen:'detail',keepModal:true,title:'Сохранение кнопки',text:'Проверь название и шаблон, затем сам нажми «Сохранить кнопку». Сохранение и передача в клавиатуру выполняются существующей функцией приложения.',target:()=>[...document.querySelectorAll('#commandModalContent button')].find(b=>b.textContent.trim()==='Сохранить кнопку'),waitForSave:true},
   {id:'keyboard',screen:'detail',openCommands:true,title:'Как кнопка работает на клавиатуре',text:'Открой GTI Keyboard и выбери вкладку «Обычный». Нажми созданную кнопку. Если в шаблоне остались незаполненные переменные, клавиатура по очереди покажет режим ввода значений. После заполнения она подставит их в шаблон и вставит готовую команду в поле ввода. Уже сохранённые быстрые значения могут подставиться автоматически.',target:()=>document.querySelector('#detailContent .command-item-main:last-of-type')},
   {id:'tracker',screen:'settings',title:'Включение Chat Tracker',text:'В настройках есть переключатель Chat Tracker. Нажми его, чтобы включить или выключить функцию. Настройки трекера открываются отдельной строкой ниже.',target:()=>document.getElementById('chatTrackerSwitch')},
@@ -3299,6 +3299,7 @@ body.gti-repeat-training-active .command-modal{max-height:70vh;overflow-y:auto}
    ?'Первая переменная — {id}. Она обозначает ID игрока. Клавиатура заполнит это место значением ID перед вставкой команды.'
    :'Вторая переменная — {time}. Она обозначает время наказания. Клавиатура заполнит это место значением времени перед вставкой команды.';
   byId('gtiRepeatTrainingHint').textContent='Шаблон в поле: /jail {id} {time} DM';
+  requestAnimationFrame(()=>placeSpotlight(phase===0?byId('gtiRepeatTrainingVarId'):byId('gtiRepeatTrainingVarTime')));
  }
  function setScreen(step){
   window.__gtiTrainingNavigating=true;
@@ -3349,17 +3350,17 @@ body.gti-repeat-training-active .command-modal{max-height:70vh;overflow-y:auto}
   if(typeof window.navigate==='function'){window.__gtiTrainingNavigating=true;window.navigate('home');window.__gtiTrainingNavigating=false}
  }
  function start(){
-  byId('gtiTrainingConfirm').hidden=true;
+  byId('gtiTrainingConfirm').hidden=true;byId('gtiTrainingConfirm').classList.remove('show');
   index=0;variablePhase=0;active=true;window.__gtiRepeatTrainingActive=true;document.body.classList.add('gti-repeat-training-active');render();
  }
- window.gtiStartOnboarding=()=>{if(active)return;byId('gtiTrainingConfirm').hidden=false};
- byId('gtiTrainingCancel').addEventListener('click',()=>byId('gtiTrainingConfirm').hidden=true);
+ window.gtiStartOnboarding=()=>{if(active)return;byId('gtiTrainingConfirm').hidden=false;byId('gtiTrainingConfirm').classList.add('show')};
+ byId('gtiTrainingCancel').addEventListener('click',()=>{byId('gtiTrainingConfirm').hidden=true;byId('gtiTrainingConfirm').classList.remove('show')});
  byId('gtiTrainingStart').addEventListener('click',start);
  byId('gtiRepeatTrainingBack').addEventListener('click',back);
  byId('gtiRepeatTrainingNext').addEventListener('click',next);
- byId('gtiRepeatTrainingSkip').addEventListener('click',()=>byId('gtiTrainingSkipConfirm').hidden=false);
- byId('gtiTrainingContinue').addEventListener('click',()=>byId('gtiTrainingSkipConfirm').hidden=true);
- byId('gtiTrainingSkip').addEventListener('click',()=>{byId('gtiTrainingSkipConfirm').hidden=true;finish()});
+ byId('gtiRepeatTrainingSkip').addEventListener('click',()=>{byId('gtiTrainingSkipConfirm').hidden=false;byId('gtiTrainingSkipConfirm').classList.add('show')});
+ byId('gtiTrainingContinue').addEventListener('click',()=>{byId('gtiTrainingSkipConfirm').hidden=true;byId('gtiTrainingSkipConfirm').classList.remove('show')});
+ byId('gtiTrainingSkip').addEventListener('click',()=>{byId('gtiTrainingSkipConfirm').hidden=true;byId('gtiTrainingSkipConfirm').classList.remove('show');finish()});
  document.addEventListener('click',event=>{
   if(!active)return;
   if(panel.contains(event.target)||event.target.closest('#commandModal')||event.target.closest('#modal'))return;

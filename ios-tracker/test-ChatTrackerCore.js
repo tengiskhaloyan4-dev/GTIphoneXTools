@@ -39,6 +39,11 @@ assert.equal(core.enqueueReport([], { id: "256", nickname: "Player-03", text: "�
   "nicknames containing game separators must enter the queue");
 assert.equal(core.reportHash(parsed), core.reportHash({ ...parsed, text: "ПОМОГИТЕ!" }), "report hash normalizes case and punctuation");
 assert.notEqual(core.reportHash(parsed), core.reportHash({ ...parsed, text: "Другая просьба" }));
+assert.equal(
+  core.reportHash({ id: " 523 ", nickname: "Иван_Ёж", text: "Ｐｏｍｏｇｉｔｅ！" }),
+  core.reportHash({ id: "523", nickname: "ИВАН_ЕЖ", text: "pomogite" }),
+  "fingerprints must use NFKC, Russian lowercase, ё-to-е and identical punctuation folding"
+);
 
 const first = { id: "523", nickname: "Ivan_Ivanov", text: "Помогите!", createdAt: 1000 };
 const second = { id: "524", nickname: "Player_Two", text: "Застрял", createdAt: 2000 };

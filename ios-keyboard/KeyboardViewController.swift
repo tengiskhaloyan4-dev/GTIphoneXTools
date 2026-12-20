@@ -1127,28 +1127,16 @@ final class KeyboardViewController: UIInputViewController {
         // The Ordinary tab is a clean typing layout: only the standard
         // letter/number keys remain, with no custom fields or command buttons.
         if selectedCategory != "commands" && !smartMode {
-        // Render saved commands in a three-column grid on categories with custom buttons.
-        // The vertical scroll view keeps every button reachable when a category
-        // contains more than the two visible rows.
-        let commandsScroll = UIScrollView()
-        commandsScroll.showsVerticalScrollIndicator = true
-        commandsScroll.showsHorizontalScrollIndicator = false
-        commandsScroll.alwaysBounceVertical = true
-        commandsScroll.heightAnchor.constraint(equalTo: bodyScroll.frameLayoutGuide.heightAnchor).isActive = true
-
+        // bodyScroll is already the category's vertical scroll container.
+        // Do not nest a second vertical UIScrollView here: tying its height to
+        // bodyScroll.frameLayoutGuide creates competing/circular scroll-view
+        // sizing constraints in the keyboard extension and can make iOS dismiss
+        // the input view when these command-heavy categories are selected.
         let commandsGrid = UIStackView()
         commandsGrid.axis = .vertical
         commandsGrid.spacing = 5
         commandsGrid.translatesAutoresizingMaskIntoConstraints = false
-        commandsScroll.addSubview(commandsGrid)
-
-        NSLayoutConstraint.activate([
-            commandsGrid.leadingAnchor.constraint(equalTo: commandsScroll.contentLayoutGuide.leadingAnchor),
-            commandsGrid.trailingAnchor.constraint(equalTo: commandsScroll.contentLayoutGuide.trailingAnchor),
-            commandsGrid.topAnchor.constraint(equalTo: commandsScroll.contentLayoutGuide.topAnchor),
-            commandsGrid.bottomAnchor.constraint(equalTo: commandsScroll.contentLayoutGuide.bottomAnchor),
-            commandsGrid.widthAnchor.constraint(equalTo: commandsScroll.frameLayoutGuide.widthAnchor)
-        ])
+        commandsGrid.widthAnchor.constraint(equalTo: bodyScroll.frameLayoutGuide.widthAnchor).isActive = true
 
         var commandRow: UIStackView?
         var commandCount = 0
@@ -1212,7 +1200,7 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
 
-        stack.addArrangedSubview(commandsScroll)
+        stack.addArrangedSubview(commandsGrid)
         }
 
 

@@ -11,6 +11,10 @@ function isSystemPrompt(value) {
   return /(?:поставьте|укажите|введите|напишите|выберите) ник(?:нейм)?(?: по формату| по формате| в формате| игрока)?|ник(?:нейм)?(?: по формату| по формате)|формат ника|репорт(?:ов)? нет|нет репорт(?:ов)?|активных репорт(?:ов)? нет|нет активных репорт(?:ов)?/.test(normalized);
 }
 
+function isNoReportStatus(value) {
+  const normalized = normalizeText(value);
+  return /(?:репорт(?:ов)? нет|нет репорт(?:ов)?|активных репорт(?:ов)? нет|нет активных репорт(?:ов)?|нет активн(?:ых|ый|ого) репорт)/.test(normalized);
+}
 function parseReportTexts(text) {
   const source = String(text || "");
   const legacy = source.match(/\[\s*🟢?\s*вы не ответили на репорт\s*\]\s*[:：-]\s*\[\s*([\p{L}\p{N}_.-]{1,32})\s*\]\s*\[\s*(\d{1,12})\s*\]\s*[:：-]\s*\[\s*([^\]]{1,500})\s*\]/iu);
@@ -220,7 +224,7 @@ function classifyOCRConfidence(fields, sensitivity = "high") {
 }
 
 if (typeof window !== "undefined") window.ChatTrackerCore = {
-  parseReportText, parseReportTexts, normalizeText, isSystemPrompt, reportFingerprint, reportHash, reportEventKey, isDuplicateReport, createReportQueue, enqueueReport,
+  parseReportText, parseReportTexts, normalizeText, isSystemPrompt, isNoReportStatus, reportFingerprint, reportHash, reportEventKey, isDuplicateReport, createReportQueue, enqueueReport,
   currentUnanswered, skipVisibleReport, confirmReportAnswer,
   localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
   classifyOCRConfidence

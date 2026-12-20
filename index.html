@@ -2249,6 +2249,7 @@ function openAccountTab(btn){
 }
 
 function navigate(id,btn){
+ if(window.__gtiRepeatTrainingActive&&!window.__gtiTrainingNavigating)return;
  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
  const target=document.getElementById(id);
  if(!target)return;
@@ -3199,22 +3200,23 @@ body.keyboard-open #gtiWinterFrame{display:none}
 
 
 <style id="gti-repeat-training-style">
-#gtiRepeatTraining{position:fixed;left:10px;right:10px;top:calc(54px + env(safe-area-inset-top));z-index:250;max-width:430px;max-height:30vh;overflow-y:auto;margin:auto;padding:10px 12px;border:1px solid #e8c66a;border-radius:14px;background:linear-gradient(145deg,#173b2b,#081710);color:#fff;box-shadow:0 10px 28px #000b,0 0 18px #d5b45c55}
+body.gti-repeat-training-active .bottom-nav{pointer-events:none!important;opacity:.22!important;filter:blur(2px)}
+body.gti-repeat-training-active main{pointer-events:none!important;user-select:none!important;filter:blur(2px) brightness(.42)}
+#gtiRepeatTraining{position:fixed;left:12px;right:12px;top:calc(48px + env(safe-area-inset-top));z-index:9999;max-width:440px;max-height:34vh;overflow-y:auto;margin:auto;padding:12px 14px;border:1px solid #e8c66a;border-radius:15px;background:linear-gradient(145deg,#173b2b,#081710);color:#fff;box-shadow:0 12px 35px #000d,0 0 22px #d5b45c66}
 #gtiRepeatTraining[hidden]{display:none}
 #gtiRepeatTraining .gti-rt-kicker{font-size:10px;font-weight:900;letter-spacing:1px;color:#f2d783}
-#gtiRepeatTraining h3{font-size:14px;margin:4px 0}
-#gtiRepeatTraining p{font-size:11px;line-height:1.35;color:#e3eee8}
-#gtiRepeatTraining .gti-rt-progress{height:4px;border-radius:8px;background:#ffffff24;margin:7px 0;overflow:hidden}
+#gtiRepeatTraining h3{font-size:15px;margin:6px 0}
+#gtiRepeatTraining p{font-size:12px;line-height:1.42;color:#e3eee8;margin:6px 0}
+#gtiRepeatTraining .gti-rt-progress{height:4px;border-radius:8px;background:#ffffff24;margin:8px 0;overflow:hidden}
 #gtiRepeatTraining .gti-rt-progress span{display:block;height:100%;background:#e8c66a;transition:width .2s}
-#gtiRepeatTraining .gti-rt-actions{display:flex;gap:7px;margin-top:8px}
-#gtiRepeatTraining button{flex:1;min-height:34px;padding:6px;border:1px solid #e8c66a;border-radius:9px;background:#214b35;color:#fff;font-size:11px;font-weight:800}
-#gtiRepeatTraining button.secondary{background:#101a15;border-color:#789487}
+#gtiRepeatTraining .gti-rt-actions{display:flex;justify-content:flex-end;margin-top:8px}
+#gtiRepeatTraining button{min-height:30px;padding:5px 13px;border:1px solid #789487;border-radius:9px;background:#101a15;color:#fff;font-size:11px;font-weight:800}
 </style>
-<section id="gtiRepeatTraining" hidden role="dialog" aria-modal="false" aria-live="polite">
+<section id="gtiRepeatTraining" hidden role="dialog" aria-modal="true" aria-live="polite">
  <div class="gti-rt-kicker">GTI ASSISTANT · ПОВТОРНОЕ ОБУЧЕНИЕ</div>
  <div class="gti-rt-progress"><span id="gtiRepeatTrainingProgress"></span></div>
  <h3 id="gtiRepeatTrainingTitle"></h3><p id="gtiRepeatTrainingText"></p>
- <div class="gti-rt-actions"><button type="button" id="gtiRepeatTrainingNext">Продолжить</button><button type="button" class="secondary" id="gtiRepeatTrainingClose">Закрыть</button></div>
+ <div class="gti-rt-actions"><button type="button" id="gtiRepeatTrainingClose">Завершить обучение</button></div>
 </section>
 <script id="gti-repeat-training-runtime">
 (()=>{
@@ -3227,33 +3229,36 @@ body.keyboard-open #gtiWinterFrame{display:none}
   {screen:'settings',title:'Настройки',voiceId:81,text:'Здесь настраиваются тема, Chat Tracker, синхронизация, размер клавиатуры, уровень администрации и язык.'},
   {screen:'updates',title:'Новости',voiceId:21,text:'В новостях публикуются обновления и важные объявления проекта.'}
  ];
- let index=0,activeAudio=null,speechToken=0;
+ let index=0,activeAudio=null,speechToken=0,active=false,advancing=false;
  const panel=()=>document.getElementById('gtiRepeatTraining');
  function stopVoice(){speechToken++;if(activeAudio){activeAudio.pause();activeAudio.currentTime=0;activeAudio=null}if('speechSynthesis' in window){try{window.speechSynthesis.cancel()}catch(_){}}}
+ function finish(message=true){stopVoice();active=false;document.body.classList.remove('gti-repeat-training-active');panel().hidden=true;window.__gtiRepeatTrainingActive=false;if(message&&typeof window.showMessage==='function')window.showMessage('Повторное обучение завершено.')}
+ function advance(token){if(!active||token!==speechToken||advancing)return;advancing=true;setTimeout(()=>{advancing=false;if(!active||token!==speechToken)return;if(index>=steps.length-1){finish(true);return}index++;render()},250)}
  function playVoice(step){
   stopVoice();const token=speechToken;
   const entry=Array.isArray(window.GTI_VOICE_LINES)?window.GTI_VOICE_LINES.find(x=>Number(x.id)===Number(step.voiceId)):null;
-  const fallback=()=>{if(token!==speechToken)return;if('speechSynthesis' in window&&typeof SpeechSynthesisUtterance!=='undefined'){try{const u=new SpeechSynthesisUtterance(entry?.text||step.title+'. '+step.text);u.lang='ru-RU';u.rate=.95;u.volume=1;window.speechSynthesis.speak(u);return}catch(_){}}};
+  const fallback=()=>{if(token!==speechToken||!active)return;if('speechSynthesis' in window&&typeof SpeechSynthesisUtterance!=='undefined'){try{const u=new SpeechSynthesisUtterance(entry?.text||step.title+'. '+step.text);u.lang='ru-RU';u.rate=.95;u.volume=1;u.onend=()=>advance(token);u.onerror=()=>advance(token);window.speechSynthesis.speak(u);return}catch(_){}}advance(token)};
   if(!entry?.filename){fallback();return}
   try{
-   const audio=new Audio('voice/Lines/'+entry.filename);activeAudio=audio;
-   audio.preload='auto';audio.onerror=fallback;
+   const audio=new Audio('voice/Lines/'+entry.filename);activeAudio=audio;audio.preload='auto';audio.onended=()=>advance(token);audio.onerror=fallback;
    const result=audio.play();if(result&&typeof result.catch==='function')result.catch(fallback);
   }catch(_){fallback()}
  }
  function render(){
-  const step=steps[index];if(!step){stopVoice();panel().hidden=true;return}
+  const step=steps[index];if(!step){finish(true);return}
+  window.__gtiTrainingNavigating=true;
   if(typeof window.navigate==='function')window.navigate(step.screen);
+  window.__gtiTrainingNavigating=false;
   document.getElementById('gtiRepeatTrainingTitle').textContent=step.title;
   document.getElementById('gtiRepeatTrainingText').textContent=step.text;
   document.getElementById('gtiRepeatTrainingProgress').style.width=((index+1)/steps.length*100)+'%';
-  document.getElementById('gtiRepeatTrainingNext').textContent=index===steps.length-1?'Завершить обучение':'Продолжить';
   panel().hidden=false;playVoice(step);
  }
- window.gtiStartOnboarding=()=>{index=0;render()};
- document.getElementById('gtiRepeatTrainingNext').addEventListener('click',()=>{if(index>=steps.length-1){stopVoice();panel().hidden=true;if(typeof window.showMessage==='function')window.showMessage('Повторное обучение завершено.');return}index++;render()});
- document.getElementById('gtiRepeatTrainingClose').addEventListener('click',()=>{stopVoice();panel().hidden=true});
- window.addEventListener('pagehide',stopVoice);
+ window.gtiStartOnboarding=()=>{if(active)return;index=0;active=true;window.__gtiRepeatTrainingActive=true;document.body.classList.add('gti-repeat-training-active');render()};
+ document.getElementById('gtiRepeatTrainingClose').addEventListener('click',()=>finish(true));
+ document.addEventListener('click',event=>{if(!active||panel().contains(event.target))return;event.preventDefault();event.stopImmediatePropagation()},true);
+ document.addEventListener('touchstart',event=>{if(!active||panel().contains(event.target))return;event.preventDefault();event.stopImmediatePropagation()},{capture:true,passive:false});
+ window.addEventListener('pagehide',()=>{stopVoice();active=false;window.__gtiRepeatTrainingActive=false});
 })();
 </script>
 

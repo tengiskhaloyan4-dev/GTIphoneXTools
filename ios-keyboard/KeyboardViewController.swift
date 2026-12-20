@@ -200,7 +200,7 @@ final class KeyboardViewController: UIInputViewController {
             if self.lastSeenTrackerSyncVersion != trackerVersion || self.lastTrackerBroadcastLive != trackerLive {
                 self.lastSeenTrackerSyncVersion = trackerVersion
                 self.lastTrackerBroadcastLive = trackerLive
-                self.sharedSettingsQueue.async { [weak self] in
+                self.trackerStateQueue.async { [weak self] in
                     guard let self else { return }
                     let startedAt = defaults.double(forKey: "trackerStartedAt")
                     let report = trackerLive ? self.latestTrackerReportPayload(from: defaults, startedAt: startedAt) : ""

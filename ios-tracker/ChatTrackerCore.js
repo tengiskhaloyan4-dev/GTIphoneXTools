@@ -285,7 +285,7 @@ function classifyGetInfoPunishment(input, settings = {}) {
     return { status: "none", punishment: "", reason: "confirmed-response-without-red-text" };
   }
 
-  const text = String(input?.redText || "").replace(/\\s+/g, " ").trim();
+  const text = String(input?.redText || "").replace(/\s+/g, " ").trim();
   const redTextConfidence = Number(input?.redTextConfidence ?? input?.confidence ?? 0);
   if (!text || !Number.isFinite(redTextConfidence) || redTextConfidence < confidenceThreshold) {
     return { status: "manual", punishment: "", reason: "red-text-unreadable" };
@@ -294,7 +294,7 @@ function classifyGetInfoPunishment(input, settings = {}) {
 }
 function buildGetInfoAnswerCommand(id, result) {
   const safeID = String(id || "");
-  if (!/^\\d{1,12}$/.test(safeID) || Number(safeID) <= 0) return "";
+  if (!/^\d{1,12}$/.test(safeID) || Number(safeID) <= 0) return "";
   if (result?.status === "none") return `/ans ${safeID} Приветствую, наказаний у вас нет`;
   if (result?.status === "punishment" && String(result.punishment || "").trim()) {
     return `/ans ${safeID} Приветствую, у вас ${String(result.punishment).replace(/\\s+/g, " ").trim()}`;

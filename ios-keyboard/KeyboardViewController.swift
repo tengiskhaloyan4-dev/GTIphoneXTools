@@ -61,10 +61,10 @@ final class KeyboardViewController: UIInputViewController {
     private var smartFieldIndex = 0
     private var smartInput = ""
     private var pendingSpectateID: String?
-    private var keyboardHeight: CGFloat = 225
+    private var keyboardHeight: CGFloat = 296
     // Space reserved below the typing row for iOS-owned globe/dictation controls.
     // Tune between 0 and 50 pt after checking the actual device layout.
-    private let bottomSystemInset: CGFloat = 46
+    private let bottomSystemInset: CGFloat = 6
     private var adminLevel: Int = 1
     private var keyboardHeightConstraint: NSLayoutConstraint?
     private var sharedSettingsTimer: Timer?
@@ -190,7 +190,7 @@ final class KeyboardViewController: UIInputViewController {
                         guard self.sharedSettingsTimer != nil else { return }
                         let commandsChanged = commands != self.lastSharedCommands
                         if commandsChanged { self.lastSharedCommands = commands }
-                        let normalizedHeight = min(max(height == 0 ? 225 : height, 150), 300)
+                        let normalizedHeight = 296
                         let heightChanged = CGFloat(normalizedHeight) != self.keyboardHeight
                         let adminLevelChanged = normalizedLevel != self.adminLevel
                         if adminLevelChanged { self.adminLevel = normalizedLevel }
@@ -338,10 +338,9 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func applySavedKeyboardHeight() {
-        let saved = UserDefaults(suiteName: appGroup)?
-            .integer(forKey: "keyboardHeight") ?? 225
-
-        keyboardHeight = CGFloat(min(max(saved == 0 ? 225 : saved, 150), 300))
+        // Keep one stable extension height across every category. The middle
+        // content scrolls; only the body region changes when tabs are switched.
+        keyboardHeight = 296
 
         if let constraint = keyboardHeightConstraint {
             constraint.constant = keyboardHeight
@@ -652,9 +651,8 @@ final class KeyboardViewController: UIInputViewController {
             $0.removeFromSuperview()
         }
 
-        // Keep the brand and category tabs fixed in place.
-        // The content below scrolls inside the 225 px keyboard so Tracker and
-        // Teleport controls are not clipped by their taller panels.
+        // Header, category tabs and bottom typing row stay fixed. Only the
+        // middle content region scrolls when a category has more content.
         let rootStack = UIStackView()
         rootStack.axis = .vertical
         rootStack.spacing = 2
@@ -843,6 +841,36 @@ final class KeyboardViewController: UIInputViewController {
         bodyScroll.translatesAutoresizingMaskIntoConstraints = false
         rootStack.addArrangedSubview(bodyScroll)
 
+        // Fixed bottom typing row: it is outside bodyScroll, so it cannot
+        // disappear while the category content is scrolled.
+        let bottom = UIStackView()
+        bottom.axis = .horizontal
+        bottom.spacing = 5
+        bottom.distribution = .fillEqually
+        bottom.heightAnchor.constraint(equalToConstant: 34).isActive = true
+        for (key, width) in [("123", 42.0), ("space", 150.0), (".", 30.0), ("↵", 42.0)] {
+            let title = key == "space" ? "Space" : key
+            let button = makeKey(title, special: true) { [weak self] in
+                self?.handle(key)
+            }
+            button.widthAnchor.constraint(greaterThanOrEqualToConstant: width * 0.85).isActive = true
+            button.heightAnchor.constraint(equalToConstant: 34).isActive = true
+            button.layer.cornerRadius = 9
+            button.layer.borderWidth = 1.8
+            button.layer.borderColor = (isHolidayTheme
+                ? UIColor(red: 0.92, green: 0.76, blue: 0.38, alpha: 0.98)
+                : UIColor(red: 0.07, green: 0.81, blue: 1.0, alpha: 0.95)).cgColor
+            bottom.addArrangedSubview(button)
+        }
+        rootStack.addArrangedSubview(bottom)
+
+        let systemControlsClearance = UIView()
+        systemControlsClearance.translatesAutoresizingMaskIntoConstraints = false
+        systemControlsClearance.heightAnchor.constraint(equalToConstant: bottomSystemInset).isActive = true
+        systemControlsClearance.backgroundColor = .clear
+        systemControlsClearance.isUserInteractionEnabled = false
+        rootStack.addArrangedSubview(systemControlsClearance)
+
         let stack = UIStackView()
         stack.axis = .vertical
         stack.spacing = 2
@@ -1006,7 +1034,7 @@ final class KeyboardViewController: UIInputViewController {
 
         // The Ordinary tab is a clean typing layout: only the standard
         // letter/number keys remain, with no custom fields or command buttons.
-        if selectedCategory != "commands" {
+        if selectedCategory != "commands" && !smartMode {
         // Render saved commands in a three-column grid on categories with custom buttons.
         // The vertical scroll view keeps every button reachable when a category
         // contains more than the two visible rows.
@@ -1150,6 +1178,9 @@ final class KeyboardViewController: UIInputViewController {
             stack.addArrangedSubview(actions)
         }
 
+        // Letter rows are shown on Ordinary, or while entering smart fields.
+        // Saved-command categories use their scrollable grid instead.
+        if selectedCategory == "commands" || smartMode {
         let rows = isNumbers ? numbers : letters
 
         for keys in rows {
@@ -1212,17 +1243,7 @@ final class KeyboardViewController: UIInputViewController {
             bottom.addArrangedSubview(button)
         }
 
-        stack.addArrangedSubview(bottom)
-
-        // Reserve a clean 46 pt strip beneath the typing row for the
-        // system-provided globe and dictation controls. The input-view
-        // background continues through this strip; no controls are covered.
-        let systemControlsClearance = UIView()
-        systemControlsClearance.translatesAutoresizingMaskIntoConstraints = false
-        systemControlsClearance.heightAnchor.constraint(equalToConstant: bottomSystemInset).isActive = true
-        systemControlsClearance.backgroundColor = .clear
-        systemControlsClearance.isUserInteractionEnabled = false
-        stack.addArrangedSubview(systemControlsClearance)
+        }
     }
 
     // Загрузка новой карты из ресурсов клавиатуры.

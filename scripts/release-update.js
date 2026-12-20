@@ -15,8 +15,11 @@ function versionFor(build, pkg = JSON.parse(fs.readFileSync("package.json", "utf
 function stampHtml(html, build) {
   const line = `window.GTI_APP_BUILD = { version: "${versionFor(build)}", build: ${Number(build)} };`;
   const rx = /window\.GTI_APP_BUILD = window\.GTI_APP_BUILD \|\| \{[^}]*\};|window\.GTI_APP_BUILD = \{[^}]*\};/;
-  if (!rx.test(html)) throw new Error("GTI_APP_BUILD marker not found in index.html");
-  return html.replace(rx, line);
+  if (rx.test(html)) return html.replace(rx, line);
+  // Older app versions have no build marker. Add one inside <head> so
+  // the release workflow can stamp every build without depending on UI code.
+  if (!/<\\/head\\s*>/i.test(html)) throw new Error("HTML head closing tag not found");
+  return html.replace(/<\\/head\\s*>/i, `<script id="gti-app-build">\\n${line}\\n</script>\\n</head>`);
 }
 
 function buildManifest({ ipaPath, build, notes = "", tag = `build-${build}`, now = new Date() }) {

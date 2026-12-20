@@ -232,7 +232,7 @@ if (typeof window !== "undefined") window.ChatTrackerCore = {
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    parseReportText, parseReportTexts, normalizeText, isSystemPrompt, reportFingerprint, reportHash, reportEventKey, isDuplicateReport, createReportQueue, enqueueReport,
+    parseReportText, parseReportTexts, normalizeText, isSystemPrompt, isNoReportStatus, reportFingerprint, reportHash, reportEventKey, isDuplicateReport, createReportQueue, enqueueReport,
     currentUnanswered, skipVisibleReport, confirmReportAnswer,
     localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
     classifyOCRConfidence

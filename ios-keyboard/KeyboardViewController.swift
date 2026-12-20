@@ -1210,39 +1210,6 @@ final class KeyboardViewController: UIInputViewController {
             stack.addArrangedSubview(row)
         }
 
-        let bottom = UIStackView()
-        bottom.axis = .horizontal
-        bottom.spacing = 5
-        bottom.distribution = .fillEqually
-
-        for (key, width) in [
-            ("123", 42.0),
-            ("space", 150.0),
-            (".", 30.0),
-            ("↵", 42.0)
-        ] {
-            let title = key == "space" ? "Space" : key
-
-            let button = makeKey(title, special: true) { [weak self] in
-                self?.handle(key)
-            }
-
-            button.widthAnchor.constraint(
-                greaterThanOrEqualToConstant: width * 0.85
-            ).isActive = true
-
-            button.heightAnchor.constraint(
-                equalToConstant: 34
-            ).isActive = true
-            button.layer.cornerRadius = 9
-            button.layer.borderWidth = 1.8
-            button.layer.borderColor = (isHolidayTheme
-                ? UIColor(red: 0.92, green: 0.76, blue: 0.38, alpha: 0.98)
-                : UIColor(red: 0.07, green: 0.81, blue: 1.0, alpha: 0.95)).cgColor
-
-            bottom.addArrangedSubview(button)
-        }
-
         }
     }
 

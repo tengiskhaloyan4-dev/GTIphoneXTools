@@ -64,6 +64,14 @@ final class SampleHandler: RPBroadcastSampleHandler {
         defaults.set("", forKey: "gtiRecordingLastError")
         defaults.set(0.0, forKey: "gtiBroadcastLatestOCRConfidence")
         defaults.set([], forKey: "gtiBroadcastOCRHistory")
+        // Start each explicitly enabled Tracker broadcast with a clean live queue.
+        // This prevents a stale unanswered report from a previous session appearing
+        // immediately when the keyboard extension starts reading the App Group.
+        if defaults.bool(forKey: "gtiTrackerEnabled") {
+            defaults.set([], forKey: "gtiTrackerNativeQueue")
+            defaults.set("", forKey: "gtiTrackerActiveReport")
+            defaults.set("", forKey: "trackerReport")
+        }
         let existingQueue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
         let pendingQueue = existingQueue
             .filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }

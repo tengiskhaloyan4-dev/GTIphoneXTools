@@ -233,8 +233,8 @@ final class KeyboardViewController: UIInputViewController {
             }
 
             let normalizedHeight = min(
-                max(height == 0 || height == 220 ? 225 : height, 150),
-                225
+                max(height == 0 ? 225 : height, 150),
+                300
             )
 
             let heightChanged =
@@ -1474,13 +1474,6 @@ final class KeyboardViewController: UIInputViewController {
             red: 0.25, green: 0.9, blue: 0.5, alpha: 0.8
         ).cgColor
 
-        if title == "⌫" {
-            let holdToClear = UILongPressGestureRecognizer(target: self, action: #selector(clearAllInputFromLongPress(_:)))
-            holdToClear.minimumPressDuration = 0.55
-            holdToClear.cancelsTouchesInView = true
-            button.addGestureRecognizer(holdToClear)
-        }
-
         if title == "🌐" {
             if needsInputModeSwitchKey {
                 // Use UIKit's standard input-mode list where a custom
@@ -1545,6 +1538,13 @@ final class KeyboardViewController: UIInputViewController {
         button.layer.borderColor = (isHolidayTheme
             ? UIColor(red: 0.92, green: 0.76, blue: 0.38, alpha: 0.98)
             : UIColor(red: 0.07, green: 0.81, blue: 1.0, alpha: 0.95)).cgColor
+
+        if title == "⌫" {
+            let holdToClear = UILongPressGestureRecognizer(target: self, action: #selector(clearAllInputFromLongPress(_:)))
+            holdToClear.minimumPressDuration = 0.55
+            holdToClear.cancelsTouchesInView = true
+            button.addGestureRecognizer(holdToClear)
+        }
 
         if title == "🌐" {
             if needsInputModeSwitchKey {

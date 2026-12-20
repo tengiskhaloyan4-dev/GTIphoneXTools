@@ -3280,7 +3280,7 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
    const delay=Math.max(3000,Math.min(12000,Math.ceil(text.length/12)*1000));
    stepTimer=setTimeout(()=>{if(active&&current===token)next()},delay);
   };
-  if(!step.voiceId||Number(step.voiceId)>90){fallback();return false;}
+  if(!step.voiceId){fallback();return false;}
   const entry=Array.isArray(window.GTI_VOICE_LINES)?window.GTI_VOICE_LINES.find(x=>Number(x.id)===Number(step.voiceId)):null;
   if(!entry?.filename){fallback();return false;}
   try{

@@ -68,6 +68,22 @@ jobs:
       - name: Validate tracker JavaScript
         run: node --check chat-tracker.js
 
+      - name: Validate tutorial voice CSV
+        run: |
+          python3 - <<'PY'
+          import csv
+          with open("new_voice_lines.csv", encoding="utf-8-sig", newline="") as stream:
+              rows = list(csv.DictReader(stream))
+          ids = [int(row["id"]) for row in rows]
+          expected = list(range(91, 102))
+          if ids != expected:
+              raise SystemExit(f"Expected voice IDs 091-101 in order, got {ids}")
+          for row in rows:
+              if row["filename"] != f'{int(row["id"]):03d}.mp3' or not row["text"].strip():
+                  raise SystemExit(f"Invalid voice row: {row}")
+          print(f"Validated {len(rows)} tutorial voice lines (091-101)")
+          PY
+
       - name: Test Chat Tracker core
         run: npm run test:tracker-core
 
@@ -90,7 +106,8 @@ jobs:
           cp voice-lines.js www/voice-lines.js
           mkdir -p www/voice/Lines
           for i in $(seq 1 90); do clip=$(printf "%03d.mp3" "$i"); test -s "$clip"; cp "$clip" www/voice/Lines/; done
-          test "$(find www/voice/Lines -maxdepth 1 -name '*.mp3' | wc -l | tr -d ' ')" = 90
+          for i in $(seq 91 101); do clip=$(printf "%03d.mp3" "$i"); if [ -s "$clip" ]; then cp "$clip" www/voice/Lines/; fi; done
+          test "$(find www/voice/Lines -maxdepth 1 -name '*.mp3' | wc -l | tr -d ' ')" -ge 90
           cp chat-tracker.js www/chat-tracker.js
           cp chat-tracker.json www/chat-tracker.json
           mkdir -p www/ios-tracker
@@ -228,3 +245,4 @@ jobs:
             sleep 5
           done
           exit 1
+

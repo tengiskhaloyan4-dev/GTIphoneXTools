@@ -441,7 +441,6 @@ final class KeyboardViewController: UIInputViewController {
         let fingerprint = trackerFingerprint(id: id, nickname: nickname, text: text)
         let now = Date().timeIntervalSince1970
         var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
-        let identity = trackerIdentity(id: id, nickname: nickname)
         if !handled.contains(where: { ($0["hash"] as? String) == fingerprint }) {
             handled.append(["hash": fingerprint, "timestamp": now])
             let today = trackerTodayKey()
@@ -476,7 +475,6 @@ final class KeyboardViewController: UIInputViewController {
         var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
         let fingerprint = trackerFingerprint(id: id, nickname: nickname, text: text)
         let now = Date().timeIntervalSince1970
-        let identity = trackerIdentity(id: id, nickname: nickname)
         var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
         handled = handled.filter { now - ($0["timestamp"] as? Double ?? 0) < 30 * 24 * 60 * 60 }
         if !handled.contains(where: { ($0["hash"] as? String) == fingerprint }) {
@@ -883,7 +881,8 @@ final class KeyboardViewController: UIInputViewController {
                 details.textAlignment = .center
                 details.textColor = .white
                 details.font = .systemFont(ofSize: 11, weight: .semibold)
-                details.text = "[🟢 НЕОТВЕЧЕННЫЙ РЕПОРТ]\n\(nickname) · ID: \(playerID)\n\(reportText)"
+                let reviewState = (report["reviewing"] as? Bool == true) ? "[✅ РАССМОТРЕНИЕ ОДОБРЕНО]" : "[🟢 НЕОТВЕЧЕННЫЙ РЕПОРТ]"
+                details.text = "\(reviewState)\n\(nickname) · ID: \(playerID)\n\(reportText)"
                 details.translatesAutoresizingMaskIntoConstraints = false
                 card.addSubview(details)
                 NSLayoutConstraint.activate([

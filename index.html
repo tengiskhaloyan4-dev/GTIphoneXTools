@@ -3276,11 +3276,25 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
  function stopVoice(){token++;if(voice){voice.pause();voice.currentTime=0;voice=null}}
  function playVoice(step){
   stopVoice();
-  if(!step.voiceId){byId('gtiRepeatTrainingHint').textContent=step.hint||'Для этого шага пока нет аудиозаписи. Прочитай текст и нажми «Далее», когда будешь готов.';return false;}
-  const entry=Array.isArray(window.GTI_VOICE_LINES)?window.GTI_VOICE_LINES.find(x=>Number(x.id)===Number(step.voiceId)):null;
-  if(!entry?.filename){byId('gtiRepeatTrainingHint').textContent=step.hint||'Для этого шага пока нет аудиозаписи. Прочитай текст и нажми «Далее», когда будешь готов.';return false;}
   const current=token;
-  try{const audio=new Audio('voice/Lines/'+entry.filename);voice=audio;audio.preload='auto';audio.volume=1;audio.onended=()=>{if(step.advanceOnEnd!==false&&active&&current===token&&index<steps.length-1)next()};audio.onerror=()=>{if(current===token){voice=null;byId('gtiRepeatTrainingHint').textContent='Аудиозапись пока недоступна. Прочитай текст и нажми «Далее», когда будешь готов.'}};const p=audio.play();if(p?.catch)p.catch(()=>{if(current===token){voice=null;byId('gtiRepeatTrainingHint').textContent='Аудиозапись пока недоступна. Прочитай текст и нажми «Далее», когда будешь готов.'}})}catch(_){voice=null;byId('gtiRepeatTrainingHint').textContent='Аудиозапись пока недоступна. Прочитай текст и нажми «Далее», когда будешь готов.'}return true;
+  const text=step.text||byId('gtiRepeatTrainingText').textContent||'';
+  const fallback=()=>{
+   if(current!==token||!active||step.advanceOnEnd===false)return;
+   voice=null;
+   const delay=Math.max(3000,Math.min(12000,Math.ceil(text.length/12)*1000));
+   stepTimer=setTimeout(()=>{if(active&&current===token)next()},delay);
+  };
+  if(!step.voiceId||Number(step.voiceId)>90){fallback();return false;}
+  const entry=Array.isArray(window.GTI_VOICE_LINES)?window.GTI_VOICE_LINES.find(x=>Number(x.id)===Number(step.voiceId)):null;
+  if(!entry?.filename){fallback();return false;}
+  try{
+   const audio=new Audio('voice/Lines/'+entry.filename);voice=audio;audio.preload='auto';audio.volume=1;
+   audio.onended=()=>{if(current===token&&active&&step.advanceOnEnd!==false){voice=null;stepTimer=setTimeout(()=>{if(active&&current===token)next()},500)}};
+   audio.onerror=fallback;
+   const p=audio.play();if(p?.catch)p.catch(fallback);
+   stepTimer=setTimeout(()=>{if(current===token&&active&&voice===audio){voice=null;audio.pause();fallback()}},45000);
+  }catch(_){fallback()}
+  return true;
  }
  function removeSpotlight(){document.querySelectorAll('.gti-training-spotlight').forEach(el=>el.classList.remove('gti-training-spotlight'));shade.hidden=true}
  function placeSpotlight(target){

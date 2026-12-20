@@ -3259,7 +3259,7 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
   {id:'commands',screen:'detail',openCommands:true,title:'Обычные команды',text:'Чтобы добавить собственную команду, открой конструктор, введи текст команды, выбери нужную категорию и сохрани результат.',target:()=>document.querySelector('#detailContent .add-command'),voiceId:38},
   {id:'create',screen:'detail',openCommands:true,openCreate:true,title:'Создание кнопки',text:'Открылось настоящее окно создания. Введи название своей кнопки в поле ниже.',voiceId:96,target:()=>savedCommand?[...document.querySelectorAll('#detailContent .command-item-main')].at(-1):document.querySelector('#commandModalContent input')},
   {id:'name',screen:'detail',keepModal:true,title:'Название кнопки',text:'Например, назови её «Убийство без причин». Можешь ввести своё название — оно будет отображаться на кнопке.',voiceId:97,target:()=>savedCommand?[...document.querySelectorAll('#detailContent .command-item-main')].at(-1):document.querySelector('#commandModalContent input')},
-  {id:'template',screen:'detail',keepModal:true,title:'Шаблон команды',text:'Введи шаблон: /jail {id} {time} DM. /jail — команда заключения в тюрьму; {id} — ID игрока; {time} — время наказания. DM остаётся текстовой частью шаблона в конце команды.',target:()=>variablePhase===0?byId('gtiRepeatTrainingVarId'):byId('gtiRepeatTrainingVarTime'),variables:true,voiceId:91},
+  {id:'template',screen:'detail',keepModal:true,title:'Шаблон команды',text:'Введи шаблон: /jail {id} {time} DM. /jail — команда заключения в тюрьму; {id} — ID игрока; {time} — время наказания. DM остаётся текстовой частью шаблона в конце команды.',target:()=>variablePhase===0?byId('gtiRepeatTrainingVarId'):variablePhase===1?byId('gtiRepeatTrainingVarTime'):document.querySelector('#commandModalContent textarea'),variables:true,voiceId:91},
   {id:'save',screen:'detail',keepModal:true,title:'Сохранение кнопки',text:'Проверь название и шаблон, затем сам нажми «Сохранить кнопку». Сохранение и передача в клавиатуру выполняются существующей функцией приложения.',voiceId:99,target:()=>savedCommand?[...document.querySelectorAll('#detailContent .command-item-main')].at(-1):[...document.querySelectorAll('#commandModalContent button')].find(b=>b.textContent.trim()==='Сохранить кнопку'),waitForSave:true},
   {id:'saved',screen:'detail',openCommands:true,title:'Кнопка сохранена',text:'Команда успешно сохранена. Теперь она должна появиться в выбранной категории клавиатуры.',target:()=>[...document.querySelectorAll('#detailContent .command-item-main')].at(-1),voiceId:41},
   {id:'keyboard',screen:'detail',openCommands:true,title:'Как кнопка работает на клавиатуре',text:'Открой системную GTI Keyboard и выбери вкладку «Обычный». Нажми сохранённую кнопку. Клавиатура проверяет, есть ли уже сохранённые быстрые значения для переменных. Если значения {id} или {time} ещё не заданы, сверху появится подсказка «Введите id:» или «Введите time:». Введи значение буквенными или цифровыми клавишами и нажми «Далее», а для последнего поля — «Готово». После заполнения клавиатура подставит значения в шаблон и вставит собранную команду. Если значение уже сохранено в быстрых полях, клавиатура использует его без повторного ввода.',voiceId:94,target:()=>document.querySelector('#detailContent [data-command-category="commands"] .command-item-main')},
@@ -3300,11 +3300,13 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
   variablePhase=phase;
   byId('gtiRepeatTrainingVarId').classList.toggle('active',phase===0);
   byId('gtiRepeatTrainingVarTime').classList.toggle('active',phase===1);
-  byId('gtiRepeatTrainingText').textContent=phase===0
-   ?'Первая переменная — {id}. Она обозначает ID игрока. Клавиатура заполнит это место значением ID перед вставкой команды.'
-   :'Вторая переменная — {time}. Она обозначает время наказания. Клавиатура заполнит это место значением времени перед вставкой команды.';
+  byId('gtiRepeatTrainingText').textContent=phase===-1
+   ?'Команда /jail отправляет игрока в тюрьму. В шаблоне /jail {id} {time} DM переменные заменяются значениями, а DM остаётся причиной наказания.'
+   :phase===0?'Первая переменная — {id}. Она обозначает ID игрока. Клавиатура заполнит это место значением ID перед вставкой команды.'
+   :phase===1?'Вторая переменная — {time}. Она обозначает время наказания. Клавиатура заполнит это место значением времени перед вставкой команды.'
+   :'Теперь введи полный шаблон /jail {id} {time} DM в поле команды. Не удаляй фигурные скобки у переменных.';
   byId('gtiRepeatTrainingHint').textContent='Шаблон в поле: /jail {id} {time} DM';
-  requestAnimationFrame(()=>placeSpotlight(phase===0?byId('gtiRepeatTrainingVarId'):byId('gtiRepeatTrainingVarTime')));
+  requestAnimationFrame(()=>placeSpotlight(phase===0?byId('gtiRepeatTrainingVarId'):phase===1?byId('gtiRepeatTrainingVarTime'):document.querySelector('#commandModalContent textarea')));
  }
  function setScreen(step){
   window.__gtiTrainingNavigating=true;
@@ -3336,7 +3338,7 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
   byId('gtiRepeatTrainingProgress').style.width=((index+1)/steps.length*100)+'%';
   panel.hidden=false;
   requestAnimationFrame(()=>placeSpotlight(step.target?.()));
-  if(step.variables){setVarPhase(variablePhase);playVoice({voiceId:variablePhase===0?92:93})}
+  if(step.variables){setVarPhase(-1);playVoice({voiceId:91})}
   else if(step.done){stopVoice();return}
   else playVoice(step);
  }
@@ -3344,7 +3346,9 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
   if(!active)return;
   const step=steps[index];
   if(step.done||index>=steps.length-1){finish();return}
-  if(step.variables&&variablePhase===0){setVarPhase(1);return}
+  if(step.variables&&variablePhase===-1){setVarPhase(0);playVoice({voiceId:92});return}
+  if(step.variables&&variablePhase===0){setVarPhase(1);playVoice({voiceId:93});return}
+  if(step.variables&&variablePhase===1){setVarPhase(2);playVoice({voiceId:98});return}
   if(step.id==='name'&&!document.querySelector('#commandModalContent input')?.value.trim()){byId('gtiRepeatTrainingHint').textContent='Введи название кнопки в поле выше. Например: «Убийство без причин». Никаких оценок — просто попробуй ещё раз.';return}
   if(step.id==='template'){
    const value=document.querySelector('#commandModalContent textarea')?.value.trim()||'';

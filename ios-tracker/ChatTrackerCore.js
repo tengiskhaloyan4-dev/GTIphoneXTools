@@ -227,16 +227,34 @@ function parseAdminActionLine(input) {
     if (!/^[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z][A-Za-z0-9]*)+$/.test(args)) return null;
     command = `/unban ${args}`;
   }
+  const fingerprint = [admLevel, adminNickname.toLowerCase(), adminID, command].join("|");
   return {
-    admLevel, adminNickname, adminID, commandName, command,
+    admLevel, adminNickname, adminID, commandName, command, fingerprint,
     buttonTitle: ["jail", "mute", "ban"].includes(commandName)
       ? "Выдать наказание по форме админа"
       : "Снять наказание по форме админа"
   };
 }
 
+const ADMIN_ACTION_TEMPLATES = Object.freeze({ followup: "/a [ATOOLS]: +" });
+function createAdminActionState(parsed) {
+  if (!parsed || !parsed.command || !parsed.fingerprint) return null;
+  return { ...parsed, approvalState: "pending", stage: "approval" };
+}
+function decideAdminAction(state, approve) {
+  if (!state || state.approvalState !== "pending") return { state: null, insert: "" };
+  if (!approve) return { state: null, insert: "" };
+  return { state: { ...state, approvalState: "approved", stage: "step1" }, insert: "" };
+}
+function pressApprovedAdminAction(state, templates = ADMIN_ACTION_TEMPLATES) {
+  if (!state || state.approvalState !== "approved") return { state, insert: "" };
+  if (state.stage === "step1") return { state: { ...state, stage: "step2" }, insert: state.command };
+  if (state.stage === "step2") return { state: { ...state, stage: "closed" }, insert: String(templates.followup || ADMIN_ACTION_TEMPLATES.followup) };
+  return { state, insert: "" };
+}
+
 if (typeof window !== "undefined") window.ChatTrackerCore = {
-  parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport, adminSignature, parseAdminActionLine,
+  parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport, adminSignature, parseAdminActionLine, createAdminActionState, decideAdminAction, pressApprovedAdminAction, ADMIN_ACTION_TEMPLATES, createAdminActionState, decideAdminAction, pressApprovedAdminAction, ADMIN_ACTION_TEMPLATES,
   currentUnanswered, skipVisibleReport, confirmReportAnswer,
   localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
   classifyOCRConfidence, TRACKER_COLOR_THRESHOLDS, passesColorGate
@@ -244,7 +262,7 @@ if (typeof window !== "undefined") window.ChatTrackerCore = {
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport, adminSignature, parseAdminActionLine,
+    parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport, adminSignature, parseAdminActionLine, createAdminActionState, decideAdminAction, pressApprovedAdminAction, ADMIN_ACTION_TEMPLATES,
     currentUnanswered, skipVisibleReport, confirmReportAnswer,
     localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
     classifyOCRConfidence, TRACKER_COLOR_THRESHOLDS, passesColorGate

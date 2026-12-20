@@ -242,7 +242,7 @@ final class KeyboardViewController: UIInputViewController {
                     let actions = defaults.array(forKey: "gtiAdminActionQueue") as? [[String: Any]] ?? []
                     DispatchQueue.main.async {
                         guard self.sharedSettingsTimer != nil else { return }
-                        self.trackerAdminActions = Array(actions.suffix(3))
+                        self.trackerAdminActions = Array(actions.filter { ($0["stage"] as? String) != "closed" }.suffix(10))
                         if self.selectedCategory == "tracker" { self.scheduleTrackerKeyboardRefresh() }
                     }
                 }
@@ -523,6 +523,47 @@ final class KeyboardViewController: UIInputViewController {
             defaults.set(reviewing ? eventKey : "", forKey: "gtiTrackerReviewingReportKey")
             defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
             defaults.synchronize()
+        }
+    }
+
+    private func updateAdminActionQueue(_ queue: [[String: Any]], defaults: UserDefaults) {
+        defaults.set(queue, forKey: "gtiAdminActionQueue")
+        defaults.set(UUID().uuidString, forKey: "gtiAdminActionsVersion")
+        defaults.synchronize()
+        trackerAdminActions = queue.filter { ($0["stage"] as? String) != "closed" }
+        scheduleTrackerKeyboardRefresh()
+    }
+
+    private func decideAdminAction(fingerprint: String, approve: Bool) {
+        guard let defaults = UserDefaults(suiteName: appGroup) else { return }
+        var queue = defaults.array(forKey: "gtiAdminActionQueue") as? [[String: Any]] ?? []
+        guard let index = queue.firstIndex(where: { ($0["fingerprint"] as? String) == fingerprint }) else { return }
+        guard (queue[index]["approvalState"] as? String ?? "pending") == "pending" else { return }
+        if approve {
+            queue[index]["approvalState"] = "approved"
+            queue[index]["stage"] = "step1"
+        } else {
+            queue.remove(at: index)
+        }
+        updateAdminActionQueue(queue, defaults: defaults)
+    }
+
+    private func pressApprovedAdminAction(fingerprint: String) {
+        guard let defaults = UserDefaults(suiteName: appGroup) else { return }
+        var queue = defaults.array(forKey: "gtiAdminActionQueue") as? [[String: Any]] ?? []
+        guard let index = queue.firstIndex(where: { ($0["fingerprint"] as? String) == fingerprint }),
+              (queue[index]["approvalState"] as? String) == "approved" else { return }
+        let stage = queue[index]["stage"] as? String ?? "step1"
+        if stage == "step1" {
+            guard let command = queue[index]["command"] as? String, !command.isEmpty else { return }
+            queue[index]["stage"] = "step2"
+            updateAdminActionQueue(queue, defaults: defaults)
+            textDocumentProxy.insertText(command)
+        } else if stage == "step2" {
+            let template = defaults.string(forKey: "gtiAdminActionFollowupTemplate") ?? "/a [ATOOLS]: +"
+            queue[index]["stage"] = "closed"
+            updateAdminActionQueue(queue, defaults: defaults)
+            textDocumentProxy.insertText(template)
         }
     }
 
@@ -924,15 +965,33 @@ final class KeyboardViewController: UIInputViewController {
             stack.addArrangedSubview(heading)
 
             if lastTrackerBroadcastLive {
-                for action in trackerAdminActions.suffix(3) {
-                    guard let command = action["command"] as? String, !command.isEmpty,
+                for action in trackerAdminActions.suffix(10) {
+                    guard let fingerprint = action["fingerprint"] as? String,
+                          let command = action["command"] as? String, !command.isEmpty,
                           let buttonTitle = action["buttonTitle"] as? String else { continue }
-                    let title = buttonTitle + "\n" + command
-                    stack.addArrangedSubview(makeLargeTrackerButton(title, color: UIColor(red: 0.96, green: 0.55, blue: 0.12, alpha: 1)) { [weak self] in
-                        guard let self else { return }
-                        // Insert only. Sending the game command remains a manual action.
-                        self.textDocumentProxy.insertText(command)
-                    })
+                    let approval = action["approvalState"] as? String ?? "pending"
+                    let stage = action["stage"] as? String ?? "approval"
+                    if approval == "pending" {
+                        let row = UIStackView()
+                        row.axis = .horizontal
+                        row.spacing = 6
+                        row.distribution = .fillEqually
+                        row.addArrangedSubview(makeLargeTrackerButton("Одобрить", color: UIColor(red: 0.08, green: 0.62, blue: 0.30, alpha: 1)) { [weak self] in
+                            self?.decideAdminAction(fingerprint: fingerprint, approve: true)
+                        })
+                        row.addArrangedSubview(makeLargeTrackerButton("Отказать", color: UIColor(red: 0.72, green: 0.16, blue: 0.18, alpha: 1)) { [weak self] in
+                            self?.decideAdminAction(fingerprint: fingerprint, approve: false)
+                        })
+                        stack.addArrangedSubview(row)
+                    } else if approval == "approved" && stage == "step1" {
+                        stack.addArrangedSubview(makeLargeTrackerButton(buttonTitle + "\n" + command, color: UIColor(red: 0.96, green: 0.55, blue: 0.12, alpha: 1)) { [weak self] in
+                            self?.pressApprovedAdminAction(fingerprint: fingerprint)
+                        })
+                    } else if approval == "approved" && stage == "step2" {
+                        stack.addArrangedSubview(makeLargeTrackerButton("Вставить /a [ATOOLS]: +", color: UIColor(red: 0.02, green: 0.72, blue: 1.0, alpha: 1)) { [weak self] in
+                            self?.pressApprovedAdminAction(fingerprint: fingerprint)
+                        })
+                    }
                 }
             }
 

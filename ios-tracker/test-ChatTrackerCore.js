@@ -141,4 +141,35 @@ assert.deepEqual(
 if (previousTZ === undefined) delete process.env.TZ;
 else process.env.TZ = previousTZ;
 
+
+for (const [line, , expected] of adminCases) {
+  let state = core.createAdminActionState(core.parseAdminActionLine(line));
+  assert.equal(state.approvalState, "pending");
+  assert.equal(state.stage, "approval");
+  let decision = core.decideAdminAction(state, true);
+  assert.equal(decision.insert, "", "approval itself does not insert a command");
+  state = decision.state;
+  assert.equal(state.stage, "step1");
+  let action = core.pressApprovedAdminAction(state);
+  assert.equal(action.insert, expected, "first approved press inserts the parsed admin form");
+  state = action.state;
+  assert.equal(state.stage, "step2");
+  action = core.pressApprovedAdminAction(state);
+  assert.equal(action.insert, "/a [ATOOLS]: +", "second press inserts configured follow-up");
+  state = action.state;
+  assert.equal(state.stage, "closed");
+  assert.equal(core.pressApprovedAdminAction(state).insert, "", "closed form cannot insert again");
+}
+for (const [line] of adminCases) {
+  const state = core.createAdminActionState(core.parseAdminActionLine(line));
+  const rejected = core.decideAdminAction(state, false);
+  assert.equal(rejected.state, null, "refusal removes the form");
+  assert.equal(rejected.insert, "", "refusal inserts nothing");
+}
+let customState = core.createAdminActionState(core.parseAdminActionLine(adminCases[0][0]));
+customState = core.decideAdminAction(customState, true).state;
+customState = core.pressApprovedAdminAction(customState).state;
+assert.equal(core.pressApprovedAdminAction(customState, { followup: "/a [CUSTOM]: +" }).insert, "/a [CUSTOM]: +",
+  "follow-up text is supplied by the templates configuration");
+
 console.log("Chat Tracker core tests passed.");

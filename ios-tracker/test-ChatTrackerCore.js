@@ -193,4 +193,12 @@ let noPunishment = core.createPunishmentLookupState({ id: "625", nickname: "Ivan
 noPunishment = core.applyPunishmentInfo({ ...noPunishment, stage: "waiting" }, core.parsePunishmentInfo("ID: 625\nNo punishments", "625"));
 assert.equal(core.pressPunishmentLookup(noPunishment).insert, "/ans 625 Приветствую, наказаний у вас нет");
 
+const lookupA = core.createPunishmentLookupState({ id: "625", nickname: "Ivan_Ivanov", text: "есть ли у меня мут?" });
+const lookupB = core.createPunishmentLookupState({ id: "626", nickname: "Petr_Petrov", text: "какое у меня наказание?" });
+const lookupAAfterStep1 = core.pressPunishmentLookup(lookupA).state;
+assert.equal(lookupAAfterStep1.stage, "waiting");
+assert.equal(lookupB.stage, "step1", "another player keeps an independent step-1 state");
+assert.equal(core.pressPunishmentLookup(lookupB).insert, "/getinfo 626", "second player uses their own ID");
+assert.equal(core.pressPunishmentLookup(lookupAAfterStep1).insert, "", "first player still waits for their own /getinfo block");
+
 console.log("Chat Tracker core tests passed.");

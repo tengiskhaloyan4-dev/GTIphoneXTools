@@ -79,11 +79,18 @@ final class KeyboardViewController: UIInputViewController {
     private let sharedSettingsQueue = DispatchQueue(label: "com.gtiphonextools.keyboard.shared-settings", qos: .utility)
     private var lastSyncDiagnostic = ""
     private var lastSharedCommands = ""
+    private var cachedCommandsJSON = ""
+    private var cachedCommandsVersion = ""
+    private var cachedCommandsObject: [String: [[String: Any]]] = [:]
     private var lastTrackerReport = ""
     private var trackerReport: [String: Any]?
     private var trackerActionsExpanded = false
     private weak var videoRecordingButton: UIButton?
     private weak var videoRecordingStatusLabel: UILabel?
+    private weak var keyboardBodyScroll: UIScrollView?
+    private weak var keyboardContentStack: UIStackView?
+    private weak var keyboardBrandButton: UIButton?
+    private var keyboardCategoryButtons: [String: UIButton] = [:]
     private weak var broadcastPickerView: RPSystemBroadcastPickerView?
     private var selectedMapCommand: String?
     private var mapCoordinateLabel: UILabel?
@@ -353,11 +360,56 @@ final class KeyboardViewController: UIInputViewController {
         NSLog("GTIphonexTools keyboard sync: %@", message)
     }
 
+    // Persist the last build step in the shared App Group so a keyboard
+    // extension termination can be diagnosed from the app without a Mac.
+    private func recordKeyboardBuildDiagnostic(_ stage: String, flush: Bool = false) {
+        guard let defaults = UserDefaults(suiteName: appGroup) else {
+            NSLog("GTIphonexTools keyboard build diagnostic unavailable: %@", stage)
+            return
+        }
+        let timestamp = Date().timeIntervalSince1970
+        defaults.set(stage, forKey: "keyboardBuildLastStage")
+        defaults.set(timestamp, forKey: "keyboardBuildDiagnosticAt")
+        var trail = defaults.array(forKey: "keyboardBuildDiagnosticTrail") as? [String] ?? []
+        trail.append(String(format: "%.3f %@", timestamp, stage))
+        defaults.set(Array(trail.suffix(80)), forKey: "keyboardBuildDiagnosticTrail")
+        if flush { _ = defaults.synchronize() }
+        NSLog("GTIphonexTools keyboard build: %@", stage)
+    }
+
+    private func updateCategoryTabAppearance() {
+        for (key, button) in keyboardCategoryButtons {
+            let tabColor: UIColor
+            switch key {
+            case "commands":
+                tabColor = UIColor(red: 0.02, green: 0.72, blue: 1.0, alpha: 1)
+            case "admin":
+                tabColor = UIColor(red: 0.25, green: 0.48, blue: 1.0, alpha: 1)
+            case "punishment":
+                tabColor = UIColor(red: 1.0, green: 0.20, blue: 0.28, alpha: 1)
+            case "famwar":
+                tabColor = UIColor(red: 1.0, green: 0.48, blue: 0.08, alpha: 1)
+            case "teleport":
+                tabColor = UIColor(red: 0.68, green: 0.38, blue: 1.0, alpha: 1)
+            default:
+                tabColor = UIColor(red: 0.02, green: 0.72, blue: 1.0, alpha: 1)
+            }
+            let selected = selectedCategory == key
+            button.backgroundColor = selected ? tabColor.withAlphaComponent(0.48) : tabColor.withAlphaComponent(0.20)
+            button.layer.borderColor = tabColor.cgColor
+            button.layer.borderWidth = selected ? 2.4 : 1.5
+            button.layer.shadowColor = tabColor.cgColor
+            button.layer.shadowRadius = selected ? 8 : 4
+            button.layer.shadowOpacity = selected ? 1.0 : 0.65
+        }
+    }
+
     private func applySavedKeyboardHeight() {
         // Keep one stable extension height across every category. The middle
         // content scrolls; only the body region changes when tabs are switched.
         keyboardHeight = 296
 
+        recordKeyboardBuildDiagnostic("height: apply=\(keyboardHeight) existingConstraint=\(keyboardHeightConstraint != nil)")
         if let constraint = keyboardHeightConstraint {
             constraint.constant = keyboardHeight
         } else {
@@ -662,51 +714,113 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func savedObject() -> [String: [[String: Any]]] {
-        guard let raw = UserDefaults(suiteName: appGroup)?
-                .string(forKey: "commands"),
-              let data = raw.data(using: .utf8),
-              let object = try? JSONSerialization.jsonObject(with: data)
-                as? [String: Any] else {
+        guard let defaults = UserDefaults(suiteName: appGroup) else {
+            recordKeyboardBuildDiagnostic("commands: App Group недоступна", flush: true)
+            cachedCommandsJSON = ""
+            cachedCommandsVersion = ""
+            cachedCommandsObject = [:]
             return [:]
         }
 
-        var result: [String: [[String: Any]]] = [:]
-
-        for (key, value) in object {
-            if let items = value as? [[String: Any]] {
-                result[key] = items
-            }
+        let raw = defaults.string(forKey: "commands") ?? ""
+        let version = defaults.string(forKey: "syncVersion") ?? ""
+        if raw == cachedCommandsJSON && version == cachedCommandsVersion {
+            recordKeyboardBuildDiagnostic("commands: cache hit version=\(version)")
+            return cachedCommandsObject
         }
 
-        return result
+        recordKeyboardBuildDiagnostic("commands: читаю JSON bytes=\(raw.utf8.count) version=\(version)", flush: true)
+        guard !raw.isEmpty, let data = raw.data(using: .utf8) else {
+            cachedCommandsJSON = raw
+            cachedCommandsVersion = version
+            cachedCommandsObject = [:]
+            recordKeyboardBuildDiagnostic("commands: JSON отсутствует или пуст")
+            return [:]
+        }
+
+        do {
+            let decoded = try JSONSerialization.jsonObject(with: data)
+            guard let object = decoded as? [String: Any] else {
+                cachedCommandsJSON = raw
+                cachedCommandsVersion = version
+                cachedCommandsObject = [:]
+                recordKeyboardBuildDiagnostic("commands: JSON root не является объектом")
+                return [:]
+            }
+            var result: [String: [[String: Any]]] = [:]
+            for (key, value) in object {
+                if let items = value as? [[String: Any]] {
+                    result[key] = items
+                } else {
+                    recordKeyboardBuildDiagnostic("commands: пропущена категория с неверным типом key=\(key)")
+                }
+            }
+            cachedCommandsJSON = raw
+            cachedCommandsVersion = version
+            cachedCommandsObject = result
+            let count = result.values.reduce(0) { $0 + $1.count }
+            recordKeyboardBuildDiagnostic("commands: JSON прочитан категорий=\(result.count) команд=\(count)")
+            return result
+        } catch {
+            cachedCommandsJSON = raw
+            cachedCommandsVersion = version
+            cachedCommandsObject = [:]
+            recordKeyboardBuildDiagnostic("commands: ошибка JSON: \(error.localizedDescription)", flush: true)
+            return [:]
+        }
     }
 
     private func savedCommands() -> [[String: Any]] {
+        let category = selectedCategory
+        recordKeyboardBuildDiagnostic("commands: filter start category=\(category) adminLevel=\(adminLevel)")
         // Quick replies are stored under "replies" but shown inside the Tracker tab.
-        let storageKey = selectedCategory == "tracker" ? "replies" : selectedCategory
+        let storageKey = category == "tracker" ? "replies" : category
         let items = savedObject()[storageKey] ?? []
-        guard ["admin", "punishment", "famwar"].contains(selectedCategory) else {
+        guard ["admin", "punishment", "famwar"].contains(category) else {
+            recordKeyboardBuildDiagnostic("commands: filter skipped category=\(category) count=\(items.count)")
             return items
         }
-        // Commands without a configured minimum level remain available from
-        // level 1 for compatibility; new buttons always save an explicit level.
-        return items.filter { item in
-            let storedMinimumLevel = item["minlevel"] as? Int ?? 1
+        // NSNumber handles JSON integer values consistently across Foundation versions.
+        let filtered = items.filter { item in
+            let storedMinimumLevel = (item["minlevel"] as? NSNumber)?.intValue ?? 1
             let minimumLevel = (1...5).contains(storedMinimumLevel) ? storedMinimumLevel : 1
             return minimumLevel <= adminLevel
         }
+        recordKeyboardBuildDiagnostic("commands: filter done category=\(category) level=\(adminLevel) total=\(items.count) visible=\(filtered.count)")
+        return filtered
     }
 
     private func buildKeyboard() {
+        recordKeyboardBuildDiagnostic("build: start category=\(selectedCategory) level=\(adminLevel)", flush: true)
         // A rebuilt keyboard may create a new video button; let the next cheap
         // watcher tick apply the cached live/idle state to that new view.
         lastVideoRecordingUIState = ""
         mapCoordinateLabel = nil
         mapInsertButton = nil
+        if let existingStack = keyboardContentStack,
+           let existingBodyScroll = keyboardBodyScroll,
+           existingStack.superview != nil,
+           existingBodyScroll.superview != nil {
+            recordKeyboardBuildDiagnostic("build: reuse fixed keyboard shell")
+            keyboardBrandButton?.setTitle("[👑 GTIphoneXTools ур. \(adminLevel)]", for: .normal)
+            updateCategoryTabAppearance()
+            for child in existingStack.arrangedSubviews {
+                existingStack.removeArrangedSubview(child)
+                child.removeFromSuperview()
+            }
+            buildKeyboardContent(in: existingStack, bodyScroll: existingBodyScroll)
+            return
+        }
 
+        keyboardCategoryButtons.removeAll()
+        keyboardBrandButton = nil
+        keyboardContentStack = nil
+        keyboardBodyScroll = nil
+        recordKeyboardBuildDiagnostic("build: removing old root views")
         view.subviews.forEach {
             $0.removeFromSuperview()
         }
+        recordKeyboardBuildDiagnostic("build: old root views removed")
 
         // Header, category tabs and bottom typing row stay fixed. Only the
         // middle content region scrolls when a category has more content.
@@ -733,6 +847,7 @@ final class KeyboardViewController: UIInputViewController {
         brand.layer.cornerRadius = 12
         brand.layer.borderWidth = 2
         brand.layer.borderColor = UIColor(red: 0.07, green: 0.81, blue: 1.0, alpha: 1).cgColor
+        keyboardBrandButton = brand
         brand.heightAnchor.constraint(equalToConstant: 21).isActive = true
         rootStack.addArrangedSubview(brand)
 
@@ -829,6 +944,7 @@ final class KeyboardViewController: UIInputViewController {
                 // doing so can make the host input view dismiss itself.
                 self.selectedCategory = key
                 self.smartMode = false
+                self.recordKeyboardBuildDiagnostic("tab: selected category=\(key) level=\(self.adminLevel)", flush: true)
                 // Let UIKit finish dispatching the tab button touch before replacing its view hierarchy.
                 DispatchQueue.main.async { [weak self] in
                     guard let self, self.isViewLoaded else { return }
@@ -890,6 +1006,7 @@ final class KeyboardViewController: UIInputViewController {
             button.layer.shadowRadius = selectedCategory == key ? 8 : 4
             button.layer.shadowOpacity = selectedCategory == key ? 1.0 : 0.65
             button.layer.shadowOffset = .zero
+            keyboardCategoryButtons[key] = button
 
             tabs.addArrangedSubview(button)
         }
@@ -946,6 +1063,12 @@ final class KeyboardViewController: UIInputViewController {
             stack.heightAnchor.constraint(greaterThanOrEqualTo: bodyScroll.frameLayoutGuide.heightAnchor)
         ])
 
+        keyboardBodyScroll = bodyScroll
+        keyboardContentStack = stack
+        buildKeyboardContent(in: stack, bodyScroll: bodyScroll)
+    }
+
+    private func buildKeyboardContent(in stack: UIStackView, bodyScroll: UIScrollView) {
         if selectedCategory == "teleport" {
             buildTeleportMap(in: stack)
             return
@@ -1026,6 +1149,35 @@ final class KeyboardViewController: UIInputViewController {
                 ])
                 card.heightAnchor.constraint(equalToConstant: 58).isActive = true
                 stack.addArrangedSubview(card)
+                let normalizedReportText = reportText.lowercased().replacingOccurrences(of: "ё", with: "е")
+                let isPunishmentInquiry = normalizedReportText.range(
+                    of: #"(проверь(?:те)?\s+мое\s+наказан|есть\s+ли\s+у\s+меня\s+наказан)"#,
+                    options: .regularExpression
+                ) != nil
+                if isPunishmentInquiry {
+                    let inquiryFingerprint = "\(nickname.lowercased())|\(playerID)|\(normalizedReportText)"
+                    let defaults = UserDefaults(suiteName: appGroup)
+                    if defaults?.string(forKey: "gtiTrackerPunishmentInquiryFingerprint") != inquiryFingerprint {
+                        defaults?.set(inquiryFingerprint, forKey: "gtiTrackerPunishmentInquiryFingerprint")
+                        defaults?.set(0, forKey: "gtiTrackerPunishmentInquiryStep")
+                    }
+                    let step = defaults?.integer(forKey: "gtiTrackerPunishmentInquiryStep") ?? 0
+                    let title = step == 0 ? "ПРОВЕРИТЬ НАКАЗАНИЕ · /getinfo" : "ОТВЕТИТЬ ИГРОКУ · /ans"
+                    stack.addArrangedSubview(makeLargeTrackerButton(title, color: UIColor(red: 0.88, green: 0.22, blue: 0.20, alpha: 1)) { [weak self] in
+                        guard let self, let defaults = UserDefaults(suiteName: self.appGroup) else { return }
+                        let currentStep = defaults.string(forKey: "gtiTrackerPunishmentInquiryFingerprint") == inquiryFingerprint
+                            ? defaults.integer(forKey: "gtiTrackerPunishmentInquiryStep") : 0
+                        let command = currentStep == 0
+                            ? "/getinfo \(playerID)"
+                            : "/ans \(playerID) Приветствую, какое наказание и на какой срок?"
+                        defaults.set(inquiryFingerprint, forKey: "gtiTrackerPunishmentInquiryFingerprint")
+                        defaults.set(currentStep == 0 ? 1 : 0, forKey: "gtiTrackerPunishmentInquiryStep")
+                        defaults.synchronize()
+                        self.textDocumentProxy.insertText(command)
+                        self.recordKeyboardBuildDiagnostic("tracker: punishment inquiry inserted step=\(currentStep + 1) id=\(playerID)", flush: true)
+                        self.scheduleTrackerKeyboardRefresh()
+                    })
+                }
                 stack.addArrangedSubview(makeLargeTrackerButton("ОДОБРИТЬ В РАССМОТРЕНИИ", color: UIColor(red: 0.05, green: 0.78, blue: 0.35, alpha: 1)) { [weak self] in
                     self?.setTrackerReviewing(true)
                     self?.trackerActionsExpanded = true
@@ -1127,28 +1279,13 @@ final class KeyboardViewController: UIInputViewController {
         // The Ordinary tab is a clean typing layout: only the standard
         // letter/number keys remain, with no custom fields or command buttons.
         if selectedCategory != "commands" && !smartMode {
-        // Render saved commands in a three-column grid on categories with custom buttons.
-        // The vertical scroll view keeps every button reachable when a category
-        // contains more than the two visible rows.
-        let commandsScroll = UIScrollView()
-        commandsScroll.showsVerticalScrollIndicator = true
-        commandsScroll.showsHorizontalScrollIndicator = false
-        commandsScroll.alwaysBounceVertical = true
-        commandsScroll.heightAnchor.constraint(equalTo: bodyScroll.frameLayoutGuide.heightAnchor).isActive = true
-
+        // The outer bodyScroll already provides vertical scrolling. Keep the
+        // command grid directly in its content stack to avoid nested scroll views
+        // with competing fixed-height constraints during category changes.
         let commandsGrid = UIStackView()
         commandsGrid.axis = .vertical
         commandsGrid.spacing = 5
         commandsGrid.translatesAutoresizingMaskIntoConstraints = false
-        commandsScroll.addSubview(commandsGrid)
-
-        NSLayoutConstraint.activate([
-            commandsGrid.leadingAnchor.constraint(equalTo: commandsScroll.contentLayoutGuide.leadingAnchor),
-            commandsGrid.trailingAnchor.constraint(equalTo: commandsScroll.contentLayoutGuide.trailingAnchor),
-            commandsGrid.topAnchor.constraint(equalTo: commandsScroll.contentLayoutGuide.topAnchor),
-            commandsGrid.bottomAnchor.constraint(equalTo: commandsScroll.contentLayoutGuide.bottomAnchor),
-            commandsGrid.widthAnchor.constraint(equalTo: commandsScroll.frameLayoutGuide.widthAnchor)
-        ])
 
         var commandRow: UIStackView?
         var commandCount = 0
@@ -1170,8 +1307,11 @@ final class KeyboardViewController: UIInputViewController {
         // Quick-reply buttons must remain hidden until a report is detected.
         // Other keyboard categories continue to show their saved commands.
         if selectedCategory != "tracker" || trackerReport != nil {
-            for item in savedCommands() {
+            let visibleCommands = savedCommands()
+            recordKeyboardBuildDiagnostic("build: creating command buttons count=\(visibleCommands.count) category=\(selectedCategory)")
+            for (index, item) in visibleCommands.enumerated() {
                 let name = item["name"] as? String ?? "Кнопка"
+                recordKeyboardBuildDiagnostic("build: create button \(index + 1)/\(visibleCommands.count) name=\(name)")
                 let button = makeKey(name, special: true) { [weak self] in
                     self?.runCommand(item)
                 }
@@ -1181,7 +1321,9 @@ final class KeyboardViewController: UIInputViewController {
                 button.titleLabel?.textAlignment = .center
                 button.titleLabel?.adjustsFontSizeToFitWidth = true
                 button.titleLabel?.minimumScaleFactor = 0.72
+                recordKeyboardBuildDiagnostic("build: add button \(index + 1)/\(visibleCommands.count) name=\(name)")
                 addCommandButton(button)
+                recordKeyboardBuildDiagnostic("build: button added \(index + 1)/\(visibleCommands.count)")
             }
         }
 
@@ -1212,7 +1354,7 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
 
-        stack.addArrangedSubview(commandsScroll)
+        stack.addArrangedSubview(commandsGrid)
         }
 
 
@@ -1303,6 +1445,7 @@ final class KeyboardViewController: UIInputViewController {
         }
 
         }
+        recordKeyboardBuildDiagnostic("build: complete category=\(selectedCategory) level=\(adminLevel)")
     }
 
     // Загрузка новой карты из ресурсов клавиатуры.

@@ -434,7 +434,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     }
 
     private func detectColorValidatedReports(_ observations: [VNRecognizedTextObservation], pixelBuffer: CVPixelBuffer, defaults: UserDefaults, capturedAt: TimeInterval) {
-        let pattern = #"^\s*\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+([\p{L}\p{N}_.-]{1,32})\[(\d{1,12})\]\s+(.{1,500}?)\s*$"#
+        let pattern = #"^\s*(?:\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+)?([\p{L}\p{N}_.-]{1,32})\[(\d{1,12})\]\s*:?\s+(.{1,500}?)\s*$"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else {
             recordTrackerDiagnostic(defaults, "Отклонено: не удалось создать регулярное выражение структуры.")
             return
@@ -586,7 +586,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             options: [.caseInsensitive]
         )
         let reportLinePattern = try? NSRegularExpression(
-            pattern: #"^\s*\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+([\p{L}\p{N}_.-]{1,32})\[(\d{1,12})\]\s+(.{1,500})\s*$"#,
+            pattern: #"^\s*(?:\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+)?([\p{L}\p{N}_.-]{1,32})\[(\d{1,12})\]\s*:?\s+(.{1,500})\s*$"#,
             options: [.caseInsensitive]
         )
         let headerOnlyPattern = try? NSRegularExpression(

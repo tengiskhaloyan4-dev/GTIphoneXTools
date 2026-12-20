@@ -2492,7 +2492,10 @@ async function syncKeyboardCommands(){
        'Время чтения: '+(state.keyboardLastReadAt?new Date(state.keyboardLastReadAt*1000).toISOString():'нет отчёта'),
        'Текущая версия подтверждена: '+(state.syncVersion&&state.syncVersion===state.keyboardAckVersion?'да':'нет'),
        'syncVersion: '+(state.syncVersion||'отсутствует'),
-       'keyboardAckVersion: '+(state.keyboardAckVersion||'отсутствует')
+       'keyboardAckVersion: '+(state.keyboardAckVersion||'отсутствует'),
+       'Последний этап сборки клавиатуры: '+(state.keyboardBuildLastStage||'ещё не записан'),
+       'Время этапа: '+(state.keyboardBuildDiagnosticAt?new Date(state.keyboardBuildDiagnosticAt*1000).toISOString():'нет'),
+       'Последние этапы: '+((Array.isArray(state.keyboardBuildDiagnosticTrail)?state.keyboardBuildDiagnosticTrail.slice(-12):[]).join(' | ')||'нет данных')
       ].join('\n');
      }
      if(!state.containerAvailable)throw new Error('Общий контейнер App Group недоступен для этой подписи iOS. Проверь разрешение App Groups в профилях приложения и клавиатуры.');

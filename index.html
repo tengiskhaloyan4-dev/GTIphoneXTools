@@ -3197,7 +3197,7 @@ function gtiPlayVoiceLine(id){
  if(!entry||!entry.filename)return false;
  try{
   if(gtiRecordedVoiceAudio){gtiRecordedVoiceAudio.pause();gtiRecordedVoiceAudio.currentTime=0}
-  const audio=new Audio('Resources/Voice/Lines/'+entry.filename);
+  const audio=new Audio('voice/Lines/'+entry.filename);
   gtiRecordedVoiceAudio=audio;
   const bubble=document.getElementById('gtiAssistantBubble'),out=document.getElementById('gtiAssistantBubbleText');
   if(out)out.textContent=entry.text;

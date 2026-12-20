@@ -168,7 +168,7 @@
       const data=await p.getBroadcastStatus();
       const previousStatus=state.nativeStatus;
       state.nativeStatus=String(data?.status||"waiting");
-      const nativeTrackerLive=state.nativeStatus==="broadcasting" && data?.trackerEnabled===true;
+      const nativeTrackerLive=state.nativeStatus==="broadcasting" && data?.trackerEnabled===true && data?.trackerHeartbeatFresh===true;
       let trackerStateChanged=false;
       if(nativeTrackerLive) {
         if(!state.enabled || state.paused) {

@@ -260,15 +260,18 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         let events = defaults.array(forKey: "gtiBroadcastOCRHistory") as? [[String: Any]] ?? []
         let storedStatus = defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting"
         let lastVideoFrameAt = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
-        // Tracker heartbeat is the OCR frame timestamp, not the optional video-recording timestamp.
         let lastFrameAt = defaults.double(forKey: "gtiBroadcastLastFrameAt")
-        let frameIsFresh = lastFrameAt > 0 && Date().timeIntervalSince1970 - lastFrameAt < 8
+        let now = Date().timeIntervalSince1970
+        // Keep the general broadcast status tied to the video heartbeat.
+        let frameIsFresh = lastVideoFrameAt > 0 && now - lastVideoFrameAt < 8
+        let trackerHeartbeatFresh = lastFrameAt > 0 && now - lastFrameAt < 8
         let effectiveStatus = storedStatus == "broadcasting" && !frameIsFresh ? "stale" : storedStatus
         call.resolve([
             "available": true,
             "status": effectiveStatus,
             "frameCount": defaults.integer(forKey: "gtiBroadcastFrameCount"),
             "lastFrameAt": lastFrameAt,
+            "trackerHeartbeatFresh": trackerHeartbeatFresh,
             "lastVideoFrameAt": lastVideoFrameAt,
             "latestOCRText": defaults.string(forKey: "gtiBroadcastLatestOCRText") ?? "",
             "latestOCRConfidence": defaults.double(forKey: "gtiBroadcastLatestOCRConfidence"),

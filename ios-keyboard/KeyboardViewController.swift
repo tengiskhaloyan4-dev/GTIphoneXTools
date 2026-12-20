@@ -442,6 +442,7 @@ final class KeyboardViewController: UIInputViewController {
             live: live,
             broadcastActive: ["starting", "broadcasting", "paused"].contains(status),
             recordingStatus: defaults.string(forKey: "gtiRecordingStatus") ?? "starting",
+            recordingStartedAt: defaults.double(forKey: "gtiRecordingStartedAt"),
             error: defaults.string(forKey: "gtiRecordingLastError") ?? ""
         )
     }

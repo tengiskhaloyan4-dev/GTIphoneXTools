@@ -146,7 +146,13 @@
       if(previousStatus!==state.nativeStatus || trackerStateChanged) { save(); renderAll(); }
       if(state.enabled&&!state.paused&&state.hadBroadcast&&["finished","stopped","error","unavailable"].includes(state.nativeStatus)&&!state.connectionIssue){state.connectionIssue=true;state.issueAcknowledged=false;renderAll();}
       if(Array.isArray(data?.queue)) {
-        const nativeQueue=data.queue.filter(item=>item);
+        const nativeQueue=data.queue.filter(item=>item && !Core.isSystemPrompt(item.text));
+        // Clear false positives already written by ReplayKit to the shared keyboard state.
+        if(data.queue.some(item=>item && Core.isSystemPrompt(item.text))) {
+          const shared=plugin();
+          shared?.saveTrackerReport?.({json:JSON.stringify(current()||{})}).catch(()=>{});
+          shared?.saveTrackerQueue?.({json:JSON.stringify(state.queue)}).catch(()=>{});
+        }
         let queueChanged=false;
         const nativeAnswered=new Set(nativeQueue.filter(item=>item.status==="answered").map(item=>Core.reportEventKey(item)));
         if(nativeAnswered.size) {

@@ -67,7 +67,8 @@ jobs:
 
       - name: Validate tracker JavaScript
         run: node --check chat-tracker.js
-\n      - name: Validate tutorial voice generator and CSV
+
+      - name: Validate tutorial voice generator and CSV
         run: |
           python3 -m py_compile scripts/voice_lines.py
           python3 - <<'PY'

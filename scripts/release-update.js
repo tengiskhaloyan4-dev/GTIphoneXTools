@@ -1,7 +1,7 @@
 "use strict";
 // Usage:
-//   node scripts/release-update.js stamp <build>                  → writes build/version into index.html
-//   node scripts/release-update.js manifest <ipa> <build> [notes] → writes update-manifest.json
+//   node scripts/release-update.js stamp <build>                  -> writes build/version into index.html
+//   node scripts/release-update.js manifest <ipa> <build> [notes] -> writes update-manifest.json
 const fs = require("node:fs");
 const crypto = require("node:crypto");
 
@@ -14,12 +14,17 @@ function versionFor(build, pkg = JSON.parse(fs.readFileSync("package.json", "utf
 
 function stampHtml(html, build) {
   const line = `window.GTI_APP_BUILD = { version: "${versionFor(build)}", build: ${Number(build)} };`;
-  const rx = /window\.GTI_APP_BUILD = window\.GTI_APP_BUILD \|\| \{[^}]*\};|window\.GTI_APP_BUILD = \{[^}]*\};/;
-  if (rx.test(html)) return html.replace(rx, line);
-  // Older app versions have no build marker. Add one inside <head> so
-  // the release workflow can stamp every build without depending on UI code.
-  if (!/<\\/head\\s*>/i.test(html)) throw new Error("HTML head closing tag not found");
-  return html.replace(/<\\/head\\s*>/i, `<script id="gti-app-build">\\n${line}\\n</script>\\n</head>`);
+  const markerStart = html.indexOf("window.GTI_APP_BUILD");
+  if (markerStart !== -1) {
+    const markerEnd = html.indexOf(";", markerStart);
+    if (markerEnd !== -1) return html.slice(0, markerStart) + line + html.slice(markerEnd + 1);
+  }
+
+  // Older app versions have no build marker. Insert one before the closing head tag.
+  const headClose = html.toLowerCase().lastIndexOf("</head>");
+  if (headClose === -1) throw new Error("HTML head closing tag not found");
+  const script = `<script id="gti-app-build">\n${line}\n</script>\n`;
+  return html.slice(0, headClose) + script + html.slice(headClose);
 }
 
 function buildManifest({ ipaPath, build, notes = "", tag = `build-${build}`, now = new Date() }) {

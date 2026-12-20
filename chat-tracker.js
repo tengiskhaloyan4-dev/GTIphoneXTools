@@ -191,6 +191,7 @@ setInterval(refreshChatTrackerRuntime,2000);
 
 // Temporary non-admin test mode: injects a clearly marked sample report into the existing keyboard bridge.
 let gtiTrackerTestBackup = null;
+try{const savedTestBackup=localStorage.getItem("gtiTrackerTestBackup");if(savedTestBackup)gtiTrackerTestBackup=JSON.parse(savedTestBackup);}catch(_){}
 async function startChatTrackerTestMode(){
  if(gtiTrackerTestBackup){showMessage("Тестовый репорт уже активен. Сначала заверши тест.");return false;}
  const native=window.Capacitor?.Plugins?.SharedCommands;
@@ -201,6 +202,7 @@ async function startChatTrackerTestMode(){
  try{
   await native.saveTrackerReport({json:JSON.stringify(sample)});
   gtiTrackerTestBackup=trackerReportQueue.map(item=>({...item}));
+  localStorage.setItem("gtiTrackerTestBackup",JSON.stringify(gtiTrackerTestBackup));
   trackerReportQueue=[sample];saveTrackerQueue();renderChatTrackerWidget();
   showMessage("Тестовый репорт отправлен в клавиатуру. Открой вкладку «трекер» и проверь карточку и кнопки. Команды не отправляются автоматически.");
   return true;
@@ -214,7 +216,7 @@ async function stopChatTrackerTestMode(){
  try{
   if(!native||typeof native.saveTrackerReport!=="function")throw new Error("Модуль клавиатуры недоступен");
   await native.saveTrackerReport({json:JSON.stringify(next||{})});
-  trackerReportQueue=backup;gtiTrackerTestBackup=null;saveTrackerQueue();renderChatTrackerWidget();
+  trackerReportQueue=backup;gtiTrackerTestBackup=null;localStorage.removeItem("gtiTrackerTestBackup");saveTrackerQueue();renderChatTrackerWidget();
   showMessage("Тест завершён. Предыдущая очередь репортов восстановлена.");return true;
  }catch(error){showMessage("Не удалось завершить тест и восстановить очередь: "+(error?.message||"ошибка"));return false;}
 }

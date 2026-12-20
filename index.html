@@ -1648,6 +1648,7 @@ body.gti-holiday-theme .bottom-nav{border-top:1px solid #d5b45c!important;backgr
 @media(prefers-reduced-motion:reduce){body.gti-holiday-theme:after{animation:none!important}}
 </style>
 <script>document.addEventListener('DOMContentLoaded',()=>{if(new Date().getMonth()===11)document.body.classList.add('gti-holiday-theme')});</script>
+<script src="voice-lines.js"></script>
 </head>
 <body>
 
@@ -3198,15 +3199,15 @@ body.keyboard-open #gtiWinterFrame{display:none}
 
 
 <style id="gti-repeat-training-style">
-#gtiRepeatTraining{position:fixed;left:12px;right:12px;top:calc(76px + env(safe-area-inset-top));z-index:250;max-width:540px;margin:auto;padding:16px;border:1px solid #e8c66a;border-radius:17px;background:linear-gradient(145deg,#173b2b,#081710);color:#fff;box-shadow:0 12px 35px #000b,0 0 22px #d5b45c55}
+#gtiRepeatTraining{position:fixed;left:10px;right:10px;top:calc(54px + env(safe-area-inset-top));z-index:250;max-width:430px;max-height:30vh;overflow-y:auto;margin:auto;padding:10px 12px;border:1px solid #e8c66a;border-radius:14px;background:linear-gradient(145deg,#173b2b,#081710);color:#fff;box-shadow:0 10px 28px #000b,0 0 18px #d5b45c55}
 #gtiRepeatTraining[hidden]{display:none}
 #gtiRepeatTraining .gti-rt-kicker{font-size:10px;font-weight:900;letter-spacing:1px;color:#f2d783}
-#gtiRepeatTraining h3{font-size:17px;margin:7px 0}
-#gtiRepeatTraining p{font-size:13px;line-height:1.5;color:#e3eee8}
-#gtiRepeatTraining .gti-rt-progress{height:5px;border-radius:8px;background:#ffffff24;margin:11px 0;overflow:hidden}
+#gtiRepeatTraining h3{font-size:14px;margin:4px 0}
+#gtiRepeatTraining p{font-size:11px;line-height:1.35;color:#e3eee8}
+#gtiRepeatTraining .gti-rt-progress{height:4px;border-radius:8px;background:#ffffff24;margin:7px 0;overflow:hidden}
 #gtiRepeatTraining .gti-rt-progress span{display:block;height:100%;background:#e8c66a;transition:width .2s}
-#gtiRepeatTraining .gti-rt-actions{display:flex;gap:8px;margin-top:13px}
-#gtiRepeatTraining button{flex:1;min-height:42px;border:1px solid #e8c66a;border-radius:11px;background:#214b35;color:#fff;font-weight:800}
+#gtiRepeatTraining .gti-rt-actions{display:flex;gap:7px;margin-top:8px}
+#gtiRepeatTraining button{flex:1;min-height:34px;padding:6px;border:1px solid #e8c66a;border-radius:9px;background:#214b35;color:#fff;font-size:11px;font-weight:800}
 #gtiRepeatTraining button.secondary{background:#101a15;border-color:#789487}
 </style>
 <section id="gtiRepeatTraining" hidden role="dialog" aria-modal="false" aria-live="polite">
@@ -3218,20 +3219,41 @@ body.keyboard-open #gtiWinterFrame{display:none}
 <script id="gti-repeat-training-runtime">
 (()=>{
  const steps=[
-  {screen:'home',title:'Главное меню',text:'Здесь находится главная панель GTIphoneXTools. Из неё можно перейти к инструментам, VIP, новостям, профилю и настройкам.'},
-  {screen:'tools',title:'Инструменты',text:'В разделе инструментов находятся административные команды и дополнительные функции. Перед вставкой команды всегда проверь ID и параметры.'},
-  {screen:'tools',title:'Клавиатура',text:'Откройте раздел инструментов и выберите настройки клавиатуры. Клавиатура содержит категории команд и быстрых ответов; она вставляет подготовленный текст, но не отправляет команды автоматически.'},
-  {screen:'promo',title:'VIP и промокоды',text:'Здесь отображается VIP-статус и доступные действия с промокодами. Значок VIP в шапке показывается только при активном VIP и сам по себе не открывает раздел.'},
-  {screen:'profile',title:'Профиль',text:'В профиле можно проверить игровой ник, ID, роль, дату регистрации и статус VIP.'},
-  {screen:'settings',title:'Настройки',text:'Здесь настраиваются тема, Chat Tracker, синхронизация и размер клавиатуры, уровень администрации и язык.'},
-  {screen:'updates',title:'Новости',text:'В новостях публикуются обновления и важные объявления проекта.'}
+  {screen:'home',title:'Главное меню',voiceId:16,text:'Здесь находится главная панель GTIphoneXTools. Из неё можно перейти к инструментам, VIP, новостям, профилю и настройкам.'},
+  {screen:'tools',title:'Инструменты',voiceId:17,text:'В разделе инструментов находятся административные команды и дополнительные функции. Перед вставкой команды всегда проверь ID и параметры.'},
+  {screen:'tools',title:'Клавиатура',voiceId:31,text:'Клавиатура содержит категории команд и быстрых ответов. Она вставляет подготовленный текст, но не отправляет команды автоматически.'},
+  {screen:'promo',title:'VIP и промокоды',voiceId:18,text:'Здесь отображается VIP-статус и доступные действия с промокодами. Значок VIP в шапке сам по себе не открывает раздел.'},
+  {screen:'profile',title:'Профиль',voiceId:61,text:'В профиле можно проверить игровой ник, ID, роль, дату регистрации и статус VIP.'},
+  {screen:'settings',title:'Настройки',voiceId:81,text:'Здесь настраиваются тема, Chat Tracker, синхронизация, размер клавиатуры, уровень администрации и язык.'},
+  {screen:'updates',title:'Новости',voiceId:21,text:'В новостях публикуются обновления и важные объявления проекта.'}
  ];
- let index=0;
+ let index=0,activeAudio=null,speechToken=0;
  const panel=()=>document.getElementById('gtiRepeatTraining');
- function render(){const step=steps[index];if(!step){panel().hidden=true;return;}if(typeof window.navigate==='function')window.navigate(step.screen);document.getElementById('gtiRepeatTrainingTitle').textContent=step.title;document.getElementById('gtiRepeatTrainingText').textContent=step.text;document.getElementById('gtiRepeatTrainingProgress').style.width=((index+1)/steps.length*100)+'%';document.getElementById('gtiRepeatTrainingNext').textContent=index===steps.length-1?'Завершить обучение':'Продолжить';panel().hidden=false;}
- window.gtiStartOnboarding=()=>{index=0;render();};
- document.getElementById('gtiRepeatTrainingNext').addEventListener('click',()=>{if(index>=steps.length-1){panel().hidden=true;if(typeof window.showMessage==='function')window.showMessage('Повторное обучение завершено.');return;}index++;render();});
- document.getElementById('gtiRepeatTrainingClose').addEventListener('click',()=>{panel().hidden=true;});
+ function stopVoice(){speechToken++;if(activeAudio){activeAudio.pause();activeAudio.currentTime=0;activeAudio=null}if('speechSynthesis' in window){try{window.speechSynthesis.cancel()}catch(_){}}}
+ function playVoice(step){
+  stopVoice();const token=speechToken;
+  const entry=Array.isArray(window.GTI_VOICE_LINES)?window.GTI_VOICE_LINES.find(x=>Number(x.id)===Number(step.voiceId)):null;
+  const fallback=()=>{if(token!==speechToken)return;if('speechSynthesis' in window&&typeof SpeechSynthesisUtterance!=='undefined'){try{const u=new SpeechSynthesisUtterance(entry?.text||step.title+'. '+step.text);u.lang='ru-RU';u.rate=.95;u.volume=1;window.speechSynthesis.speak(u);return}catch(_){}}};
+  if(!entry?.filename){fallback();return}
+  try{
+   const audio=new Audio('voice/Lines/'+entry.filename);activeAudio=audio;
+   audio.preload='auto';audio.onerror=fallback;
+   const result=audio.play();if(result&&typeof result.catch==='function')result.catch(fallback);
+  }catch(_){fallback()}
+ }
+ function render(){
+  const step=steps[index];if(!step){stopVoice();panel().hidden=true;return}
+  if(typeof window.navigate==='function')window.navigate(step.screen);
+  document.getElementById('gtiRepeatTrainingTitle').textContent=step.title;
+  document.getElementById('gtiRepeatTrainingText').textContent=step.text;
+  document.getElementById('gtiRepeatTrainingProgress').style.width=((index+1)/steps.length*100)+'%';
+  document.getElementById('gtiRepeatTrainingNext').textContent=index===steps.length-1?'Завершить обучение':'Продолжить';
+  panel().hidden=false;playVoice(step);
+ }
+ window.gtiStartOnboarding=()=>{index=0;render()};
+ document.getElementById('gtiRepeatTrainingNext').addEventListener('click',()=>{if(index>=steps.length-1){stopVoice();panel().hidden=true;if(typeof window.showMessage==='function')window.showMessage('Повторное обучение завершено.');return}index++;render()});
+ document.getElementById('gtiRepeatTrainingClose').addEventListener('click',()=>{stopVoice();panel().hidden=true});
+ window.addEventListener('pagehide',stopVoice);
 })();
 </script>
 

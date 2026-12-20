@@ -210,6 +210,6 @@ if (typeof module !== "undefined" && module.exports) {
     parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, createReportQueue, enqueueReport,
     currentUnanswered, skipVisibleReport, confirmReportAnswer,
     localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
-    classifyOCRConfidence
+    classifyOCRConfidence, TRACKER_COLOR_THRESHOLDS, passesColorGate
   };
 }

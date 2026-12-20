@@ -65,6 +65,7 @@ final class KeyboardViewController: UIInputViewController {
     private var adminLevel: Int = 1
     private var keyboardHeightConstraint: NSLayoutConstraint?
     private var sharedSettingsTimer: Timer?
+    private var trackerRefreshWorkItem: DispatchWorkItem?
     private var lastSyncDiagnostic = ""
     private var lastSharedCommands = ""
     private var lastTrackerReport = ""
@@ -126,7 +127,7 @@ final class KeyboardViewController: UIInputViewController {
         sharedSettingsTimer?.invalidate()
 
         let timer = Timer(
-            timeInterval: 0.05,
+            timeInterval: 0.20,
             repeats: true
         ) { [weak self] _ in
             guard let self else { return }
@@ -232,8 +233,8 @@ final class KeyboardViewController: UIInputViewController {
             }
 
             let normalizedHeight = min(
-                max(height == 0 || height == 220 ? 225 : height, 150),
-                225
+                max(height == 0 ? 225 : height, 150),
+                300
             )
 
             let heightChanged =
@@ -251,8 +252,13 @@ final class KeyboardViewController: UIInputViewController {
                 self.applySavedKeyboardHeight()
             }
 
-            if commandsChanged || heightChanged || reportChanged || adminLevelChanged {
+            if commandsChanged || heightChanged || adminLevelChanged {
                 self.buildKeyboard()
+            } else if reportChanged && self.selectedCategory == "tracker" {
+                // A report transition must not replace the input view in the middle
+                // of a key/button touch. Debounce the Tracker-only refresh until the
+                // current input event has fully completed.
+                self.scheduleTrackerKeyboardRefresh()
             }
         }
         // Common run-loop mode keeps synchronization active while the user
@@ -265,11 +271,25 @@ final class KeyboardViewController: UIInputViewController {
         // keyboard rebuilds and reveals its Tracker reply buttons.
     }
 
+    private func scheduleTrackerKeyboardRefresh() {
+        trackerRefreshWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.selectedCategory == "tracker", self.isViewLoaded else { return }
+            self.buildKeyboard()
+        }
+        trackerRefreshWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+    }
+
     private func latestTrackerReportPayload(from defaults: UserDefaults) -> String {
         // The native ReplayKit queue is the source of truth. Derive the
         // oldest unanswered report here so the keyboard doesn't depend on
         // the app screen's slower WebView refresh cycle.
-        if let queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] {
+        // Once the native queue key exists, it is authoritative even when empty.
+        // Falling back to trackerReport after every item was dismissed resurrected
+        // the stale report that the administrator had just rejected/skipped.
+        if defaults.object(forKey: "gtiTrackerNativeQueue") != nil {
+            let queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
             let pending = queue
                 .filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }
                 .sorted {
@@ -283,11 +303,10 @@ final class KeyboardViewController: UIInputViewController {
                let json = String(data: data, encoding: .utf8) {
                 return json
             }
-            // The app may already have mirrored the active report while the
-            // native queue is temporarily empty or has not been hydrated yet.
-            // Do not let an empty-but-present queue mask that shared payload.
+            return ""
         }
 
+        // Legacy fallback is used only before the native queue has been created.
         let active = defaults.string(forKey: "gtiTrackerActiveReport") ?? ""
         if !active.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return active
@@ -360,7 +379,7 @@ final class KeyboardViewController: UIInputViewController {
         let saved = UserDefaults(suiteName: appGroup)?
             .integer(forKey: "keyboardHeight") ?? 225
 
-        keyboardHeight = CGFloat(min(max(saved == 0 || saved == 170 || saved == 185 || saved == 220 || saved == 235 ? 225 : saved, 150), 300))
+        keyboardHeight = CGFloat(min(max(saved == 0 ? 225 : saved, 150), 300))
 
         if let constraint = keyboardHeightConstraint {
             constraint.constant = keyboardHeight
@@ -441,9 +460,8 @@ final class KeyboardViewController: UIInputViewController {
         let fingerprint = trackerFingerprint(id: id, nickname: nickname, text: text)
         let now = Date().timeIntervalSince1970
         var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
-        let identity = trackerIdentity(id: id, nickname: nickname)
-        if !handled.contains(where: { ($0["identity"] as? String) == identity || ($0["hash"] as? String) == fingerprint }) {
-            handled.append(["hash": fingerprint, "identity": identity, "timestamp": now])
+        if !handled.contains(where: { ($0["hash"] as? String) == fingerprint }) {
+            handled.append(["hash": fingerprint, "timestamp": now])
             let today = trackerTodayKey()
             if defaults.string(forKey: "gtiTrackerAnsweredCountDate") != today {
                 defaults.set(today, forKey: "gtiTrackerAnsweredCountDate")
@@ -454,17 +472,17 @@ final class KeyboardViewController: UIInputViewController {
         defaults.set(Array(handled.suffix(300)), forKey: "gtiTrackerHandledFingerprints")
         for index in queue.indices {
             let item = queue[index]
-            if trackerIdentity(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "") == identity {
+            if trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "") == fingerprint {
                 queue[index]["status"] = "answered"
                 queue[index]["answeredAt"] = now
             }
         }
         defaults.set(queue, forKey: "gtiTrackerNativeQueue")
         syncTrackerActiveReport(defaults, queue: queue)
+        defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
         defaults.synchronize()
-        lastTrackerReport = ""
-        trackerReport = nil
-        buildKeyboard()
+        // Keep the previous snapshot until the watcher reads the next report (or empty state).
+        // This guarantees reportChanged becomes true and the visible card is rebuilt.
     }
 
     private func skipTrackerReport() {
@@ -476,18 +494,90 @@ final class KeyboardViewController: UIInputViewController {
         var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
         let fingerprint = trackerFingerprint(id: id, nickname: nickname, text: text)
         let now = Date().timeIntervalSince1970
+        var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
+        handled = handled.filter { now - ($0["timestamp"] as? Double ?? 0) < 30 * 24 * 60 * 60 }
+        if !handled.contains(where: { ($0["hash"] as? String) == fingerprint }) {
+            handled.append(["hash": fingerprint, "timestamp": now])
+        }
+        defaults.set(Array(handled.suffix(300)), forKey: "gtiTrackerHandledFingerprints")
         for index in queue.indices {
             let item = queue[index]
             if trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "") == fingerprint {
+                queue[index]["status"] = "skipped"
                 queue[index]["skippedAt"] = now
             }
         }
         defaults.set(queue, forKey: "gtiTrackerNativeQueue")
         syncTrackerActiveReport(defaults, queue: queue)
+        defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
         defaults.synchronize()
-        lastTrackerReport = ""
-        trackerReport = nil
-        buildKeyboard()
+        // Keep the previous snapshot until the watcher reads the next report (or empty state).
+        // This avoids replacing the input view inside the active key's touch callback
+        // while still guaranteeing the old card is removed on the next watcher tick.
+    }
+
+    private func trackerEventKey(_ report: [String: Any]) -> String {
+        if let eventID = report["eventId"] as? String, !eventID.isEmpty { return "event:" + eventID }
+        return trackerFingerprint(id: report["id"] as? String ?? "", nickname: report["nickname"] as? String ?? "", text: report["text"] as? String ?? "")
+    }
+
+    private func setTrackerReviewing(_ reviewing: Bool) {
+        guard let report = trackerReport, let defaults = UserDefaults(suiteName: appGroup) else { return }
+        let eventKey = trackerEventKey(report)
+        var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
+        let fingerprint = trackerFingerprint(id: report["id"] as? String ?? "", nickname: report["nickname"] as? String ?? "", text: report["text"] as? String ?? "")
+        for index in queue.indices {
+            let item = queue[index]
+            let itemFingerprint = trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "")
+            if itemFingerprint == fingerprint {
+                queue[index]["reviewing"] = reviewing
+                queue[index]["reviewingUpdatedAt"] = Date().timeIntervalSince1970
+            }
+        }
+        defaults.set(queue, forKey: "gtiTrackerNativeQueue")
+        defaults.set(reviewing ? eventKey : "", forKey: "gtiTrackerReviewingReportKey")
+        defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
+        defaults.synchronize()
+    }
+
+    private func insertHelpPlayerMessage() {
+        guard let report = trackerReport,
+              let id = report["id"] as? String,
+              let nickname = report["nickname"] as? String,
+              let text = report["text"] as? String,
+              let defaults = UserDefaults(suiteName: appGroup) else { return }
+        let eventKey = trackerEventKey(report)
+        if defaults.string(forKey: "gtiTrackerHelpReportKey") != eventKey {
+            defaults.set(eventKey, forKey: "gtiTrackerHelpReportKey")
+            defaults.set(0, forKey: "gtiTrackerHelpStep")
+        }
+        if defaults.integer(forKey: "gtiTrackerHelpStep") == 0 {
+            textDocumentProxy.insertText("/a [ATOOLS]: Нужна помощь!")
+            defaults.set(1, forKey: "gtiTrackerHelpStep")
+        } else {
+            textDocumentProxy.insertText("/a [ATOOLS]: \(nickname)[\(id)]: \(text)")
+            defaults.set(0, forKey: "gtiTrackerHelpStep")
+        }
+        defaults.synchronize()
+    }
+
+    private func makeLargeTrackerButton(_ title: String, color: UIColor, action: @escaping () -> Void) -> UIButton {
+        let button = makeKey(title, special: true, action: action)
+        button.titleLabel?.font = .systemFont(ofSize: 11, weight: .heavy)
+        button.titleLabel?.numberOfLines = 2
+        button.titleLabel?.textAlignment = .center
+        button.titleLabel?.adjustsFontSizeToFitWidth = true
+        button.titleLabel?.minimumScaleFactor = 0.72
+        button.layer.cornerRadius = 9
+        button.layer.borderWidth = 1.5
+        button.backgroundColor = color.withAlphaComponent(0.34)
+        button.layer.borderColor = color.cgColor
+        button.layer.shadowColor = color.cgColor
+        button.layer.shadowRadius = 4
+        button.layer.shadowOpacity = 0.5
+        button.layer.shadowOffset = .zero
+        button.heightAnchor.constraint(equalToConstant: 34).isActive = true
+        return button
     }
 
     private func decodeTrackerReport(_ raw: String) -> [String: Any]? {
@@ -810,7 +900,8 @@ final class KeyboardViewController: UIInputViewController {
                 details.textAlignment = .center
                 details.textColor = .white
                 details.font = .systemFont(ofSize: 11, weight: .semibold)
-                details.text = "[🟢 НЕОТВЕЧЕННЫЙ РЕПОРТ]\n\(nickname) · ID: \(playerID)\n\(reportText)"
+                let reviewState = (report["reviewing"] as? Bool == true) ? "[✅ РАССМОТРЕНИЕ ОДОБРЕНО]" : "[🟢 НЕОТВЕЧЕННЫЙ РЕПОРТ]"
+                details.text = "\(reviewState)\n\(nickname) · ID: \(playerID)\n\(reportText)"
                 details.translatesAutoresizingMaskIntoConstraints = false
                 card.addSubview(details)
                 NSLayoutConstraint.activate([
@@ -821,6 +912,16 @@ final class KeyboardViewController: UIInputViewController {
                 ])
                 card.heightAnchor.constraint(equalToConstant: 58).isActive = true
                 stack.addArrangedSubview(card)
+                stack.addArrangedSubview(makeLargeTrackerButton("✅ ОДОБРИТЬ РАССМОТРЕНИЕ", color: UIColor(red: 0.05, green: 0.78, blue: 0.35, alpha: 1)) { [weak self] in
+                    self?.setTrackerReviewing(true)
+                })
+                stack.addArrangedSubview(makeLargeTrackerButton("❌ ОТКАЗАТЬСЯ В РАССМОТРЕНИИ", color: UIColor(red: 0.92, green: 0.16, blue: 0.27, alpha: 1)) { [weak self] in
+                    self?.setTrackerReviewing(false)
+                    self?.skipTrackerReport()
+                })
+                stack.addArrangedSubview(makeLargeTrackerButton("🛎️ ПОМОГИТЕ ИГРОКУ /A", color: UIColor(red: 0.08, green: 0.48, blue: 1, alpha: 1)) { [weak self] in
+                    self?.insertHelpPlayerMessage()
+                })
 
             } else {
                 let empty = UILabel()
@@ -1042,8 +1143,9 @@ final class KeyboardViewController: UIInputViewController {
             row.spacing = 3
             row.distribution = .fillEqually
 
+            let keyRowHeight = CGFloat(min(max(keyboardHeight * 0.115, 18), 34))
             row.heightAnchor.constraint(
-                equalToConstant: 18
+                equalToConstant: keyRowHeight
             ).isActive = true
 
             for key in keys {
@@ -1438,6 +1540,13 @@ final class KeyboardViewController: UIInputViewController {
             ? UIColor(red: 0.92, green: 0.76, blue: 0.38, alpha: 0.98)
             : UIColor(red: 0.07, green: 0.81, blue: 1.0, alpha: 0.95)).cgColor
 
+        if title == "⌫" {
+            let holdToClear = UILongPressGestureRecognizer(target: self, action: #selector(clearAllInputFromLongPress(_:)))
+            holdToClear.minimumPressDuration = 0.55
+            holdToClear.cancelsTouchesInView = true
+            button.addGestureRecognizer(holdToClear)
+        }
+
         if title == "🌐" {
             if needsInputModeSwitchKey {
                 // Use UIKit's standard input-mode list where a custom
@@ -1631,6 +1740,28 @@ final class KeyboardViewController: UIInputViewController {
         smartValues = [:]
 
         buildKeyboard()
+    }
+
+    @objc private func clearAllInputFromLongPress(_ gesture: UILongPressGestureRecognizer) {
+        guard gesture.state == .began else { return }
+        if smartMode {
+            smartInput = ""
+            buildKeyboard()
+            return
+        }
+        if !activeQuickField.isEmpty {
+            quickValues[activeQuickField] = ""
+            buildKeyboard()
+            return
+        }
+        // UITextDocumentProxy intentionally exposes only nearby context.
+        // Delete everything available before the cursor without moving focus.
+        var safety = 0
+        while let context = textDocumentProxy.documentContextBeforeInput,
+              !context.isEmpty, safety < 1000 {
+            textDocumentProxy.deleteBackward()
+            safety += 1
+        }
     }
 
     private func handle(_ key: String) {

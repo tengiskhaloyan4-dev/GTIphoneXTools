@@ -1648,6 +1648,7 @@ body.gti-holiday-theme .bottom-nav{border-top:1px solid #d5b45c!important;backgr
 @media(prefers-reduced-motion:reduce){body.gti-holiday-theme:after{animation:none!important}}
 </style>
 <script>document.addEventListener('DOMContentLoaded',()=>{if(new Date().getMonth()===11)document.body.classList.add('gti-holiday-theme')});</script>
+<script src="voice-lines.js"></script>
 </head>
 <body>
 
@@ -2248,6 +2249,7 @@ function openAccountTab(btn){
 }
 
 function navigate(id,btn){
+ if(window.__gtiRepeatTrainingActive&&!window.__gtiTrainingNavigating)return;
  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
  const target=document.getElementById(id);
  if(!target)return;
@@ -2296,9 +2298,9 @@ function openTool(id){
  if(id==='keyboardSize'){
   const panel=document.createElement('div');panel.className='keyboard-guide';panel.style.marginTop='0';
   const heading=document.createElement('strong');heading.textContent='↕️ Размер системной клавиатуры';panel.appendChild(heading);
-  const current=Math.min(225,Math.max(210,Number(localStorage.getItem('gtiKeyboardHeight')||225)));
+  const current=Math.min(300,Math.max(150,Number(localStorage.getItem('gtiKeyboardHeight')||225)));
   const value=document.createElement('div');value.style.cssText='font-size:24px;font-weight:900;text-align:center;margin:16px 0 8px;color:#ff426a';value.textContent=current+' px';panel.appendChild(value);
-  const slider=document.createElement('input');slider.type='range';slider.min='210';slider.max='225';slider.step='5';slider.value=String(current);slider.style.cssText='width:100%;accent-color:#ff315b;margin:10px 0 16px';
+  const slider=document.createElement('input');slider.type='range';slider.min='150';slider.max='300';slider.step='5';slider.value=String(current);slider.style.cssText='width:100%;accent-color:#ff315b;margin:10px 0 16px';
   slider.oninput=()=>{value.textContent=slider.value+' px';};
   panel.appendChild(slider);
   const labels=document.createElement('div');labels.style.cssText='display:flex;justify-content:space-between;color:#bdb1c9;font-size:11px';labels.innerHTML='<span>Компактная</span><span>Высокая</span>';panel.appendChild(labels);
@@ -2738,7 +2740,7 @@ async function saveAdminLevelSetting(value,options={}){
   if(!options.silent)showMessage('Уровень сохранён в приложении, но системная клавиатура пока не подключена. Открой приложение ещё раз после включения GTIphonexTools Keyboard.');
   return false;
  }
- const height=Math.min(225,Math.max(210,Number(localStorage.getItem('gtiKeyboardHeight')||225)));
+ const height=Math.min(300,Math.max(150,Number(localStorage.getItem('gtiKeyboardHeight')||225)));
  try{
   const result=await native.saveKeyboardSettings({height,adminLevel:level});
   if(!result||result.saved!==true||Number(result.adminLevel)!==level)throw new Error('iOS не подтвердил новый уровень');
@@ -3198,40 +3200,76 @@ body.keyboard-open #gtiWinterFrame{display:none}
 
 
 <style id="gti-repeat-training-style">
-#gtiRepeatTraining{position:fixed;left:12px;right:12px;top:calc(76px + env(safe-area-inset-top));z-index:250;max-width:540px;margin:auto;padding:16px;border:1px solid #e8c66a;border-radius:17px;background:linear-gradient(145deg,#173b2b,#081710);color:#fff;box-shadow:0 12px 35px #000b,0 0 22px #d5b45c55}
+body.gti-repeat-training-active:before{content:'';position:fixed;inset:0;z-index:9998;background:#0009;backdrop-filter:blur(3px);pointer-events:auto}\nbody.gti-repeat-training-active .bottom-nav{pointer-events:none!important;opacity:.22!important;filter:blur(2px)}
+body.gti-repeat-training-active main{pointer-events:none!important;user-select:none!important;filter:blur(2px) brightness(.42)}
+#gtiRepeatTraining{position:fixed;left:12px;right:12px;top:calc(48px + env(safe-area-inset-top));z-index:10000;max-width:440px;max-height:34vh;overflow-y:auto;margin:auto;padding:12px 14px;border:1px solid #e8c66a;border-radius:15px;background:linear-gradient(145deg,#173b2b,#081710);color:#fff;box-shadow:0 12px 35px #000d,0 0 22px #d5b45c66}
 #gtiRepeatTraining[hidden]{display:none}
 #gtiRepeatTraining .gti-rt-kicker{font-size:10px;font-weight:900;letter-spacing:1px;color:#f2d783}
-#gtiRepeatTraining h3{font-size:17px;margin:7px 0}
-#gtiRepeatTraining p{font-size:13px;line-height:1.5;color:#e3eee8}
-#gtiRepeatTraining .gti-rt-progress{height:5px;border-radius:8px;background:#ffffff24;margin:11px 0;overflow:hidden}
+#gtiRepeatTraining h3{font-size:15px;margin:6px 0}
+#gtiRepeatTraining p{font-size:12px;line-height:1.42;color:#e3eee8;margin:6px 0}
+#gtiRepeatTraining .gti-rt-progress{height:4px;border-radius:8px;background:#ffffff24;margin:8px 0;overflow:hidden}
 #gtiRepeatTraining .gti-rt-progress span{display:block;height:100%;background:#e8c66a;transition:width .2s}
-#gtiRepeatTraining .gti-rt-actions{display:flex;gap:8px;margin-top:13px}
-#gtiRepeatTraining button{flex:1;min-height:42px;border:1px solid #e8c66a;border-radius:11px;background:#214b35;color:#fff;font-weight:800}
-#gtiRepeatTraining button.secondary{background:#101a15;border-color:#789487}
+#gtiRepeatTraining .gti-rt-actions{display:flex;justify-content:flex-end;margin-top:8px}
+#gtiRepeatTraining button{min-height:30px;padding:5px 13px;border:1px solid #789487;border-radius:9px;background:#101a15;color:#fff;font-size:11px;font-weight:800}
 </style>
-<section id="gtiRepeatTraining" hidden role="dialog" aria-modal="false" aria-live="polite">
+<section id="gtiRepeatTraining" hidden role="dialog" aria-modal="true" aria-live="polite">
  <div class="gti-rt-kicker">GTI ASSISTANT · ПОВТОРНОЕ ОБУЧЕНИЕ</div>
  <div class="gti-rt-progress"><span id="gtiRepeatTrainingProgress"></span></div>
  <h3 id="gtiRepeatTrainingTitle"></h3><p id="gtiRepeatTrainingText"></p>
- <div class="gti-rt-actions"><button type="button" id="gtiRepeatTrainingNext">Продолжить</button><button type="button" class="secondary" id="gtiRepeatTrainingClose">Закрыть</button></div>
+ <div class="gti-rt-actions"><button type="button" id="gtiRepeatTrainingClose">Завершить обучение</button></div>
 </section>
 <script id="gti-repeat-training-runtime">
 (()=>{
- const steps=[
-  {screen:'home',title:'Главное меню',text:'Здесь находится главная панель GTIphoneXTools. Из неё можно перейти к инструментам, VIP, новостям, профилю и настройкам.'},
-  {screen:'tools',title:'Инструменты',text:'В разделе инструментов находятся административные команды и дополнительные функции. Перед вставкой команды всегда проверь ID и параметры.'},
-  {screen:'tools',title:'Клавиатура',text:'Откройте раздел инструментов и выберите настройки клавиатуры. Клавиатура содержит категории команд и быстрых ответов; она вставляет подготовленный текст, но не отправляет команды автоматически.'},
-  {screen:'promo',title:'VIP и промокоды',text:'Здесь отображается VIP-статус и доступные действия с промокодами. Значок VIP в шапке показывается только при активном VIP и сам по себе не открывает раздел.'},
-  {screen:'profile',title:'Профиль',text:'В профиле можно проверить игровой ник, ID, роль, дату регистрации и статус VIP.'},
-  {screen:'settings',title:'Настройки',text:'Здесь настраиваются тема, Chat Tracker, синхронизация и размер клавиатуры, уровень администрации и язык.'},
-  {screen:'updates',title:'Новости',text:'В новостях публикуются обновления и важные объявления проекта.'}
+ const map=[
+  [1,'home','Добро пожаловать'],[2,'home','Начало обучения'],[3,'home','Помощник GTI'],
+  [16,'home','Главное меню'],[22,'home','Навигация'],[17,'tools','Инструменты'],
+  [27,'tools','Инструменты администратора'],[30,'tools','Переход к клавиатуре'],
+  [31,'tools','Клавиатура GTI'],[32,'tools','Обычные команды'],[33,'tools','Команды Admin'],
+  [34,'tools','Наказания'],[35,'tools','Fam-War'],[36,'tools','Teleport'],[37,'tools','Быстрые ответы'],
+  [38,'tools','Создание команды'],[39,'tools','Изменение команды'],[40,'tools','Удаление команды'],
+  [41,'tools','Сохранение команды'],[42,'tools','Переменные команды'],[43,'settings','Уровень клавиатуры'],
+  [44,'tools','Синхронизация клавиатуры'],[46,'settings','Chat Tracker'],[48,'settings','Нет активных репортов'],
+  [50,'settings','Информация о репорте'],[51,'settings','Очередь репортов'],
+  [56,'tools','Быстрые ответы для репорта'],[57,'tools','Помощь игроку'],[58,'tools','Проверка сообщения'],
+  [61,'profile','Профиль'],[62,'profile','Игровой ник'],[63,'profile','Аватар'],[64,'profile','Смена аватара'],
+  [65,'profile','Данные аккаунта'],[66,'profile','Роль аккаунта'],[67,'promo','VIP-статус'],
+  [71,'promo','VIP-раздел'],[72,'promo','Возможности VIP'],[73,'promo','Активация промокода'],
+  [76,'promo','Промокоды'],[77,'promo','Создание промокода'],
+  [81,'settings','Настройки'],[82,'settings','Звуки'],[83,'settings','Настройки клавиатуры'],
+  [84,'settings','Голосовой помощник'],[85,'updates','Проверка обновлений'],
+  [86,'updates','Новая версия'],[87,'updates','Установка обновления'],[90,'home','Завершение обучения']
  ];
- let index=0;
+ const steps=map.map(([voiceId,screen,title])=>({voiceId,screen,title}));
+ let index=0,activeAudio=null,speechToken=0,active=false,advancing=false;
  const panel=()=>document.getElementById('gtiRepeatTraining');
- function render(){const step=steps[index];if(!step){panel().hidden=true;return;}if(typeof window.navigate==='function')window.navigate(step.screen);document.getElementById('gtiRepeatTrainingTitle').textContent=step.title;document.getElementById('gtiRepeatTrainingText').textContent=step.text;document.getElementById('gtiRepeatTrainingProgress').style.width=((index+1)/steps.length*100)+'%';document.getElementById('gtiRepeatTrainingNext').textContent=index===steps.length-1?'Завершить обучение':'Продолжить';panel().hidden=false;}
- window.gtiStartOnboarding=()=>{index=0;render();};
- document.getElementById('gtiRepeatTrainingNext').addEventListener('click',()=>{if(index>=steps.length-1){panel().hidden=true;if(typeof window.showMessage==='function')window.showMessage('Повторное обучение завершено.');return;}index++;render();});
- document.getElementById('gtiRepeatTrainingClose').addEventListener('click',()=>{panel().hidden=true;});
+ function stopVoice(){speechToken++;if(activeAudio){activeAudio.pause();activeAudio.currentTime=0;activeAudio=null}if('speechSynthesis' in window){try{window.speechSynthesis.cancel()}catch(_){}}}
+ function finish(message=true){stopVoice();active=false;document.body.classList.remove('gti-repeat-training-active');panel().hidden=true;window.__gtiRepeatTrainingActive=false;if(message&&typeof window.showMessage==='function')window.showMessage('Полное повторное обучение завершено.')}
+ function advance(token){if(!active||token!==speechToken||advancing)return;advancing=true;setTimeout(()=>{advancing=false;if(!active||token!==speechToken)return;if(index>=steps.length-1){finish(true);return}index++;render()},350)}
+ function playVoice(step){
+  stopVoice();const token=speechToken;
+  const entry=Array.isArray(window.GTI_VOICE_LINES)?window.GTI_VOICE_LINES.find(x=>Number(x.id)===Number(step.voiceId)):null;
+  const spoken=entry?.text||step.title;
+  const fallback=()=>{if(token!==speechToken||!active)return;if('speechSynthesis' in window&&typeof SpeechSynthesisUtterance!=='undefined'){try{const u=new SpeechSynthesisUtterance(spoken);u.lang='ru-RU';u.rate=.96;u.volume=1;u.onend=()=>advance(token);u.onerror=()=>advance(token);window.speechSynthesis.speak(u);return}catch(_){}}advance(token)};
+  if(!entry?.filename){fallback();return}
+  try{const audio=new Audio('voice/Lines/'+entry.filename);activeAudio=audio;audio.preload='auto';audio.volume=1;audio.onended=()=>advance(token);audio.onerror=fallback;const result=audio.play();if(result&&typeof result.catch==='function')result.catch(fallback)}catch(_){fallback()}
+ }
+ function render(){
+  const step=steps[index];if(!step){finish(true);return}
+  window.__gtiTrainingNavigating=true;
+  if(typeof window.navigate==='function')window.navigate(step.screen);
+  window.__gtiTrainingNavigating=false;
+  const entry=Array.isArray(window.GTI_VOICE_LINES)?window.GTI_VOICE_LINES.find(x=>Number(x.id)===Number(step.voiceId)):null;
+  document.getElementById('gtiRepeatTrainingTitle').textContent=step.title;
+  document.getElementById('gtiRepeatTrainingText').textContent=entry?.text||'Ассистент показывает этот раздел и объясняет его назначение.';
+  document.getElementById('gtiRepeatTrainingProgress').style.width=((index+1)/steps.length*100)+'%';
+  panel().hidden=false;playVoice(step);
+ }
+ window.gtiStartOnboarding=()=>{if(active)return;index=0;active=true;window.__gtiRepeatTrainingActive=true;document.body.classList.add('gti-repeat-training-active');render()};
+ document.getElementById('gtiRepeatTrainingClose').addEventListener('click',()=>finish(true));
+ document.addEventListener('click',event=>{if(!active||panel().contains(event.target))return;event.preventDefault();event.stopImmediatePropagation()},true);
+ document.addEventListener('pointerdown',event=>{if(!active||panel().contains(event.target))return;event.preventDefault();event.stopImmediatePropagation()},true);
+ document.addEventListener('touchstart',event=>{if(!active||panel().contains(event.target))return;event.preventDefault();event.stopImmediatePropagation()},{capture:true,passive:false});
+ window.addEventListener('pagehide',()=>{stopVoice();active=false;window.__gtiRepeatTrainingActive=false});
 })();
 </script>
 

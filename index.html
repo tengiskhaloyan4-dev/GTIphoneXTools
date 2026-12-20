@@ -239,7 +239,7 @@ header{
  height:40px;border:1px solid!important;border-radius:11px!important;
  display:flex;align-items:center;justify-content:center;
 }
-.vip-button{width:62px;background:linear-gradient(145deg,#3a2a09,#151104)!important;border-color:var(--gold)!important;color:var(--gold)!important;gap:4px;font-size:11px;font-weight:900;box-shadow:0 0 12px rgba(255,197,46,.18)}
+.vip-button[hidden]{display:none!important}.vip-button{width:62px;background:linear-gradient(145deg,#3a2a09,#151104)!important;border-color:var(--gold)!important;color:var(--gold)!important;gap:4px;font-size:11px;font-weight:900;box-shadow:0 0 12px rgba(255,197,46,.18)}
 .settings-button{width:40px;background:linear-gradient(145deg,#10294e,#061329)!important;border-color:var(--blue)!important;color:var(--cyan)!important;font-size:18px;box-shadow:0 0 12px rgba(0,140,255,.20)}
 main{max-width:560px!important;padding:10px 12px calc(84px + env(safe-area-inset-bottom))!important}
 .hero{
@@ -1658,7 +1658,7 @@ body.gti-holiday-theme .bottom-nav{border-top:1px solid #d5b45c!important;backgr
   <div class="brand-copy"><div class="brand-name">GTIphone<span>X</span>Tools</div><div class="online"><i></i>Онлайн</div></div>
  </div>
  <div class="header-actions">
-  <button class="vip-button" onclick="navigate('promo')"><span>♛</span> VIP</button>
+  <span class="vip-button" id="headerVipBadge" hidden aria-label="Активный VIP"><span>♛</span> VIP</span>
   
  </div>
 </header>
@@ -1795,6 +1795,7 @@ body.gti-holiday-theme .bottom-nav{border-top:1px solid #d5b45c!important;backgr
   <div class="setting" onclick="openTool(&quot;keyboardSize&quot;)"><span class="symbol">↕️</span><strong>Размер клавиатуры</strong><span class="setting-value" id="keyboardSizeValue">Средний ›</span></div>
   <div class="setting"><span class="symbol">👑</span><strong>Актуальный уровень администрации</strong><select id="adminLevelSelect" aria-label="Уровень администрации" onchange="saveAdminLevelSetting(this.value)" style="max-width:76px;padding:7px 8px"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></div>
   <div class="setting" onclick="openLanguagePicker()"><span class="symbol">🌐</span><strong>Язык приложения</strong><span class="setting-value" id="languageSettingValue">Русский　›</span></div>
+  <div class="setting" role="button" tabindex="0" onclick="window.gtiStartOnboarding()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.gtiStartOnboarding()}"><span class="symbol">🎓</span><strong>Пройти повторное обучение</strong><span class="setting-value">Начать ›</span></div>
   <div class="setting" onclick="showMessage('GTIphonexTools — инструменты для iPhone.')"><span class="symbol">ⓘ</span><strong>О приложении</strong><span class="setting-value">›</span></div>
  </div>
  <button class="danger" onclick="showMessage('Очистка данных пока не подключена.')">▤　Очистить данные</button>
@@ -2882,7 +2883,7 @@ function applyDarkTheme(enabled){document.body.classList.toggle('gti-light-theme
 function toggleDarkTheme(){applyDarkTheme(document.body.classList.contains('gti-light-theme'));}
 function initPreferenceControls(){applyLanguagePreference();applyDarkTheme(localStorage.getItem('gtiDarkTheme')!=='0');}
 function renderChatTrackerSettings(content){const panel=document.createElement('div');panel.className='tracker-setting-panel';const intro=document.createElement('p');intro.textContent='Настройки внешнего индикатора. Сам механизм чат-трекера пока не меняем.';panel.appendChild(intro);[['Показывать плавающий индикатор','gtiTrackerVisible'],['Уведомлять о новом репорте','gtiTrackerNotify'],['Показывать текст репорта','gtiTrackerText']].forEach(([label,key])=>{const row=document.createElement('label');row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px';const span=document.createElement('span');span.textContent=label;row.appendChild(span);const input=document.createElement('input');input.type='checkbox';input.style.cssText='width:24px;height:24px;accent-color:#00e8d6';input.checked=localStorage.getItem(key)!=='0';input.onchange=()=>localStorage.setItem(key,input.checked?'1':'0');row.appendChild(input);panel.appendChild(row)});const save=document.createElement('button');save.className='primary';save.style.marginTop='16px';save.textContent='Сохранить настройки';save.onclick=()=>showMessage('Настройки индикатора сохранены. Сам чат-трекер не изменён.');panel.appendChild(save);content.appendChild(panel);}
-function updateVipCornerBadge(){let badge=document.getElementById('gtiVipCornerBadge');if(!gtiCurrentUser?.vipActive){badge?.remove();document.body.classList.remove('gti-vip-active');return;}document.body.classList.add('gti-vip-active');if(!badge){badge=document.createElement('div');badge.id='gtiVipCornerBadge';badge.textContent='♛ VIP';document.body.appendChild(badge);}}
+function updateVipCornerBadge(){const active=!!gtiCurrentUser?.vipActive;const headerBadge=document.getElementById('headerVipBadge');if(headerBadge)headerBadge.hidden=!active;document.getElementById('gtiVipCornerBadge')?.remove();document.body.classList.toggle('gti-vip-active',active);}
 
 function toggleSwitch(btn){btn.classList.toggle('on')}
 function showMessage(text){
@@ -3192,6 +3193,45 @@ body.keyboard-open #gtiWinterFrame{display:none}
   requestAnimationFrame(tick)
  }
  resize();addEventListener('resize',resize,{passive:true});requestAnimationFrame(tick);
+})();
+</script>
+
+
+<style id="gti-repeat-training-style">
+#gtiRepeatTraining{position:fixed;left:12px;right:12px;top:calc(76px + env(safe-area-inset-top));z-index:250;max-width:540px;margin:auto;padding:16px;border:1px solid #e8c66a;border-radius:17px;background:linear-gradient(145deg,#173b2b,#081710);color:#fff;box-shadow:0 12px 35px #000b,0 0 22px #d5b45c55}
+#gtiRepeatTraining[hidden]{display:none}
+#gtiRepeatTraining .gti-rt-kicker{font-size:10px;font-weight:900;letter-spacing:1px;color:#f2d783}
+#gtiRepeatTraining h3{font-size:17px;margin:7px 0}
+#gtiRepeatTraining p{font-size:13px;line-height:1.5;color:#e3eee8}
+#gtiRepeatTraining .gti-rt-progress{height:5px;border-radius:8px;background:#ffffff24;margin:11px 0;overflow:hidden}
+#gtiRepeatTraining .gti-rt-progress span{display:block;height:100%;background:#e8c66a;transition:width .2s}
+#gtiRepeatTraining .gti-rt-actions{display:flex;gap:8px;margin-top:13px}
+#gtiRepeatTraining button{flex:1;min-height:42px;border:1px solid #e8c66a;border-radius:11px;background:#214b35;color:#fff;font-weight:800}
+#gtiRepeatTraining button.secondary{background:#101a15;border-color:#789487}
+</style>
+<section id="gtiRepeatTraining" hidden role="dialog" aria-modal="false" aria-live="polite">
+ <div class="gti-rt-kicker">GTI ASSISTANT · ПОВТОРНОЕ ОБУЧЕНИЕ</div>
+ <div class="gti-rt-progress"><span id="gtiRepeatTrainingProgress"></span></div>
+ <h3 id="gtiRepeatTrainingTitle"></h3><p id="gtiRepeatTrainingText"></p>
+ <div class="gti-rt-actions"><button type="button" id="gtiRepeatTrainingNext">Продолжить</button><button type="button" class="secondary" id="gtiRepeatTrainingClose">Закрыть</button></div>
+</section>
+<script id="gti-repeat-training-runtime">
+(()=>{
+ const steps=[
+  {screen:'home',title:'Главное меню',text:'Здесь находится главная панель GTIphoneXTools. Из неё можно перейти к инструментам, VIP, новостям, профилю и настройкам.'},
+  {screen:'tools',title:'Инструменты',text:'В разделе инструментов находятся административные команды и дополнительные функции. Перед вставкой команды всегда проверь ID и параметры.'},
+  {screen:'tools',title:'Клавиатура',text:'Откройте раздел инструментов и выберите настройки клавиатуры. Клавиатура содержит категории команд и быстрых ответов; она вставляет подготовленный текст, но не отправляет команды автоматически.'},
+  {screen:'promo',title:'VIP и промокоды',text:'Здесь отображается VIP-статус и доступные действия с промокодами. Значок VIP в шапке показывается только при активном VIP и сам по себе не открывает раздел.'},
+  {screen:'profile',title:'Профиль',text:'В профиле можно проверить игровой ник, ID, роль, дату регистрации и статус VIP.'},
+  {screen:'settings',title:'Настройки',text:'Здесь настраиваются тема, Chat Tracker, синхронизация и размер клавиатуры, уровень администрации и язык.'},
+  {screen:'updates',title:'Новости',text:'В новостях публикуются обновления и важные объявления проекта.'}
+ ];
+ let index=0;
+ const panel=()=>document.getElementById('gtiRepeatTraining');
+ function render(){const step=steps[index];if(!step){panel().hidden=true;return;}if(typeof window.navigate==='function')window.navigate(step.screen);document.getElementById('gtiRepeatTrainingTitle').textContent=step.title;document.getElementById('gtiRepeatTrainingText').textContent=step.text;document.getElementById('gtiRepeatTrainingProgress').style.width=((index+1)/steps.length*100)+'%';document.getElementById('gtiRepeatTrainingNext').textContent=index===steps.length-1?'Завершить обучение':'Продолжить';panel().hidden=false;}
+ window.gtiStartOnboarding=()=>{index=0;render();};
+ document.getElementById('gtiRepeatTrainingNext').addEventListener('click',()=>{if(index>=steps.length-1){panel().hidden=true;if(typeof window.showMessage==='function')window.showMessage('Повторное обучение завершено.');return;}index++;render();});
+ document.getElementById('gtiRepeatTrainingClose').addEventListener('click',()=>{panel().hidden=true;});
 })();
 </script>
 

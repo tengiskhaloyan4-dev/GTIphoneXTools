@@ -48,8 +48,10 @@ assert.deepEqual(parsedNoTimeColon, {
   time: undefined, nickname: "Ivan_Ivanov", id: "625",
   text: "Здравствуйте, проверьте моё наказание"
 }, "timestamp is optional and a colon after player ID is accepted");
-assert.equal(core.parseReportText("Ivan_Ivanov[626] Здравствуйте, помогите"), null,
-  "ID without a colon still requires whitespace before the body");
+assert.ok(core.parseReportText("Ivan_Ivanov[626] Здравствуйте, помогите"),
+  "timestamp-free lines without a colon remain accepted");
+assert.ok(core.parseReportText("[18:29] Ivan_Ivanov[627]: Здравствуйте, помогите"),
+  "timestamped lines with a colon remain accepted");
 assert.equal(core.isPunishmentInquiry("Здравствуйте, проверьте моё наказание"), true);
 assert.equal(core.isPunishmentInquiry("есть ли у меня наказание?"), true);
 assert.equal(core.isPunishmentInquiry("Здравствуйте, помогите с телепортом"), false);

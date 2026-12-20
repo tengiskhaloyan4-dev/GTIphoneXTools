@@ -62,6 +62,9 @@ final class KeyboardViewController: UIInputViewController {
     private var smartInput = ""
     private var pendingSpectateID: String?
     private var keyboardHeight: CGFloat = 225
+    // Space reserved below the typing row for iOS-owned globe/dictation controls.
+    // Tune between 0 and 50 pt after checking the actual device layout.
+    private let bottomSystemInset: CGFloat = 46
     private var adminLevel: Int = 1
     private var keyboardHeightConstraint: NSLayoutConstraint?
     private var sharedSettingsTimer: Timer?
@@ -1216,7 +1219,7 @@ final class KeyboardViewController: UIInputViewController {
         // background continues through this strip; no controls are covered.
         let systemControlsClearance = UIView()
         systemControlsClearance.translatesAutoresizingMaskIntoConstraints = false
-        systemControlsClearance.heightAnchor.constraint(equalToConstant: 46).isActive = true
+        systemControlsClearance.heightAnchor.constraint(equalToConstant: bottomSystemInset).isActive = true
         systemControlsClearance.backgroundColor = .clear
         systemControlsClearance.isUserInteractionEnabled = false
         stack.addArrangedSubview(systemControlsClearance)

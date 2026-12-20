@@ -43,6 +43,16 @@ assert.deepEqual(parsed, {
   time: "18:28:04", nickname: "Ivan_Ivanov", id: "523",
   text: "Здравствуйте! Помогите, пожалуйста."
 }, "the game's timestamp + red nickname/ID + yellow text structure is parsed");
+const parsedNoTimeColon = core.parseReportText("Ivan_Ivanov[625]: Здравствуйте, проверьте моё наказание");
+assert.deepEqual(parsedNoTimeColon, {
+  time: undefined, nickname: "Ivan_Ivanov", id: "625",
+  text: "Здравствуйте, проверьте моё наказание"
+}, "timestamp is optional and a colon after player ID is accepted");
+assert.equal(core.parseReportText("Ivan_Ivanov[626] Здравствуйте, помогите"), null,
+  "ID without a colon still requires whitespace before the body");
+assert.equal(core.isPunishmentInquiry("Здравствуйте, проверьте моё наказание"), true);
+assert.equal(core.isPunishmentInquiry("есть ли у меня наказание?"), true);
+assert.equal(core.isPunishmentInquiry("Здравствуйте, помогите с телепортом"), false);
 const ordinaryLine = core.parseReportText("[18:28] Player_Two[524] Обычное сообщение без репорта");
 assert.ok(ordinaryLine, "ordinary message can match text structure but still needs color evidence");
 assert.equal(core.passesColorGate(0.00, 0.00), false,
@@ -53,8 +63,8 @@ assert.equal(core.passesColorGate(0.31, 0.22), true,
   "a structurally valid report with red nickname and yellow text passes the preliminary gate");
 assert.equal(core.parseReportText("[18:28:04] Player_Two[525]"), null,
   "a report line without body text is rejected");
-assert.equal(core.parseReportText("Player_Two[526]: обычная реплика"), null,
-  "colon-based generic chat is rejected");
+assert.ok(core.parseReportText("Player_Two[526]: обычная реплика"),
+  "colon-based report lines without timestamps are accepted structurally");
 assert.equal(core.parseReportText("[18:28:04] Fake_Player[0] тест"), null,
   "zero player IDs are rejected");
 assert.equal(core.parseReportText("репорт 523: помогите"), null,

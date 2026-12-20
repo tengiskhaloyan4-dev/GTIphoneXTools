@@ -476,18 +476,28 @@ final class KeyboardViewController: UIInputViewController {
         var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
         let fingerprint = trackerFingerprint(id: id, nickname: nickname, text: text)
         let now = Date().timeIntervalSince1970
+        let identity = trackerIdentity(id: id, nickname: nickname)
+        var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
+        handled = handled.filter { now - ($0["timestamp"] as? Double ?? 0) < 30 * 24 * 60 * 60 }
+        if !handled.contains(where: { ($0["identity"] as? String) == identity }) {
+            handled.append(["hash": fingerprint, "identity": identity, "timestamp": now])
+        }
+        defaults.set(Array(handled.suffix(300)), forKey: "gtiTrackerHandledFingerprints")
         for index in queue.indices {
             let item = queue[index]
-            if trackerFingerprint(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "", text: item["text"] as? String ?? "") == fingerprint {
+            if trackerIdentity(id: item["id"] as? String ?? "", nickname: item["nickname"] as? String ?? "") == identity {
+                queue[index]["status"] = "skipped"
                 queue[index]["skippedAt"] = now
             }
         }
         defaults.set(queue, forKey: "gtiTrackerNativeQueue")
         syncTrackerActiveReport(defaults, queue: queue)
+        defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
         defaults.synchronize()
         lastTrackerReport = ""
         trackerReport = nil
-        buildKeyboard()
+        // Do not replace the input view inside the active key's touch callback.
+        // The shared-state watcher will refresh the tracker panel on the next tick.
     }
 
     private func decodeTrackerReport(_ raw: String) -> [String: Any]? {

@@ -4,26 +4,18 @@
  */
 "use strict";
 
+// Game chat format: [HH:MM[:SS]] Nickname[ID] Text. Color validation is
+// mandatory in the ReplayKit OCR path; this text-only helper is used for
+// deterministic structure tests and never authorizes a live report by itself.
+const GAME_REPORT_LINE_PATTERN = /^\s*\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+([\p{L}\p{N}_.-]{1,32})\[(\d{1,12})\]\s+(.{1,500}?)\s*$/u;
+
 function parseReportTexts(text) {
-  const source = String(text || "");
-  const keywords = ["вы не ответили на репорт", "репорт", "жалоба", "/report"];
-  const lines = source.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-  const isReportMarker = value => {
-    const normalized = normalizeText(value);
-    return keywords.some(keyword => normalized.includes(normalizeText(keyword)));
-  };
+  const lines = String(text || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   const found = [];
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index];
-    const legacy = line.match(/\[\s*🟢?\s*вы не ответили на репорт\s*\]\s*[:：-]\s*\[\s*([\p{L}\p{N}_.-]{1,32})\s*\]\s*\[\s*(\d{1,12})\s*\]\s*[:：-]\s*\[\s*([^\]]{1,500})\s*\]/iu);
-    if (legacy) {
-      const report = { nickname: legacy[1].trim(), id: legacy[2], text: legacy[3].trim() };
-      if (Number(report.id) > 0 && report.text) found.push(report);
-      continue;
-    }
-    const match = line.match(/^([\p{L}\p{N}_.-]{1,32})\s*\[\s*(\d{1,12})\s*\]\s*[:：;]\s*(.{1,500})$/u);
-    if (!match || !isReportMarker(line)) continue;
-    const report = { nickname: match[1].trim(), id: match[2], text: match[3].trim() };
+  for (const line of lines) {
+    const match = line.match(GAME_REPORT_LINE_PATTERN);
+    if (!match) continue;
+    const report = { time: match[1], nickname: match[2], id: match[3], text: match[4].trim() };
     if (Number(report.id) > 0 && report.text) found.push(report);
   }
   const unique = new Map();

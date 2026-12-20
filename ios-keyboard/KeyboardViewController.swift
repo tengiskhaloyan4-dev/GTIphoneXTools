@@ -1287,7 +1287,7 @@ final class KeyboardViewController: UIInputViewController {
             for (key, title) in [("id", "ID"), ("time", "Time")] {
                 let value = quickValues[key] ?? ""
                 let shownValue = value.isEmpty ? " " : value
-                let fieldButton = makeKey("[\\(title): \\(shownValue)]", special: activeQuickField == key) { [weak self] in
+                let fieldButton = makeKey("[\(title): \(shownValue)]", special: activeQuickField == key) { [weak self] in
                     guard let self else { return }
                     self.activeQuickField = self.activeQuickField == key ? "" : key
                     self.smartMode = false

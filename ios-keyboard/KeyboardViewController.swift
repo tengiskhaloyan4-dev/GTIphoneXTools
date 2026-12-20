@@ -383,8 +383,7 @@ final class KeyboardViewController: UIInputViewController {
         let status = defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting"
         let lastFrame = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
         let live = status == "broadcasting" && lastFrame > 0 && Date().timeIntervalSince1970 - lastFrame < 8
-        let wasEnabled = defaults.bool(forKey: "gtiVideoRecordingEnabled")
-        let enabled = wasEnabled && !live ? true : !wasEnabled
+        let enabled = !defaults.bool(forKey: "gtiVideoRecordingEnabled")
         defaults.set(enabled, forKey: "gtiVideoRecordingEnabled")
         defaults.set(enabled ? (live ? "starting" : "starting") : "stopping", forKey: "gtiRecordingStatus")
         if enabled && !live {
@@ -876,7 +875,7 @@ final class KeyboardViewController: UIInputViewController {
         // middle content region scrolls when a category has more content.
         let rootStack = UIStackView()
         rootStack.axis = .vertical
-        rootStack.spacing = 2
+        rootStack.spacing = 1
         rootStack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(rootStack)
 
@@ -898,7 +897,7 @@ final class KeyboardViewController: UIInputViewController {
         brand.layer.borderWidth = 2
         brand.layer.borderColor = UIColor(red: 0.07, green: 0.81, blue: 1.0, alpha: 1).cgColor
         keyboardBrandButton = brand
-        brand.heightAnchor.constraint(equalToConstant: 21).isActive = true
+        brand.heightAnchor.constraint(equalToConstant: 18).isActive = true
         rootStack.addArrangedSubview(brand)
 
         // Video saving is a separate user-controlled feature. The ReplayKit
@@ -909,7 +908,7 @@ final class KeyboardViewController: UIInputViewController {
         videoRow.alignment = .center
         videoRow.spacing = 6
         videoRow.distribution = .fill
-        videoRow.heightAnchor.constraint(equalToConstant: 23).isActive = true
+        videoRow.heightAnchor.constraint(equalToConstant: 18).isActive = true
 
         let broadcastPicker = GTVideoBroadcastPickerView(frame: .zero)
         broadcastPicker.preferredExtension = broadcastExtensionIdentifier
@@ -919,15 +918,14 @@ final class KeyboardViewController: UIInputViewController {
         }
         broadcastPicker.onButtonConfigured = { [weak self] button in
             self?.videoRecordingButton = button
-            if let defaults = UserDefaults(suiteName: self?.appGroup ?? "") {
-                broadcastPicker.setRecordingEnabled(defaults.bool(forKey: "gtiVideoRecordingEnabled"))
-            }
+            let enabled = UserDefaults(suiteName: self?.appGroup ?? "")?.bool(forKey: "gtiVideoRecordingEnabled") ?? false
+            self?.broadcastPickerView?.setRecordingEnabled(enabled)
         }
         self.broadcastPickerView = broadcastPicker
         broadcastPicker.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             broadcastPicker.widthAnchor.constraint(equalToConstant: 92),
-            broadcastPicker.heightAnchor.constraint(equalToConstant: 22)
+            broadcastPicker.heightAnchor.constraint(equalToConstant: 18)
         ])
         videoRow.addArrangedSubview(broadcastPicker)
 
@@ -947,7 +945,7 @@ final class KeyboardViewController: UIInputViewController {
         // UIStackView fills arranged subviews horizontally by default.
         // Attach the scroll view before constraining its content guides.
         tabsScroll.heightAnchor.constraint(
-            equalToConstant: 24
+            equalToConstant: 20
         ).isActive = true
         rootStack.addArrangedSubview(tabsScroll)
 
@@ -1081,7 +1079,7 @@ final class KeyboardViewController: UIInputViewController {
 
         let systemControlsClearance = UIView()
         systemControlsClearance.translatesAutoresizingMaskIntoConstraints = false
-        systemControlsClearance.heightAnchor.constraint(equalToConstant: bottomSystemInset).isActive = true
+        systemControlsClearance.heightAnchor.constraint(equalToConstant: 4).isActive = true
         systemControlsClearance.backgroundColor = .clear
         systemControlsClearance.isUserInteractionEnabled = false
         rootStack.addArrangedSubview(systemControlsClearance)
@@ -1113,7 +1111,7 @@ final class KeyboardViewController: UIInputViewController {
             fieldsRow.axis = .horizontal
             fieldsRow.spacing = 4
             fieldsRow.distribution = .fillEqually
-            fieldsRow.heightAnchor.constraint(equalToConstant: 21).isActive = true
+            fieldsRow.heightAnchor.constraint(equalToConstant: 18).isActive = true
             for (key, title) in [("id", "ID"), ("time", "Time")] {
                 let value = quickValues[key] ?? ""
                 let shownValue = value.isEmpty ? " " : value
@@ -1126,7 +1124,7 @@ final class KeyboardViewController: UIInputViewController {
                 fieldButton.titleLabel?.font = .systemFont(ofSize: 9, weight: .bold)
                 fieldButton.titleLabel?.adjustsFontSizeToFitWidth = true
                 fieldButton.titleLabel?.minimumScaleFactor = 0.6
-                fieldButton.heightAnchor.constraint(equalToConstant: 21).isActive = true
+                fieldButton.heightAnchor.constraint(equalToConstant: 18).isActive = true
                 fieldsRow.addArrangedSubview(fieldButton)
             }
             fixed.addArrangedSubview(fieldsRow)
@@ -1154,12 +1152,12 @@ final class KeyboardViewController: UIInputViewController {
         bottom.axis = .horizontal
         bottom.spacing = 4
         bottom.distribution = .fillEqually
-        bottom.heightAnchor.constraint(equalToConstant: 24).isActive = true
+        bottom.heightAnchor.constraint(equalToConstant: 22).isActive = true
         for key in ["123", "space", ".", "↵"] {
             let title = key == "space" ? "Space" : key
             let button = makeKey(title, special: true) { [weak self] in self?.handle(key) }
             button.titleLabel?.font = .systemFont(ofSize: 9, weight: .bold)
-            button.heightAnchor.constraint(equalToConstant: 24).isActive = true
+            button.heightAnchor.constraint(equalToConstant: 22).isActive = true
             button.layer.cornerRadius = 7
             button.layer.borderWidth = 1.4
             button.layer.borderColor = (isHolidayTheme
@@ -1383,7 +1381,7 @@ final class KeyboardViewController: UIInputViewController {
         // with competing fixed-height constraints during category changes.
         let commandsGrid = UIStackView()
         commandsGrid.axis = .vertical
-        commandsGrid.spacing = 5
+        commandsGrid.spacing = 7
         commandsGrid.translatesAutoresizingMaskIntoConstraints = false
 
         var commandRow: UIStackView?
@@ -1395,7 +1393,7 @@ final class KeyboardViewController: UIInputViewController {
                 row.axis = .horizontal
                 row.spacing = 5
                 row.distribution = .fillEqually
-                row.heightAnchor.constraint(equalToConstant: 39).isActive = true
+                row.heightAnchor.constraint(equalToConstant: 44).isActive = true
                 commandsGrid.addArrangedSubview(row)
                 commandRow = row
             }

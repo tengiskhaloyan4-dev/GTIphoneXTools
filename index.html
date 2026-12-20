@@ -3274,9 +3274,10 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
   stopVoice();
   const current=token;
   const text=step.text||byId('gtiRepeatTrainingText').textContent||'';
+  let fallbackScheduled=false;
   const fallback=()=>{
-   if(current!==token||!active||step.advanceOnEnd===false)return;
-   voice=null;
+   if(fallbackScheduled||current!==token||!active||step.advanceOnEnd===false)return;
+   fallbackScheduled=true;voice=null;
    const delay=Math.max(3000,Math.min(12000,Math.ceil(text.length/12)*1000));
    stepTimer=setTimeout(()=>{if(active&&current===token)next()},delay);
   };

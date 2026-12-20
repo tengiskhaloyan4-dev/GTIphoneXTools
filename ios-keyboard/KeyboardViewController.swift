@@ -156,6 +156,8 @@ final class KeyboardViewController: UIInputViewController {
     private var lastSeenAdminActionsVersion: String?
     private var trackerAdminActions: [[String: Any]] = []
     private var lastTrackerBroadcastLive = false
+    private var trackerIdleStartedAt: TimeInterval = 0
+    private var trackerIdleElapsedSecond = -1
     private var lastVideoRecordingUIState = ""
     private let trackerStateQueue = DispatchQueue(label: "com.gtiphonextools.keyboard.tracker-state", qos: .userInitiated)
     private let sharedSettingsQueue = DispatchQueue(label: "com.gtiphonextools.keyboard.shared-settings", qos: .utility)
@@ -298,6 +300,26 @@ final class KeyboardViewController: UIInputViewController {
             let lastFrameAt = defaults.double(forKey: "gtiBroadcastLastFrameAt")
             let now = Date().timeIntervalSince1970
             let trackerLive = trackerEnabled && broadcastStatus == "broadcasting" && lastFrameAt > 0 && now - lastFrameAt < 8
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.sharedSettingsTimer != nil else { return }
+                if !trackerLive || self.trackerReport != nil {
+                    if self.trackerIdleStartedAt != 0 || self.trackerIdleElapsedSecond != -1 {
+                        self.trackerIdleStartedAt = 0
+                        self.trackerIdleElapsedSecond = -1
+                        if self.selectedCategory == "tracker" { self.scheduleTrackerKeyboardRefresh() }
+                    }
+                } else {
+                    if self.trackerIdleStartedAt <= 0 {
+                        self.trackerIdleStartedAt = Date().timeIntervalSince1970
+                        self.trackerIdleElapsedSecond = -1
+                    }
+                    let elapsed = max(0, Int(Date().timeIntervalSince1970 - self.trackerIdleStartedAt))
+                    if elapsed != self.trackerIdleElapsedSecond {
+                        self.trackerIdleElapsedSecond = elapsed
+                        if self.selectedCategory == "tracker" { self.scheduleTrackerKeyboardRefresh() }
+                    }
+                }
+            }
             if self.lastSeenTrackerSyncVersion != trackerVersion || self.lastTrackerBroadcastLive != trackerLive {
                 self.lastSeenTrackerSyncVersion = trackerVersion
                 self.lastTrackerBroadcastLive = trackerLive
@@ -317,6 +339,8 @@ final class KeyboardViewController: UIInputViewController {
                             self.lastTrackerReport = report
                             self.trackerReport = decodedReport
                             self.trackerActionsExpanded = false
+                            self.trackerIdleStartedAt = trackerLive && decodedReport == nil ? Date().timeIntervalSince1970 : 0
+                            self.trackerIdleElapsedSecond = -1
                             if self.selectedCategory == "tracker" { self.scheduleTrackerKeyboardRefresh() }
                         }
                     }
@@ -1363,17 +1387,54 @@ final class KeyboardViewController: UIInputViewController {
                 }
 
             } else {
-                let empty = UILabel()
-                empty.text = "[🔴 нет активных репортов]\nОжидание нового обращения из Chat Tracker."
-                empty.textColor = .white
-                empty.font = .systemFont(ofSize: 11, weight: .semibold)
-                empty.textAlignment = .center
-                empty.numberOfLines = 2
-                empty.backgroundColor = UIColor(red: 0.30, green: 0.04, blue: 0.09, alpha: 1)
-                empty.layer.cornerRadius = 9
-                empty.clipsToBounds = true
-                empty.heightAnchor.constraint(equalToConstant: 48).isActive = true
-                stack.addArrangedSubview(empty)
+                let emptyCard = UIStackView()
+                emptyCard.axis = .vertical
+                emptyCard.alignment = .fill
+                emptyCard.distribution = .fill
+                emptyCard.spacing = 7
+                emptyCard.isLayoutMarginsRelativeArrangement = true
+                emptyCard.layoutMargins = UIEdgeInsets(top: 13, left: 12, bottom: 12, right: 12)
+                emptyCard.backgroundColor = UIColor(red: 0.34, green: 0.025, blue: 0.075, alpha: 1)
+                emptyCard.layer.cornerRadius = 13
+                emptyCard.layer.borderWidth = 1.8
+                emptyCard.layer.borderColor = UIColor(red: 1.0, green: 0.12, blue: 0.24, alpha: 0.95).cgColor
+                emptyCard.layer.shadowColor = UIColor(red: 1.0, green: 0.05, blue: 0.18, alpha: 1).cgColor
+                emptyCard.layer.shadowOpacity = 0.28
+                emptyCard.layer.shadowRadius = 8
+                emptyCard.layer.shadowOffset = .zero
+                emptyCard.heightAnchor.constraint(equalToConstant: 104).isActive = true
+
+                let emptyTitle = UILabel()
+                emptyTitle.text = "[🔴 НЕТ АКТИВНЫХ РЕПОРТОВ]"
+                emptyTitle.textColor = .white
+                emptyTitle.font = .systemFont(ofSize: 15, weight: .heavy)
+                emptyTitle.textAlignment = .center
+                emptyTitle.numberOfLines = 1
+                emptyCard.addArrangedSubview(emptyTitle)
+
+                let emptySubtitle = UILabel()
+                emptySubtitle.text = "Ожидание нового обращения"
+                emptySubtitle.textColor = UIColor(red: 1.0, green: 0.82, blue: 0.86, alpha: 1)
+                emptySubtitle.font = .systemFont(ofSize: 12, weight: .semibold)
+                emptySubtitle.textAlignment = .center
+                emptySubtitle.numberOfLines = 1
+                emptyCard.addArrangedSubview(emptySubtitle)
+
+                if lastTrackerBroadcastLive && trackerIdleStartedAt > 0 {
+                    let elapsed = max(0, Int(Date().timeIntervalSince1970 - trackerIdleStartedAt))
+                    let hours = elapsed / 3600
+                    let minutes = (elapsed % 3600) / 60
+                    let seconds = elapsed % 60
+                    let idleTimer = UILabel()
+                    idleTimer.text = String(format: "%02d:%02d:%02d", hours, minutes, seconds)
+                    idleTimer.textColor = UIColor(red: 1.0, green: 0.94, blue: 0.95, alpha: 1)
+                    idleTimer.font = .monospacedDigitSystemFont(ofSize: 17, weight: .bold)
+                    idleTimer.textAlignment = .center
+                    idleTimer.numberOfLines = 1
+                    emptyCard.addArrangedSubview(idleTimer)
+                }
+
+                stack.addArrangedSubview(emptyCard)
             }
             let trackerActionRow = UIStackView()
             trackerActionRow.axis = .horizontal

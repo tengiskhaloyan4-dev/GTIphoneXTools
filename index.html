@@ -3309,6 +3309,7 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
  function repeatHint(message){if(reminderTimer)clearTimeout(reminderTimer);const tick=()=>{if(!active)return;byId('gtiRepeatTrainingHint').textContent=message;reminderTimer=setTimeout(tick,18000)};reminderTimer=setTimeout(tick,18000)}
  function setVarPhase(phase){
   variablePhase=phase;
+  try{localStorage.setItem('gtiAssistantTrainingProgress',JSON.stringify({index,variablePhase,savedCommand}))}catch(_){}
   byId('gtiRepeatTrainingVarId').classList.toggle('active',phase===0);
   byId('gtiRepeatTrainingVarTime').classList.toggle('active',phase===1);
   byId('gtiRepeatTrainingText').textContent=phase===-1
@@ -3448,6 +3449,7 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
   if(reminderTimer)clearTimeout(reminderTimer);
   setTimeout(()=>{if(active&&steps[index]?.id==='save')next()},1800);
  });
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&active)try{localStorage.setItem('gtiAssistantTrainingProgress',JSON.stringify({index,variablePhase,savedCommand}))}catch(_){}});
  window.addEventListener('pagehide',()=>{
   if(active)try{localStorage.setItem('gtiAssistantTrainingProgress',JSON.stringify({index,variablePhase,savedCommand}))}catch(_){}
   stopVoice();active=false;window.__gtiRepeatTrainingActive=false;

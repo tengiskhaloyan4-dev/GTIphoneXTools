@@ -951,8 +951,8 @@ final class KeyboardViewController: UIInputViewController {
             }
             stack.addArrangedSubview(trackerActionRow)
 
-            // Continue building the normal letter/number rows below so the
-            // Tracker tab remains a usable keyboard, not just a report panel.
+            // Tracker is a control-only surface: never append letter or number rows.
+            return
         }
 
         // The Ordinary tab is a clean typing layout: only the standard

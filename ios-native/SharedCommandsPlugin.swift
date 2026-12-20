@@ -285,7 +285,8 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             "recordings": defaults.array(forKey: "gtiScreenRecordings") as? [[String: Any]] ?? [],
             "startRequested": defaults.bool(forKey: "gtiBroadcastStartRequested"),
             "events": events,
-            "queue": defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
+            "queue": defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? [],
+            "colorDiagnostics": defaults.array(forKey: "gtiTrackerColorDiagnostics") as? [String] ?? []
         ])
     }
 

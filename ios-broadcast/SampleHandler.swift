@@ -12,6 +12,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var lastRecognizedText = ""
     // Keep changing OCR fragments out of the queue until the complete body stabilizes.
     private var reportStability: [String: (text: String, hits: Int, stableSince: TimeInterval)] = [:]
+    private var adminActionBaselineReady = false
+    private var adminActionSeen = Set<String>()
     private var frameCount = 0
     private var lastVideoFrameAt: TimeInterval = 0
     private var assetWriter: AVAssetWriter?
@@ -58,6 +60,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
     override func broadcastStarted(withSetupInfo setupInfo: [String : NSObject]?) {
         lastOCRAt = 0
         lastRecognizedText = ""
+        adminActionBaselineReady = false
+        adminActionSeen = []
         frameCount = 0
         lastVideoFrameAt = 0
         guard let defaults = sharedDefaults() else { return }
@@ -73,6 +77,11 @@ final class SampleHandler: RPBroadcastSampleHandler {
         defaults.set("", forKey: "gtiRecordingLastError")
         defaults.set(0.0, forKey: "gtiBroadcastLatestOCRConfidence")
         defaults.set([], forKey: "gtiBroadcastOCRHistory")
+        defaults.set([], forKey: "gtiAdminActionQueue")
+        defaults.set("", forKey: "gtiAdminActionLatest")
+        defaults.set(false, forKey: "gtiAdminActionBaselineReady")
+        defaults.set(UUID().uuidString, forKey: "gtiAdminActionsVersion")
+        adminActionSeen = Set(defaults.stringArray(forKey: "gtiAdminActionSeenFingerprints") ?? [])
         // Start each explicitly enabled Tracker broadcast with a clean live queue.
         // This prevents a stale unanswered report from a previous session appearing
         // immediately when the keyboard extension starts reading the App Group.
@@ -290,6 +299,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             defaults.set(text, forKey: "gtiBroadcastLatestOCRText")
             defaults.set(averageConfidence, forKey: "gtiBroadcastLatestOCRConfidence")
             defaults.set("", forKey: "gtiBroadcastLastError")
+            detectAdminActions(observations, defaults: defaults, capturedAt: now)
             detectColorValidatedReports(observations, pixelBuffer: pixelBuffer, defaults: defaults, capturedAt: now)
             if !text.isEmpty && text != lastRecognizedText {
                 let latest = [[
@@ -305,6 +315,108 @@ final class SampleHandler: RPBroadcastSampleHandler {
         } catch {
             recordError("Ошибка распознавания: \(error.localizedDescription)")
         }
+    }
+
+
+    // Admin commands are parsed from every OCR frame independently of report color checks.
+    // The first non-empty frame after enabling Tracker is a baseline: existing chat lines
+    // are remembered but never exposed as fresh quick-action buttons.
+    private func detectAdminActions(_ observations: [VNRecognizedTextObservation], defaults: UserDefaults, capturedAt: TimeInterval) {
+        let lines = observations.compactMap { $0.topCandidates(1).first?.string }
+        guard !lines.isEmpty else { return }
+        if !adminActionBaselineReady {
+            for line in lines {
+                if let action = parseAdminActionLine(line) {
+                    adminActionSeen.insert(action.fingerprint)
+                }
+            }
+            adminActionBaselineReady = true
+            defaults.set(true, forKey: "gtiAdminActionBaselineReady")
+            defaults.set(Array(adminActionSeen.suffix(500)), forKey: "gtiAdminActionSeenFingerprints")
+            defaults.synchronize()
+            return
+        }
+
+        var queue = defaults.array(forKey: "gtiAdminActionQueue") as? [[String: Any]] ?? []
+        var changed = false
+        for line in lines {
+            guard let action = parseAdminActionLine(line),
+                  adminActionSeen.insert(action.fingerprint).inserted else { continue }
+            var item: [String: Any] = [
+                "fingerprint": action.fingerprint,
+                "admLevel": action.admLevel,
+                "adminNickname": action.adminNickname,
+                "adminID": action.adminID,
+                "commandName": action.commandName,
+                "command": action.command,
+                "buttonTitle": action.buttonTitle,
+                "capturedAt": capturedAt
+            ]
+            item["line"] = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            queue.append(item)
+            changed = true
+        }
+        guard changed else { return }
+        queue = Array(queue.suffix(20))
+        defaults.set(queue, forKey: "gtiAdminActionQueue")
+        if let latest = queue.last,
+           let data = try? JSONSerialization.data(withJSONObject: latest),
+           let json = String(data: data, encoding: .utf8) {
+            defaults.set(json, forKey: "gtiAdminActionLatest")
+        }
+        defaults.set(Array(adminActionSeen.suffix(500)), forKey: "gtiAdminActionSeenFingerprints")
+        defaults.set(UUID().uuidString, forKey: "gtiAdminActionsVersion")
+        defaults.synchronize()
+    }
+
+    private func parseAdminActionLine(_ rawLine: String) -> (admLevel: Int, adminNickname: String, adminID: String, commandName: String, command: String, buttonTitle: String, fingerprint: String)? {
+        let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pattern = #"^<ADM>\s+\((\d{1,2})\)\s+([A-Za-z][A-Za-z0-9]*(?:_[A-Za-z][A-Za-z0-9]*)+)\[(\d{1,12})\]:\s+/(jail|mute|ban|unjail|unmute|unban)(?:\s+(.+))?$"#
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: line, range: NSRange(line.startIndex..<line.endIndex, in: line)),
+              let levelRange = Range(match.range(at: 1), in: line),
+              let nickRange = Range(match.range(at: 2), in: line),
+              let adminIDRange = Range(match.range(at: 3), in: line),
+              let commandRange = Range(match.range(at: 4), in: line) else { return nil }
+        let admLevel = Int(line[levelRange]) ?? -1
+        let adminNickname = String(line[nickRange])
+        let adminID = String(line[adminIDRange])
+        let commandName = String(line[commandRange]).lowercased()
+        guard admLevel >= 0, Int(adminID).map({ $0 > 0 }) == true else { return nil }
+        let nameParts = adminNickname.split(separator: "_").map(String.init)
+        guard nameParts.count >= 2 else { return nil }
+        let signature = String(nameParts[0].prefix(1)).uppercased() + "." + nameParts.dropFirst().joined(separator: "_")
+        let args = match.range(at: 5).location == NSNotFound ? "" : (Range(match.range(at: 5), in: line).map { String(line[$0]).trimmingCharacters(in: .whitespacesAndNewlines) } ?? "")
+        let command: String
+        if ["jail", "mute", "ban"].contains(commandName) {
+            let argsPattern = #"^(\d{1,12})\s+(\d{1,6})\s+(.+)$"#
+            guard let argsRegex = try? NSRegularExpression(pattern: argsPattern),
+                  let argsMatch = argsRegex.firstMatch(in: args, range: NSRange(args.startIndex..<args.endIndex, in: args)),
+                  let idRange = Range(argsMatch.range(at: 1), in: args),
+                  let timeRange = Range(argsMatch.range(at: 2), in: args),
+                  let reasonRange = Range(argsMatch.range(at: 3), in: args) else { return nil }
+            let targetID = String(args[idRange])
+            let time = String(args[timeRange])
+            let reason = String(args[reasonRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard Int(targetID).map({ $0 > 0 }) == true,
+                  Int(time).map({ $0 > 0 }) == true,
+                  reason.range(of: #"^[A-Za-z][A-Za-z0-9 ,.!?'_-]*$"#, options: .regularExpression) != nil else { return nil }
+            command = "/\(commandName) \(targetID) \(time) \(reason) | \(signature)"
+        } else if ["unjail", "unmute"].contains(commandName) {
+            guard args.range(of: #"^\d{1,12}$"#, options: .regularExpression) != nil,
+                  Int(args).map({ $0 > 0 }) == true else { return nil }
+            command = "/\(commandName) \(args)"
+        } else {
+            guard args.range(of: #"^[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z][A-Za-z0-9]*)+$"#, options: .regularExpression) != nil else { return nil }
+            command = "/unban \(args)"
+        }
+        let normalized = line.lowercased().split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        var hash: UInt32 = 2166136261
+        for byte in normalized.utf8 { hash ^= UInt32(byte); hash = hash &* 16777619 }
+        let fingerprint = String(format: "%08x", hash)
+        return (admLevel, adminNickname, adminID, commandName, command,
+                ["jail", "mute", "ban"].contains(commandName) ? "Выдать наказание по форме админа" : "Снять наказание по форме админа",
+                fingerprint)
     }
 
     // Preliminary HSV thresholds estimated from the one supplied compressed screenshot.

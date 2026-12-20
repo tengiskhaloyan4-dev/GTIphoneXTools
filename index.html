@@ -3398,6 +3398,10 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
   if(saved){index=Math.max(0,Math.min(steps.length-1,Number(saved.index)||0));variablePhase=Number(saved.variablePhase)||0;savedCommand=!!saved.savedCommand;start(true)}
  });
  byId('gtiTrainingResumeRestart').addEventListener('click',()=>start(false));
+ document.addEventListener('change',event=>{
+  if(!active||steps[index]?.id!=='language'||!event.target.matches('#commandModalContent select'))return;
+  requestAnimationFrame(()=>placeSpotlight(steps[index].target?.()));
+ },true);
  document.addEventListener('click',event=>{
   if(!active)return;
   if(panel.contains(event.target)||event.target.closest('#gtiTrainingConfirm,#gtiTrainingResume'))return;

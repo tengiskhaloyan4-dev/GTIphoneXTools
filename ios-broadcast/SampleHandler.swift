@@ -340,8 +340,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 }
                 continue
             }
-            guard let nickRect = try? candidate.boundingBox(for: nickRange).boundingBox,
-                  let textRect = try? candidate.boundingBox(for: textRange).boundingBox else {
+            guard let nickRect = try? candidate.boundingBox(for: nickRange)?.boundingBox,
+                  let textRect = try? candidate.boundingBox(for: textRange)?.boundingBox else {
                 recordTrackerDiagnostic(defaults, "Отклонено: рамки ника/текста не получены: \(line)")
                 continue
             }

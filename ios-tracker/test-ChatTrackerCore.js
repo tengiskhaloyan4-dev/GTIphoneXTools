@@ -63,6 +63,12 @@ assert.equal(core.passesColorGate(0.31, 0.00), false,
   "a red nickname without yellow body text is rejected");
 assert.equal(core.passesColorGate(0.31, 0.22), true,
   "a structurally valid report with red nickname and yellow text passes the preliminary gate");
+assert.equal(core.passesColorGate(0.08, 0.08), true,
+  "the exact 8% red and 8% yellow boundaries are accepted");
+assert.equal(core.passesColorGate(0.079, 0.08), false,
+  "red below 8% is rejected");
+assert.equal(core.passesColorGate(0.08, 0.079), false,
+  "yellow below 8% is rejected");
 assert.equal(core.parseReportText("[18:28:04] Player_Two[525]"), null,
   "a report line without body text is rejected");
 assert.ok(core.parseReportText("Player_Two[526]: обычная реплика"),

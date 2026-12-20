@@ -302,6 +302,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             defaults.set("", forKey: "gtiBroadcastLastError")
             detectAdminActions(observations, defaults: defaults, capturedAt: now)
             detectColorValidatedReports(observations, pixelBuffer: pixelBuffer, defaults: defaults, capturedAt: now)
+            detectPunishmentLookup(observations, defaults: defaults, capturedAt: now)
             if !text.isEmpty && text != lastRecognizedText {
                 let latest = [[
                     "id": UUID().uuidString,
@@ -535,6 +536,91 @@ final class SampleHandler: RPBroadcastSampleHandler {
         return (red, yellow)
     }
 
+
+    private func normalizePunishmentQuestion(_ value: String) -> String {
+        return value.precomposedStringWithCompatibilityMapping
+            .lowercased(with: Locale(identifier: "ru_RU"))
+            .replacingOccurrences(of: "ё", with: "е")
+            .replacingOccurrences(of: "[^\\p{L}\\p{N}_]+", with: " ", options: .regularExpression)
+            .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+    }
+
+    private func isPunishmentQuestion(_ input: String) -> Bool {
+        let value = normalizePunishmentQuestion(input)
+        guard !value.isEmpty else { return false }
+        let hasQuestionForm = input.contains("?") || input.contains("？") ||
+            ["ли ", " какое ", " какой ", " какая ", " почему ", " сколько ", " за что ", " когда "].contains(where: { (" " + value + " ").contains($0) })
+        guard hasQuestionForm else { return false }
+        let patterns = [
+            "(есть ли|имеется ли).{0,35}(наказан|мут|mute|джайл|jail|бан|ban)",
+            "(какое|какой|какая|какие).{0,30}(наказан|мут|mute|джайл|jail|бан|ban)",
+            "(у меня|на мне).{0,30}(наказан|мут|mute|джайл|jail|бан|ban)",
+            "(за что).{0,35}(в тюрьме|в jail|в джайле|в муте|в мьюте|в бане)",
+            "сколько.{0,30}(еще|мне|надо|нужно)?.{0,20}(сидеть|осталось|остался|осталась)",
+            "почему.{0,30}(в муте|в мьюте|в бане|в джайле|в jail|в тюрьме)",
+            "(наказан|мут|mute|джайл|jail|бан|ban).{0,30}(у меня|на мне|мне)",
+            "когда.{0,30}(размут|выйду|выпустят|закончится)"
+        ]
+        return patterns.contains { pattern in
+            (try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]))?
+                .firstMatch(in: value, range: NSRange(value.startIndex..<value.endIndex, in: value)) != nil
+        }
+    }
+
+    // Placeholder patterns until the user supplies an actual /getinfo screen sample.
+    // The target ID is mandatory so one player's response cannot update another player's button.
+    private func parsePunishmentInfo(_ text: String, expectedID: String) -> (hasPunishment: Bool, punishment: String, duration: String)? {
+        guard expectedID.range(of: #"^\\d{1,12}$"#, options: .regularExpression) != nil,
+              Int(expectedID).map({ $0 > 0 }) == true else { return nil }
+        let idPatterns = [
+            "(player\\\\s*id|игрок\\\\s*id|id\\\\s*игрока|id)\\\\s*[:#=]?\\\\s*" + NSRegularExpression.escapedPattern(for: expectedID) + "\\\\b",
+            "(игрок|player)[^\\\\n]{0,80}\\\\[" + NSRegularExpression.escapedPattern(for: expectedID) + "\\\\]"
+        ]
+        let hasMatchingID = idPatterns.contains { pattern in
+            (try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]))?
+                .firstMatch(in: text, range: NSRange(text.startIndex..<text.endIndex, in: text)) != nil
+        }
+        guard hasMatchingID else { return nil }
+        if let noPunishment = try? NSRegularExpression(pattern: "(наказаний\\\\s+нет|нет\\\\s+наказани[йя]|no\\\\s+punishments|punishment\\\\s*:\\\\s*none)", options: [.caseInsensitive]),
+           noPunishment.firstMatch(in: text, range: NSRange(text.startIndex..<text.endIndex, in: text)) != nil {
+            return (false, "", "")
+        }
+        func capture(_ pattern: String) -> String? {
+            guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
+                  let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..<text.endIndex, in: text)),
+                  match.numberOfRanges > 1, let range = Range(match.range(at: 1), in: text) else { return nil }
+            return String(text[range]).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        guard let punishment = capture("(наказание|punishment|тип наказания|тип)\\\\s*[:：]\\\\s*(jail|mute|ban|джайл|мут|бан|[a-zа-я_-]+)"),
+              let duration = capture("(срок|время|duration|time left|осталось)\\\\s*[:：]\\\\s*([^\\\\r\\\\n,;]+)") else { return nil }
+        return (true, punishment, duration)
+    }
+
+    private func detectPunishmentLookup(_ observations: [VNRecognizedTextObservation], defaults: UserDefaults, capturedAt: TimeInterval) {
+        var queue = defaults.array(forKey: "gtiPunishmentLookupQueue") as? [[String: Any]] ?? []
+        guard !queue.isEmpty else { return }
+        let text = observations.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\\n")
+        guard !text.isEmpty else { return }
+        var changed = false
+        for index in queue.indices {
+            guard (queue[index]["stage"] as? String) == "waiting",
+                  let id = queue[index]["id"] as? String,
+                  capturedAt >= (queue[index]["requestedAt"] as? Double ?? 0),
+                  let parsed = parsePunishmentInfo(text, expectedID: id) else { continue }
+            queue[index]["stage"] = "ready"
+            queue[index]["hasPunishment"] = parsed.hasPunishment
+            queue[index]["punishment"] = parsed.punishment
+            queue[index]["duration"] = parsed.duration
+            queue[index]["infoObservedAt"] = capturedAt
+            changed = true
+        }
+        if changed {
+            defaults.set(queue, forKey: "gtiPunishmentLookupQueue")
+            defaults.set(UUID().uuidString, forKey: "gtiPunishmentLookupVersion")
+            defaults.synchronize()
+        }
+    }
+
     private func detectReports(in frameText: String, defaults: UserDefaults, capturedAt: TimeInterval, confidence: Double, lineConfidences: [Double]) {
         guard defaults.bool(forKey: "gtiTrackerEnabled") else { return }
         let sensitivity = defaults.string(forKey: "gtiTrackerSensitivity") ?? "high"
@@ -740,6 +826,30 @@ final class SampleHandler: RPBroadcastSampleHandler {
             // Bump the same App Group version used by commands and Level only
             // when a report is actually added or its OCR text is upgraded.
             defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
+            defaults.synchronize()
+        }
+
+        // Only newly enqueued report lines can create lookup buttons. Existing OCR lines
+        // and duplicate fingerprints are already excluded by the report queue above.
+        var lookupQueue = defaults.array(forKey: "gtiPunishmentLookupQueue") as? [[String: Any]] ?? []
+        var lookupChanged = false
+        for report in newReports {
+            let body = report["text"] as? String ?? ""
+            guard isPunishmentQuestion(body) else { continue }
+            let id = report["id"] as? String ?? ""
+            let nickname = report["nickname"] as? String ?? ""
+            let fingerprint = reportHash(id: id, nickname: nickname, text: body)
+            guard !lookupQueue.contains(where: { ($0["fingerprint"] as? String) == fingerprint }) else { continue }
+            lookupQueue.append([
+                "id": id, "nickname": nickname, "text": body,
+                "fingerprint": fingerprint, "stage": "step1",
+                "createdAt": capturedAt, "punishment": "", "duration": ""
+            ])
+            lookupChanged = true
+        }
+        if lookupChanged {
+            defaults.set(Array(lookupQueue.suffix(20)), forKey: "gtiPunishmentLookupQueue")
+            defaults.set(UUID().uuidString, forKey: "gtiPunishmentLookupVersion")
             defaults.synchronize()
         }
 

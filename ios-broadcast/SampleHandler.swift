@@ -20,6 +20,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var videoInput: AVAssetWriterInput?
     private var recordingURL: URL?
     private var recordingStartedAt: TimeInterval = 0
+    private var isFinishing = false
 
     // Resolve the same Team-ID-suffixed App Group used by the containing app.
     private var appGroupIdentifier: String {
@@ -154,6 +155,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             let filename = "GTI-\(formatter.string(from: Date()))-\(UUID().uuidString.prefix(8)).mp4"
             recordingURL = directory.appendingPathComponent(filename)
             recordingStartedAt = Date().timeIntervalSince1970
+            isFinishing = false
             assetWriter = nil
             videoInput = nil
             defaults.set("starting", forKey: "gtiRecordingStatus")
@@ -175,7 +177,13 @@ final class SampleHandler: RPBroadcastSampleHandler {
                     outputSettings: [
                         AVVideoCodecKey: AVVideoCodecType.h264,
                         AVVideoWidthKey: Int(dimensions.width),
-                        AVVideoHeightKey: Int(dimensions.height)
+                        AVVideoHeightKey: Int(dimensions.height),
+                        AVVideoCompressionPropertiesKey: [
+                            AVVideoAverageBitRateKey: 4_000_000,
+                            AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
+                            AVVideoMaxKeyFrameIntervalKey: 60,
+                            AVVideoExpectedSourceFrameRateKey: 30
+                        ]
                     ],
                     sourceFormatHint: format
                 )
@@ -207,8 +215,11 @@ final class SampleHandler: RPBroadcastSampleHandler {
     }
 
     private func finishVideoRecording(defaults: UserDefaults) {
+        // ReplayKit may continue delivering frames while finishWriting runs asynchronously.
+        // Ignore repeated calls and detach the writer immediately before finalization.
+        guard !isFinishing else { return }
         guard let writer = assetWriter, let input = videoInput, let url = recordingURL else {
-            if let url = recordingURL { try? FileManager.default.removeItem(at: url) }
+            if let url = recordingURL { try? FileManager.default.removeItem(at: finishingURL) }
             recordingURL = nil
             assetWriter = nil
             videoInput = nil
@@ -219,36 +230,46 @@ final class SampleHandler: RPBroadcastSampleHandler {
             defaults.synchronize()
             return
         }
-        input.markAsFinished()
+        isFinishing = true
         let startedAt = recordingStartedAt
-        writer.finishWriting { [weak self] in
-            if writer.status == .completed,
-               let values = try? url.resourceValues(forKeys: [.fileSizeKey]),
+        let finishingWriter = writer
+        let finishingInput = input
+        let finishingURL = url
+        assetWriter = nil
+        videoInput = nil
+        recordingURL = nil
+        finishingInput.markAsFinished()
+        finishingWriter.finishWriting { [weak self] in
+            if finishingWriter.status == .completed,
+               let values = try? finishingURL.resourceValues(forKeys: [.fileSizeKey]),
                let fileSize = values.fileSize,
                fileSize > 0 {
                 var recordings = defaults.array(forKey: "gtiScreenRecordings") as? [[String: Any]] ?? []
-                recordings.removeAll { ($0["fileName"] as? String) == url.lastPathComponent }
+                recordings.removeAll { ($0["fileName"] as? String) == finishingURL.lastPathComponent }
                 recordings.append([
-                    "fileName": url.lastPathComponent,
+                    "fileName": finishingURL.lastPathComponent,
                     "createdAt": startedAt,
                     "duration": max(0, Date().timeIntervalSince1970 - startedAt),
                     "fileSize": fileSize
                 ])
                 defaults.set(recordings.sorted { ($0["createdAt"] as? Double ?? 0) > ($1["createdAt"] as? Double ?? 0) }, forKey: "gtiScreenRecordings")
                 defaults.set("saved", forKey: "gtiRecordingStatus")
+                defaults.set(finishingURL.path, forKey: "gtiRecordingLastFilePath")
+                defaults.set(fileSize, forKey: "gtiRecordingLastFileSize")
                 defaults.set("", forKey: "gtiRecordingLastError")
             } else {
-                let message = writer.error?.localizedDescription ?? "Видео не удалось завершить или файл пустой."
+                let message = finishingWriter.error?.localizedDescription ?? "Видео не удалось завершить или файл пустой."
                 defaults.set(message, forKey: "gtiRecordingLastError")
+                defaults.set(finishingURL.path, forKey: "gtiRecordingLastFilePath")
+                let failedSize = (try? finishingURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+                defaults.set(failedSize, forKey: "gtiRecordingLastFileSize")
                 defaults.set("failed", forKey: "gtiRecordingStatus")
                 defaults.set(message, forKey: "gtiBroadcastLastError")
                 try? FileManager.default.removeItem(at: url)
             }
             defaults.set(false, forKey: "gtiVideoRecordingEnabled")
             defaults.synchronize()
-            self?.assetWriter = nil
-            self?.videoInput = nil
-            self?.recordingURL = nil
+            self?.isFinishing = false
         }
     }
 

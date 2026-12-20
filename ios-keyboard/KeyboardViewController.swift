@@ -103,9 +103,15 @@ final class KeyboardViewController: UIInputViewController {
         super.viewDidLoad()
         view.insetsLayoutMarginsFromSafeArea = false
         view.layoutMargins = .zero
-        view.backgroundColor = isHolidayTheme
+        let keyboardBackground = isHolidayTheme
             ? UIColor(red: 0.012, green: 0.075, blue: 0.045, alpha: 1)
             : UIColor(red: 0.008, green: 0.024, blue: 0.067, alpha: 1)
+        view.backgroundColor = keyboardBackground
+        view.isOpaque = true
+        if let inputView = view as? UIInputView {
+            inputView.backgroundColor = keyboardBackground
+            inputView.isOpaque = true
+        }
         selectedMapCommand = UserDefaults.standard.string(forKey: "lastSelectedMapCommand")
         let defaults = UserDefaults(suiteName: appGroup)
         let savedLevel = defaults?.integer(forKey: "adminLevel") ?? 1
@@ -346,6 +352,10 @@ final class KeyboardViewController: UIInputViewController {
         }
 
         if let inputView = view as? UIInputView {
+            inputView.backgroundColor = isHolidayTheme
+                ? UIColor(red: 0.012, green: 0.075, blue: 0.045, alpha: 1)
+                : UIColor(red: 0.008, green: 0.024, blue: 0.067, alpha: 1)
+            inputView.isOpaque = true
             inputView.allowsSelfSizing = true
         }
 
@@ -652,14 +662,10 @@ final class KeyboardViewController: UIInputViewController {
             rootStack.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             rootStack.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             rootStack.topAnchor.constraint(equalTo: view.topAnchor),
-            rootStack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -3)
+            rootStack.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
-
-        // Keep the custom keyboard UI below the host app's input bar.
-        // This top breathing space matches the user's marked red boundary.
-        let topSpacer = UIView()
-        topSpacer.heightAnchor.constraint(equalToConstant: 0).isActive = true
-        rootStack.addArrangedSubview(topSpacer)
+        rootStack.isLayoutMarginsRelativeArrangement = false
+        rootStack.layoutMargins = .zero
 
         let brandTitle = "[👑 GTIphoneXTools ур. \(adminLevel)]"
         let brand = makeKey(brandTitle, special: true) { }
@@ -1173,7 +1179,7 @@ final class KeyboardViewController: UIInputViewController {
         let bottom = UIStackView()
         bottom.axis = .horizontal
         bottom.spacing = 5
-        bottom.distribution = .fillProportionally
+        bottom.distribution = .fillEqually
 
         for (key, width) in [
             ("123", 42.0),
@@ -1192,13 +1198,28 @@ final class KeyboardViewController: UIInputViewController {
             ).isActive = true
 
             button.heightAnchor.constraint(
-                equalToConstant: 22
+                equalToConstant: 30
             ).isActive = true
+            button.layer.cornerRadius = 9
+            button.layer.borderWidth = 1.8
+            button.layer.borderColor = (isHolidayTheme
+                ? UIColor(red: 0.92, green: 0.76, blue: 0.38, alpha: 0.98)
+                : UIColor(red: 0.07, green: 0.81, blue: 1.0, alpha: 0.95)).cgColor
 
             bottom.addArrangedSubview(button)
         }
 
         stack.addArrangedSubview(bottom)
+
+        // Reserve a clean 46 pt strip beneath the typing row for the
+        // system-provided globe and dictation controls. The input-view
+        // background continues through this strip; no controls are covered.
+        let systemControlsClearance = UIView()
+        systemControlsClearance.translatesAutoresizingMaskIntoConstraints = false
+        systemControlsClearance.heightAnchor.constraint(equalToConstant: 46).isActive = true
+        systemControlsClearance.backgroundColor = .clear
+        systemControlsClearance.isUserInteractionEnabled = false
+        stack.addArrangedSubview(systemControlsClearance)
     }
 
     // Загрузка новой карты из ресурсов клавиатуры.

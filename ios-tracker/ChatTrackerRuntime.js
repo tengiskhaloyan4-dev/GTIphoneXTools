@@ -214,8 +214,18 @@
   async function start() {
     const p=plugin();
     if(!p?.showBroadcastPicker || !p?.setTrackerEnabled) {toast("ReplayKit ещё не доступен в этой сборке.",true);return;}
-    state.enabled=true; state.paused=false; state.connectionIssue=false; state.issueAcknowledged=false; state.hadBroadcast=false; state.startedAt=Date.now(); save();
+    // A new Tracker session must start with an empty live queue. Preserve
+    // handled fingerprints and daily statistics, but never show stale reports
+    // left over from a previous screen broadcast or app session.
+    state.queue=[];
+    state.enabled=true; state.paused=false; state.connectionIssue=false; state.issueAcknowledged=false; state.hadBroadcast=false; state.startedAt=Date.now();
+    ensureDay(); state.daily.unanswered=0; refreshHistory(); save();
     try {
+      if(p.clearTrackerReports) await p.clearTrackerReports();
+      else {
+        await p.saveTrackerQueue?.({json:"[]"});
+        await p.saveTrackerReport?.({json:"{}"});
+      }
       // Starting the Tracker must never start local video recording.
       if(p.setVideoRecordingEnabled) await p.setVideoRecordingEnabled({enabled:false});
       await p.setTrackerEnabled({enabled:true});
@@ -228,8 +238,8 @@
         }
       }
       await p.showBroadcastPicker();
-      toast("Запусти трансляцию GT Screen Tracker в системном окне.");
-    } catch(e) {state.enabled=false;save();toast("Не удалось запустить трансляцию.",true);}
+      toast("Запусти трансляцию GT Screen Tracker в системном окне. Новые репорты появятся после запуска распознавания.");
+    } catch(e) {state.enabled=false;state.startedAt=0;save();toast("Не удалось запустить трансляцию.",true);}
     renderAll();
   }
   async function pause() {

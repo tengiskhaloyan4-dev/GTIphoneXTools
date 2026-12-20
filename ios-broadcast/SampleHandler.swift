@@ -320,14 +320,17 @@ final class SampleHandler: RPBroadcastSampleHandler {
         let reportKeywords = defaults.stringArray(forKey: "gtiTrackerReportPatterns")?
             .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
             ?? ["репорт", "жалоба", "/report"]
-        func containsReportMarker(_ value: String) -> Bool {
-            let normalized = value.precomposedStringWithCompatibilityMapping
+        func normalizeReportMarker(_ value: String) -> String {
+            let compatible = value.precomposedStringWithCompatibilityMapping
                 .lowercased(with: Locale(identifier: "ru_RU"))
                 .replacingOccurrences(of: "ё", with: "е")
+            let cleaned = compatible.replacingOccurrences(of: "[^\\p{L}\\p{N}_]+", with: " ", options: .regularExpression)
+            return cleaned.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        }
+        func containsReportMarker(_ value: String) -> Bool {
+            let normalized = normalizeReportMarker(value)
             return reportKeywords.contains { keyword in
-                let normalizedKeyword = keyword.precomposedStringWithCompatibilityMapping
-                    .lowercased(with: Locale(identifier: "ru_RU"))
-                    .replacingOccurrences(of: "ё", with: "е")
+                let normalizedKeyword = normalizeReportMarker(keyword)
                 return !normalizedKeyword.isEmpty && normalized.contains(normalizedKeyword)
             }
         }

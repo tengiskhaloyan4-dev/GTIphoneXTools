@@ -227,8 +227,9 @@ function parseAdminActionLine(input) {
     if (!/^[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z][A-Za-z0-9]*)+$/.test(args)) return null;
     command = `/unban ${args}`;
   }
+  const fingerprint = [admLevel, adminNickname.toLowerCase(), adminID, command].join("|");
   return {
-    admLevel, adminNickname, adminID, commandName, command,
+    admLevel, adminNickname, adminID, commandName, command, fingerprint,
     buttonTitle: ["jail", "mute", "ban"].includes(commandName)
       ? "Выдать наказание по форме админа"
       : "Снять наказание по форме админа"

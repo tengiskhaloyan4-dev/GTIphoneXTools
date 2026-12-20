@@ -417,11 +417,13 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         let enabled = call.getBool("enabled") ?? false
-        // Every enable/disable starts from a clean live queue. Handled fingerprints
-        // and daily answer statistics are deliberately preserved.
+        // Quiesce OCR before clearing so ReplayKit cannot repopulate the queue
+        // between the clear and the final enabled-state write.
+        defaults.set(false, forKey: "gtiTrackerEnabled")
+        defaults.set(enabled ? Date().timeIntervalSince1970 : 0.0, forKey: "trackerStartedAt")
         clearTrackerReportPayload(defaults)
         defaults.set(enabled, forKey: "gtiTrackerEnabled")
-        defaults.set(enabled ? Date().timeIntervalSince1970 : 0.0, forKey: "trackerStartedAt")
+        // Handled fingerprints and daily answer statistics are deliberately preserved.
         bumpTrackerSyncVersion(defaults)
         call.resolve(["saved": true, "enabled": enabled, "trackerStartedAt": defaults.double(forKey: "trackerStartedAt")])
     }

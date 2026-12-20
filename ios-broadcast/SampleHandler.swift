@@ -576,7 +576,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         guard !value.isEmpty else { return false }
         let padded = " " + value + " "
         let hasQuestionForm = input.contains("?") || input.contains("？") ||
-            [" ли ", " какое ", " какой ", " какая ", " почему ", " сколько ", " за что ", " когда "].contains(where: { padded.contains($0) })
+            [" ли ", " какое ", " какой ", " какая ", " почему ", " сколько ", " за что ", " когда ", " у меня есть ", " на мне есть "].contains(where: { padded.contains($0) })
         guard hasQuestionForm else { return false }
         let patterns = [
             "(есть ли|имеется ли).{0,35}(наказан|мут|mute|джайл|jail|бан|ban)",

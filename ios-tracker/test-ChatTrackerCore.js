@@ -19,8 +19,18 @@ assert.deepEqual(
   { nickname: "Player_Two", id: "524", text: "Застрял в текстурах" },
   "OCR frames with multiple lines must parse a report line"
 );
+assert.equal(
+  core.parseReportText("maksim[534]\\nПоставьте ник по формате"),
+  null,
+  "profile/settings instruction must not be mistaken for a report body"
+);
+assert.equal(
+  core.enqueueReport([], { id: "534", nickname: "maksim", text: "Поставьте ник по формате" }).added,
+  false,
+  "system prompts must never enter the unanswered queue"
+);
 assert.deepEqual(
-  core.parseReportText("Ivan_Ivanov[512]\nПомогите, я застрял!"),
+  core.parseReportText("Ivan_Ivanov[512]\\nПомогите, я застрял!"),
   { nickname: "Ivan_Ivanov", id: "512", text: "Помогите, я застрял!" },
   "OCR may split the player header and report body into adjacent lines"
 );

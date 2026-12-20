@@ -79,9 +79,10 @@ final class SampleHandler: RPBroadcastSampleHandler {
         defaults.set([], forKey: "gtiBroadcastOCRHistory")
         defaults.set([], forKey: "gtiAdminActionQueue")
         defaults.set("", forKey: "gtiAdminActionLatest")
+        defaults.set([], forKey: "gtiAdminActionSeenFingerprints")
         defaults.set(false, forKey: "gtiAdminActionBaselineReady")
         defaults.set(UUID().uuidString, forKey: "gtiAdminActionsVersion")
-        adminActionSeen = Set(defaults.stringArray(forKey: "gtiAdminActionSeenFingerprints") ?? [])
+        adminActionSeen = []
         // Start each explicitly enabled Tracker broadcast with a clean live queue.
         // This prevents a stale unanswered report from a previous session appearing
         // immediately when the keyboard extension starts reading the App Group.
@@ -319,8 +320,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
 
     // Admin commands are parsed from every OCR frame independently of report color checks.
-    // The first 1.5 seconds after Tracker starts are a baseline: existing chat lines
-    // are remembered but never exposed as fresh quick-action buttons.
+    // The first non-empty OCR frame is the startup baseline: lines already visible
+    // before tracking are remembered, while commands appearing in later frames are new.
     private func detectAdminActions(_ observations: [VNRecognizedTextObservation], defaults: UserDefaults, capturedAt: TimeInterval) {
         let lines = observations.compactMap { $0.topCandidates(1).first?.string }
         guard !lines.isEmpty else { return }
@@ -330,9 +331,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
                     adminActionSeen.insert(action.fingerprint)
                 }
             }
-            let broadcastStartedAt = defaults.double(forKey: "gtiBroadcastStartedAt")
-            adminActionBaselineReady = broadcastStartedAt > 0 && capturedAt - broadcastStartedAt >= 1.5
-            defaults.set(adminActionBaselineReady, forKey: "gtiAdminActionBaselineReady")
+            adminActionBaselineReady = true
+            defaults.set(true, forKey: "gtiAdminActionBaselineReady")
             defaults.set(Array(adminActionSeen.suffix(500)), forKey: "gtiAdminActionSeenFingerprints")
             defaults.synchronize()
             return

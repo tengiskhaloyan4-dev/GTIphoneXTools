@@ -67,6 +67,22 @@ jobs:
 
       - name: Validate tracker JavaScript
         run: node --check chat-tracker.js
+\n      - name: Validate tutorial voice generator and CSV
+        run: |
+          python3 -m py_compile scripts/voice_lines.py
+          python3 - <<'PY'
+          import csv
+          with open("new_voice_lines.csv", encoding="utf-8-sig", newline="") as stream:
+              rows = list(csv.DictReader(stream))
+          ids = [int(row["id"]) for row in rows]
+          expected = list(range(91, 102))
+          if ids != expected:
+              raise SystemExit(f"Expected voice IDs 091-101 in order, got {ids}")
+          for row in rows:
+              if row["filename"] != f'{int(row["id"]):03d}.mp3' or not row["text"].strip():
+                  raise SystemExit(f"Invalid voice row: {row}")
+          print(f"Validated {len(rows)} tutorial voice lines (091-101)")
+          PY
 
       - name: Test Chat Tracker core
         run: npm run test:tracker-core

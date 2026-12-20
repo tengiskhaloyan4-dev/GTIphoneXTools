@@ -239,7 +239,7 @@ header{
  height:40px;border:1px solid!important;border-radius:11px!important;
  display:flex;align-items:center;justify-content:center;
 }
-.vip-button{width:62px;background:linear-gradient(145deg,#3a2a09,#151104)!important;border-color:var(--gold)!important;color:var(--gold)!important;gap:4px;font-size:11px;font-weight:900;box-shadow:0 0 12px rgba(255,197,46,.18)}
+.vip-button[hidden]{display:none!important}.vip-button{width:62px;background:linear-gradient(145deg,#3a2a09,#151104)!important;border-color:var(--gold)!important;color:var(--gold)!important;gap:4px;font-size:11px;font-weight:900;box-shadow:0 0 12px rgba(255,197,46,.18)}
 .settings-button{width:40px;background:linear-gradient(145deg,#10294e,#061329)!important;border-color:var(--blue)!important;color:var(--cyan)!important;font-size:18px;box-shadow:0 0 12px rgba(0,140,255,.20)}
 main{max-width:560px!important;padding:10px 12px calc(84px + env(safe-area-inset-bottom))!important}
 .hero{
@@ -3220,7 +3220,7 @@ body.keyboard-open #gtiWinterFrame{display:none}
  const steps=[
   {screen:'home',title:'Главное меню',text:'Здесь находится главная панель GTIphoneXTools. Из неё можно перейти к инструментам, VIP, новостям, профилю и настройкам.'},
   {screen:'tools',title:'Инструменты',text:'В разделе инструментов находятся административные команды и дополнительные функции. Перед вставкой команды всегда проверь ID и параметры.'},
-  {screen:'keyboardLab',title:'Клавиатура',text:'Клавиатура содержит категории команд и быстрых ответов. Она вставляет подготовленный текст в поле ввода, но не отправляет команды автоматически.'},
+  {screen:'tools',title:'Клавиатура',text:'Откройте раздел инструментов и выберите настройки клавиатуры. Клавиатура содержит категории команд и быстрых ответов; она вставляет подготовленный текст, но не отправляет команды автоматически.'},
   {screen:'promo',title:'VIP и промокоды',text:'Здесь отображается VIP-статус и доступные действия с промокодами. Значок VIP в шапке показывается только при активном VIP и сам по себе не открывает раздел.'},
   {screen:'profile',title:'Профиль',text:'В профиле можно проверить игровой ник, ID, роль, дату регистрации и статус VIP.'},
   {screen:'settings',title:'Настройки',text:'Здесь настраиваются тема, Chat Tracker, синхронизация и размер клавиатуры, уровень администрации и язык.'},

@@ -8,7 +8,7 @@
 // These UI prompts must never enter the unanswered queue.
 function isSystemPrompt(value) {
   const normalized = normalizeText(value);
-  return /(?:поставьте|укажите|введите|напишите|выберите) ник(?:нейм)?(?: по формату| в формате| игрока)?|ник(?:нейм)? по формату|формат ника/.test(normalized);
+  return /(?:поставьте|укажите|введите|напишите|выберите) ник(?:нейм)?(?: по формату| по формате| в формате| игрока)?|ник(?:нейм)?(?: по формату| по формате)|формат ника/.test(normalized);
 }
 
 function parseReportTexts(text) {

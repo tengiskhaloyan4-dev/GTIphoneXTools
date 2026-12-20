@@ -14,6 +14,32 @@
   state.history=Array.isArray(state.history)?state.history:[];
   let pollBusy = false;
   let lastNativeErrorToast = "";
+  let startupResetStarted = false;
+
+  async function resetTrackerOnAppLaunch() {
+    if (startupResetStarted) return;
+    const p = plugin();
+    if (!p?.setTrackerEnabled) return;
+    startupResetStarted = true;
+    // A new app process must not inherit a stale live queue or enabled session.
+    // Answer counters and handled fingerprints remain in the native App Group.
+    state.queue = [];
+    state.enabled = false;
+    state.paused = false;
+    state.startedAt = 0;
+    state.hadBroadcast = false;
+    state.connectionIssue = false;
+    ensureDay();
+    state.daily.unanswered = 0;
+    refreshHistory();
+    save();
+    try {
+      await p.setTrackerEnabled({ enabled: false });
+    } catch (error) {
+      console.warn("Tracker launch reset failed", error);
+      startupResetStarted = false;
+    }
+  }
 
   function load() {
     try { return {...DEFAULTS, ...JSON.parse(localStorage.getItem(STORE) || "{}")}; }
@@ -376,6 +402,7 @@
     container.appendChild(root); renderAll();
   }
   function install() {
+    resetTrackerOnAppLaunch();
     if(typeof window.renderChatTrackerSettings==="function" && !window.renderChatTrackerSettings.__runtimeWrapped) {
       const old=window.renderChatTrackerSettings;
       const wrapped=function(container){container.innerHTML="";mount(container);};
@@ -389,8 +416,8 @@
   renderProfileStats();
   document.addEventListener("DOMContentLoaded",()=>{install();renderProfileStats();});
   window.addEventListener("gtiSharedCommandsReady",install);
-  // The keyboard extension polls the native App Group directly every 50 ms.
-  // Keep the app's visual mirror deliberately secondary so it never wins the race.
+  // The keyboard extension checks the App Group version token every 500 ms and
+  // decodes Tracker payloads only when that token changes.
   setInterval(poll,1000);
   setInterval(async()=>{if(!state.enabled||state.paused)return;const ok=await checkConnection(false);if(!ok&&state.connectionIssue&&!state.issueAcknowledged&&Date.now()-state.lastWarningAt>20000){state.lastWarningAt=Date.now();save();toast("Chat Tracker остановил распознавание. Проверь трансляцию экрана.",true);}renderAll();},60000);
   setInterval(()=>{if(state.enabled&&state.startedAt)renderAll();},1000);

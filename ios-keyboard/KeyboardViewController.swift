@@ -126,6 +126,8 @@ final class KeyboardViewController: UIInputViewController {
         super.viewWillDisappear(animated)
         sharedSettingsTimer?.invalidate()
         sharedSettingsTimer = nil
+        trackerRefreshWorkItem?.cancel()
+        trackerRefreshWorkItem = nil
     }
 
     private func startSharedSettingsWatcher() {
@@ -479,19 +481,26 @@ final class KeyboardViewController: UIInputViewController {
               let nickname = report["nickname"] as? String,
               let text = report["text"] as? String,
               let defaults = UserDefaults(suiteName: appGroup) else { return }
-        let eventKey = trackerEventKey(report)
-        if defaults.string(forKey: "gtiTrackerHelpReportKey") != eventKey {
-            defaults.set(eventKey, forKey: "gtiTrackerHelpReportKey")
-            defaults.set(0, forKey: "gtiTrackerHelpStep")
+        trackerStateQueue.async { [weak self] in
+            guard let self else { return }
+            let eventKey = self.trackerEventKey(report)
+            if defaults.string(forKey: "gtiTrackerHelpReportKey") != eventKey {
+                defaults.set(eventKey, forKey: "gtiTrackerHelpReportKey")
+                defaults.set(0, forKey: "gtiTrackerHelpStep")
+            }
+            let message: String
+            if defaults.integer(forKey: "gtiTrackerHelpStep") == 0 {
+                message = "/a [ATOOLS]: Нужна помощь!"
+                defaults.set(1, forKey: "gtiTrackerHelpStep")
+            } else {
+                message = "/a [ATOOLS]: \(nickname)[\(id)]: \(text)"
+                defaults.set(0, forKey: "gtiTrackerHelpStep")
+            }
+            defaults.synchronize()
+            DispatchQueue.main.async { [weak self] in
+                self?.textDocumentProxy.insertText(message)
+            }
         }
-        if defaults.integer(forKey: "gtiTrackerHelpStep") == 0 {
-            textDocumentProxy.insertText("/a [ATOOLS]: Нужна помощь!")
-            defaults.set(1, forKey: "gtiTrackerHelpStep")
-        } else {
-            textDocumentProxy.insertText("/a [ATOOLS]: \(nickname)[\(id)]: \(text)")
-            defaults.set(0, forKey: "gtiTrackerHelpStep")
-        }
-        defaults.synchronize()
     }
 
     private func makeLargeTrackerButton(_ title: String, color: UIColor, action: @escaping () -> Void) -> UIButton {

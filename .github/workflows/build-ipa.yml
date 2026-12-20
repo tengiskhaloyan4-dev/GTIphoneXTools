@@ -111,7 +111,7 @@ jobs:
           cp chat-tracker.js www/chat-tracker.js
           cp chat-tracker.json www/chat-tracker.json
           mkdir -p www/ios-tracker
-          cp ios-tracker/ChatTrackerCore.js ios-tracker/ChatTrackerRuntime.js www/ios-tracker/
+          cp ios-tracker/PunishmentInfoParser.js ios-tracker/ChatTrackerCore.js ios-tracker/ChatTrackerRuntime.js www/ios-tracker/
           mkdir -p www/assets
           cp assets/GTIphoneXTools-AppIcon.jpg www/assets/GTIphoneXTools-AppIcon.jpg
           mkdir -p www/ios-keyboard

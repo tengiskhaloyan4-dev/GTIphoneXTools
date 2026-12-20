@@ -3267,7 +3267,7 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
   {id:'settings',screen:'settings',title:'Остальные настройки',text:'Вы открыли настройки GTIphoneXTools. Здесь можно управлять параметрами приложения и настраивать доступные инструменты.',target:()=>document.getElementById('adminLevelSelect'),voiceId:81},
   {id:'done',screen:'home',title:'Обучение завершено',text:'Готово! Ты можешь открыть помощника снова из настроек. Автоматическое воспроизведение обучения остановлено.',voiceId:7,target:()=>document.querySelector('#home .tools-home-card'),done:true}
  ];
- let index=0,active=false,voice=null,token=0,variablePhase=0,stepTimer=0,reminderTimer=0,watchTimer=null,savedCommand=false,expectedSave=null;
+ let index=0,active=false,voice=null,token=0,variablePhase=0,stepTimer=0,reminderTimer=0,watchTimer=null,savedCommand=false,expectedSave=null,inputDebounceTimer=0;
  const byId=id=>document.getElementById(id);
  function stopVoice(){token++;if(stepTimer)clearTimeout(stepTimer);if(reminderTimer)clearTimeout(reminderTimer);if(watchTimer){clearInterval(watchTimer);clearTimeout(watchTimer)}stepTimer=reminderTimer=0;watchTimer=null;if(voice){voice.onended=null;voice.onerror=null;voice.pause();voice.currentTime=0;voice=null}}
  function playVoice(step){
@@ -3410,12 +3410,14 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
   if(target&&(event.target===target||target.contains(event.target)))return;
   event.preventDefault();event.stopImmediatePropagation();
  },true);
- document.addEventListener('focusout',event=>{
-  if(active&&steps[index]?.id==='name'&&event.target.matches('#commandModalContent input')&&event.target.value.trim())next();
- },true);
  document.addEventListener('input',event=>{
-  if(active&&steps[index]?.id==='template'&&variablePhase===2&&event.target.matches('#commandModalContent textarea')){
-   const value=event.target.value.trim();if(value&&value.includes('{id}')&&value.includes('{time}'))next();
+  if(!active)return;
+  if(steps[index]?.id==='name'&&event.target.matches('#commandModalContent input')){
+   if(inputDebounceTimer)clearTimeout(inputDebounceTimer);
+   if(event.target.value.trim())inputDebounceTimer=setTimeout(()=>{if(active&&steps[index]?.id==='name')next()},1100);
+  }else if(steps[index]?.id==='template'&&variablePhase===2&&event.target.matches('#commandModalContent textarea')){
+   if(inputDebounceTimer)clearTimeout(inputDebounceTimer);
+   inputDebounceTimer=setTimeout(()=>{if(!active||steps[index]?.id!=='template')return;const value=event.target.value.trim();if(value&&value.includes('{id}')&&value.includes('{time}'))next();else if(value)byId('gtiRepeatTrainingHint').textContent='Добавь обе переменные: {id} и {time}.'},1100);
   }
  },true);
  document.addEventListener('click',event=>{

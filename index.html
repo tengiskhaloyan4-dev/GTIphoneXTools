@@ -1737,7 +1737,6 @@ body.gti-training-active{overscroll-behavior:none}
    <div class="card-icon" aria-hidden="true">🔧</div><strong>Клавиатура Инструменты</strong><p>Команды, быстрые ответы и полезные функции</p>
    <div class="card-footer"><span>Открыть</span><span>→</span></div>
   </div>
-  <div class="card gti-assistant-card" onclick="navigate('assistant')"><div class="card-icon" aria-hidden="true">🎙️</div><strong>GTI Assistant</strong><p>Помощь, инструкции и ответы на вопросы</p><div class="card-footer"><span>Открыть помощника</span><span>→</span></div></div>
   <div class="card gti-keyboard-card" onclick="navigate('keyboardLab')"><div class="card-icon" aria-hidden="true">⌨️</div><strong>Клавиатура</strong><p>Предпросмотр, категории и обучение</p><div class="card-footer"><span>Посмотреть</span><span>→</span></div></div>
   <div class="card" onclick="navigate('profile')">
    <div class="card-icon profile-emblem" aria-hidden="true">♙</div><strong>Профиль</strong><p>Ваша информация и статистика</p>
@@ -3355,7 +3354,11 @@ const gtiTrainingSteps=[
  {screen:'keyboardLab',title:'Fam-War',voiceId:35,text:'Нажми Fam-War, чтобы посмотреть отдельные команды семейных войн.',target:'#gtiKeyboardTabs button[data-category="famwar"]',wait:'target'},
  {screen:'keyboardLab',title:'Teleport',voiceId:36,text:'Нажми Teleport. Здесь находятся карта и сохранённые точки. Проверяй выбранное место перед использованием.',target:'#gtiKeyboardTabs button[data-category="teleport"]',wait:'target'},
  {screen:'keyboardLab',title:'Chat Tracker и быстрые ответы',voiceId:37,text:'Нажми вкладку трекера. Здесь доступны ответы для репортов. Команда только вставляет текст — отправку всегда выполняет администратор.',target:'#gtiKeyboardTabs button[data-category="tracker"]',wait:'target'},
- {screen:'assistant',title:'Обучение завершено',voiceId:14,text:'Ты прошёл основные разделы. Теперь можно перейти к экзамену и проверить знания. Прогресс обучения будет сохранён.',manual:true,finish:true}
+ {screen:'promo',title:'VIP и промокоды',voiceId:18,text:'Это VIP-раздел. Здесь можно посмотреть свой VIP-статус и активировать промокод. Если у тебя нет кода, не вводи случайные значения — обратись к создателю проекта.',manual:true},
+ {screen:'profile',title:'Профиль администратора',voiceId:61,text:'В профиле отображаются игровой ник, роль, ID, VIP-статус и дата регистрации. Проверяй, что данные аккаунта указаны правильно.',manual:true},
+ {screen:'settings',title:'Настройки приложения',voiceId:81,text:'В настройках находятся параметры приложения, клавиатуры и Chat Tracker. Здесь можно проверить разрешения и настроить уровень клавиатуры. Системную запись экрана iOS запускай только вручную.',manual:true},
+ {screen:'updates',title:'Новости и обновления',voiceId:21,text:'В разделе Новости публикуются объявления, изменения и инструкции после обновления. Проверяй этот раздел, чтобы узнавать о новых возможностях.',manual:true},
+ {screen:'settings',title:'Обучение завершено',voiceId:14,text:'Ты прошёл главные разделы, создание и удаление кнопки, Chat Tracker и категории клавиатуры. Теперь можно пользоваться приложением. Прогресс обучения сохранён.',manual:true,finish:true}
 ];
 function gtiTrainingGetCard(){let card=document.getElementById('gtiTrainingCard');if(card)return card;card=document.createElement('section');card.id='gtiTrainingCard';card.hidden=true;card.setAttribute('role','dialog');card.setAttribute('aria-live','polite');card.innerHTML='<div class="gti-training-kicker">GTI ASSISTANT · ОБУЧЕНИЕ</div><div class="gti-training-progress"><span id="gtiTrainingProgressBar"></span></div><h3 id="gtiTrainingTitle"></h3><p id="gtiTrainingText"></p><div class="gti-training-actions"><button type="button" id="gtiTrainingNext">Продолжить</button></div>';document.body.appendChild(card);card.querySelector('#gtiTrainingNext').addEventListener('click',()=>gtiTrainingAdvance());return card}
 function gtiTrainingNavigate(id){gtiTrainingInternal=true;try{window.navigate(id)}finally{gtiTrainingInternal=false}}

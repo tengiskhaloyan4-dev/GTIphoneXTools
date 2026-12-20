@@ -32,6 +32,14 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         defaults.synchronize()
     }
 
+    private func clearTrackerReportPayload(_ defaults: UserDefaults) {
+        defaults.set("", forKey: "trackerReport")
+        defaults.set("", forKey: "lastTrackerReport")
+        defaults.set("", forKey: "gtiTrackerActiveReport")
+        defaults.set([], forKey: "gtiTrackerNativeQueue")
+        defaults.set(Date().timeIntervalSince1970, forKey: "gtiTrackerActiveReportUpdatedAt")
+    }
+
     public let identifier = "SharedCommandsPlugin"
     public let jsName = "SharedCommands"
 
@@ -113,10 +121,10 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("App Group is unavailable")
             return
         }
-        defaults.set([], forKey: "gtiTrackerNativeQueue")
-        defaults.set("", forKey: "gtiTrackerActiveReport")
-        defaults.set("", forKey: "trackerReport")
-        defaults.set(Date().timeIntervalSince1970, forKey: "gtiTrackerActiveReportUpdatedAt")
+        clearTrackerReportPayload(defaults)
+        if !defaults.bool(forKey: "gtiTrackerEnabled") {
+            defaults.set(0.0, forKey: "trackerStartedAt")
+        }
         bumpTrackerSyncVersion(defaults)
         call.resolve(["cleared": true])
     }
@@ -178,7 +186,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private func trackerReportIdentity(id: String, nickname: String) -> String {
         func normalize(_ value: String) -> String {
-            let compatible = value.precomposedStringWithCompatibilityMapping.lowercased().replacingOccurrences(of: "ё", with: "е")
+            let compatible = value.precomposedStringWithCompatibilityMapping.lowercased(with: Locale(identifier: "ru_RU")).replacingOccurrences(of: "ё", with: "е")
             let cleaned = compatible.replacingOccurrences(of: "[^\\p{L}\\p{N}_]+", with: " ", options: .regularExpression)
             return cleaned.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         }
@@ -187,7 +195,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private func trackerReportHash(id: String, nickname: String, text: String) -> String {
         func normalize(_ value: String) -> String {
-            let compatible = value.precomposedStringWithCompatibilityMapping.lowercased().replacingOccurrences(of: "ё", with: "е")
+            let compatible = value.precomposedStringWithCompatibilityMapping.lowercased(with: Locale(identifier: "ru_RU")).replacingOccurrences(of: "ё", with: "е")
             let cleaned = compatible.replacingOccurrences(of: "[^\\p{L}\\p{N}_]+", with: " ", options: .regularExpression)
             return cleaned.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         }
@@ -251,14 +259,15 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         let events = defaults.array(forKey: "gtiBroadcastOCRHistory") as? [[String: Any]] ?? []
         let storedStatus = defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting"
-        let lastVideoFrameAt = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
-        let frameIsFresh = lastVideoFrameAt > 0 && Date().timeIntervalSince1970 - lastVideoFrameAt < 8
+        // Tracker heartbeat is the OCR frame timestamp, not the optional video-recording timestamp.
+        let lastFrameAt = defaults.double(forKey: "gtiBroadcastLastFrameAt")
+        let frameIsFresh = lastFrameAt > 0 && Date().timeIntervalSince1970 - lastFrameAt < 8
         let effectiveStatus = storedStatus == "broadcasting" && !frameIsFresh ? "stale" : storedStatus
         call.resolve([
             "available": true,
             "status": effectiveStatus,
             "frameCount": defaults.integer(forKey: "gtiBroadcastFrameCount"),
-            "lastFrameAt": defaults.double(forKey: "gtiBroadcastLastFrameAt"),
+            "lastFrameAt": lastFrameAt,
             "lastVideoFrameAt": lastVideoFrameAt,
             "latestOCRText": defaults.string(forKey: "gtiBroadcastLatestOCRText") ?? "",
             "latestOCRConfidence": defaults.double(forKey: "gtiBroadcastLatestOCRConfidence"),
@@ -403,9 +412,13 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         let enabled = call.getBool("enabled") ?? false
+        // Every enable/disable starts from a clean live queue. Handled fingerprints
+        // and daily answer statistics are deliberately preserved.
+        clearTrackerReportPayload(defaults)
         defaults.set(enabled, forKey: "gtiTrackerEnabled")
-        defaults.synchronize()
-        call.resolve(["saved": true, "enabled": enabled])
+        defaults.set(enabled ? Date().timeIntervalSince1970 : 0.0, forKey: "trackerStartedAt")
+        bumpTrackerSyncVersion(defaults)
+        call.resolve(["saved": true, "enabled": enabled, "trackerStartedAt": defaults.double(forKey: "trackerStartedAt")])
     }
 
     @objc func setVideoRecordingEnabled(_ call: CAPPluginCall) {

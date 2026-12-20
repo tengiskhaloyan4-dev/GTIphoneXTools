@@ -145,8 +145,20 @@
       if(state.nativeStatus==="paused") {state.connectionIssue=false;state.issueAcknowledged=false;}
       if(previousStatus!==state.nativeStatus || trackerStateChanged) { save(); renderAll(); }
       if(state.enabled&&!state.paused&&state.hadBroadcast&&["finished","stopped","error","unavailable"].includes(state.nativeStatus)&&!state.connectionIssue){state.connectionIssue=true;state.issueAcknowledged=false;renderAll();}
+      if(Core.isNoReportStatus(data?.latestOCRText) && state.queue.length) {
+        // The live screen explicitly says there are no reports. Clear stale local OCR entries.
+        state.queue=state.queue.filter(item=>item.status==="answered");
+        persistQueue();
+        renderAll();
+      }
       if(Array.isArray(data?.queue)) {
-        const nativeQueue=data.queue.filter(item=>item);
+        const nativeQueue=data.queue.filter(item=>item && !Core.isSystemPrompt(item.text));
+        // Clear false positives already written by ReplayKit to the shared keyboard state.
+        if(data.queue.some(item=>item && Core.isSystemPrompt(item.text))) {
+          const shared=plugin();
+          shared?.saveTrackerReport?.({json:JSON.stringify(current()||{})}).catch(()=>{});
+          shared?.saveTrackerQueue?.({json:JSON.stringify(state.queue)}).catch(()=>{});
+        }
         let queueChanged=false;
         const nativeAnswered=new Set(nativeQueue.filter(item=>item.status==="answered").map(item=>Core.reportEventKey(item)));
         if(nativeAnswered.size) {
@@ -209,8 +221,21 @@
   async function start() {
     const p=plugin();
     if(!p?.showBroadcastPicker || !p?.setTrackerEnabled) {toast("ReplayKit ещё не доступен в этой сборке.",true);return;}
+    // A new Tracker session must start with an empty report queue. This prevents
+    // stale OCR candidates from the previous session (including false positives)
+    // from appearing as soon as the user enables tracking.
+    state.queue=[];
+    state.lastEventId="";
+    state.daily=state.daily || Core.createDailyStats(Date.now());
+    state.daily.unanswered=0;
     state.enabled=true; state.paused=false; state.connectionIssue=false; state.issueAcknowledged=false; state.hadBroadcast=false; state.startedAt=Date.now(); save();
     try {
+      if(p.clearTrackerReports) {
+        await p.clearTrackerReports();
+      } else {
+        await p.saveTrackerQueue?.({json:"[]"});
+        await p.saveTrackerReport?.({json:"{}"});
+      }
       // Starting the Tracker must never start local video recording.
       if(p.setVideoRecordingEnabled) await p.setVideoRecordingEnabled({enabled:false});
       await p.setTrackerEnabled({enabled:true});

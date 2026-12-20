@@ -2,7 +2,7 @@ name: Build GTIphoneXTools IPA (unsigned; permanent release)
 
 concurrency:
   group: ios-ipa-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 on:
   workflow_dispatch:
@@ -20,6 +20,8 @@ on:
       - 'ios-native/**'
       - 'ios-broadcast/**'
       - 'scripts/**'
+      - 'Resources/Voice/**'
+      - 'voice-lines.js'
   push:
     branches: [main]
     paths:
@@ -35,6 +37,8 @@ on:
       - 'ios-native/**'
       - 'ios-broadcast/**'
       - 'scripts/**'
+      - 'Resources/Voice/**'
+      - 'voice-lines.js'
 
 permissions:
   contents: write
@@ -42,20 +46,38 @@ permissions:
 jobs:
   build:
     runs-on: macos-26-intel
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 20
 
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
           node-version: 20
 
+      - name: Cache npm packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-npm-${{ hashFiles('package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-npm-
+
       - name: Install dependencies
-        run: npm install
+        timeout-minutes: 10
+        run: npm install --prefer-offline --no-audit --no-fund
+
+      # Use the npm-bundled FFmpeg binary; never invoke Homebrew here.
+      - name: Verify bundled FFmpeg
+        timeout-minutes: 5
+        run: |
+          node -e 'const fs=require("node:fs");const cp=require("node:child_process");const p=require("ffmpeg-static");if(!p||!fs.existsSync(p))throw new Error("ffmpeg-static binary missing");const r=cp.spawnSync(p,["-version"],{encoding:"utf8"});if(r.error)throw r.error;if(r.status!==0)throw new Error("Bundled FFmpeg failed: "+r.stderr);console.log(r.stdout.split("\\n")[0]);'
+
+      - name: Generate and validate 90 voice clips
+        run: node scripts/split-voice-lines.js
 
       - name: Validate inline app JavaScript
         run: node scripts/check-inline-js.js
@@ -79,6 +101,10 @@ jobs:
         run: |
           mkdir -p www
           cp index.html www/index.html
+          cp voice-lines.js www/voice-lines.js
+          mkdir -p www/voice/Lines
+          cp Resources/Voice/Lines/*.mp3 www/voice/Lines/
+          test "$(find www/voice/Lines -maxdepth 1 -name '*.mp3' | wc -l | tr -d ' ')" = 90
           cp chat-tracker.js www/chat-tracker.js
           cp chat-tracker.json www/chat-tracker.json
           mkdir -p www/ios-tracker
@@ -104,10 +130,21 @@ jobs:
           node -e 'const fs=require("node:fs");const p="ios/App/App/Assets.xcassets/AppIcon.appiconset/Contents.json";const j=JSON.parse(fs.readFileSync(p,"utf8"));if(j.images.length!==18)throw new Error("Expected 18 AppIcon renditions, found "+j.images.length);for(const image of j.images){if(!fs.existsSync("ios/App/App/Assets.xcassets/AppIcon.appiconset/"+image.filename))throw new Error("Missing app icon file: "+image.filename)}console.log("Verified "+j.images.length+" generated app icon renditions");'
           grep -q 'ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon' ios/App/App.xcodeproj/project.pbxproj
 
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/CocoaPods
+            ~/.cocoapods/repos
+            ios/App/Pods
+          key: ${{ runner.os }}-pods-${{ hashFiles('package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-pods-
+
       - name: Install iOS CocoaPods
         run: |
           pod --version
-          pod install --project-directory=ios/App
+          pod install --project-directory=ios/App --deployment
 
       - name: Add system keyboard and ReplayKit extension
         run: ruby scripts/add_keyboard_extension.rb

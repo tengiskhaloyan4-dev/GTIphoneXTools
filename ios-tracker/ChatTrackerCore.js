@@ -4,12 +4,23 @@
  */
 "use strict";
 
+// OCR can mistake a profile/settings instruction for the body of a report.
+// These UI prompts must never enter the unanswered queue.
+function isSystemPrompt(value) {
+  const normalized = normalizeText(value);
+  return /(?:поставьте|укажите|введите|напишите|выберите) ник(?:нейм)?(?: по формату| по формате| в формате| игрока)?|ник(?:нейм)?(?: по формату| по формате)|формат ника|репорт(?:ов)? нет|нет репорт(?:ов)?|активных репорт(?:ов)? нет|нет активных репорт(?:ов)?/.test(normalized);
+}
+
+function isNoReportStatus(value) {
+  const normalized = normalizeText(value);
+  return /(?:репорт(?:ов)? нет|нет репорт(?:ов)?|активных репорт(?:ов)? нет|нет активных репорт(?:ов)?|нет активн(?:ых|ый|ого) репорт)/.test(normalized);
+}
 function parseReportTexts(text) {
   const source = String(text || "");
   const legacy = source.match(/\[\s*🟢?\s*вы не ответили на репорт\s*\]\s*[:：-]\s*\[\s*([\p{L}\p{N}_.-]{1,32})\s*\]\s*\[\s*(\d{1,12})\s*\]\s*[:：-]\s*\[\s*([^\]]{1,500})\s*\]/iu);
   if (legacy) {
     const report = { nickname: legacy[1].trim(), id: legacy[2], text: legacy[3].trim() };
-    return Number(report.id) > 0 && report.text ? [report] : [];
+    return Number(report.id) > 0 && report.text && !isSystemPrompt(report.text) ? [report] : [];
   }
   const lines = source.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   const fullLine = /^([\p{L}\p{N}_.-]{1,32})\s*\[\s*(\d{1,12})\s*\]\s*[:：;]\s*(.{1,500})$/u;
@@ -29,7 +40,7 @@ function parseReportTexts(text) {
       index += 1;
     }
     body = String(body || "").trim();
-    if (!/^\d{1,12}$/.test(id) || Number(id) <= 0 || !body) continue;
+    if (!/^\d{1,12}$/.test(id) || Number(id) <= 0 || !body || isSystemPrompt(body)) continue;
     const report = { nickname: nickname.trim(), id, text: body };
     const fingerprint = [report.id, report.nickname.toLocaleLowerCase(), report.text.toLocaleLowerCase()].join("|");
     if (!found.some(item => item.fingerprint === fingerprint)) found.push({ ...report, fingerprint });
@@ -91,7 +102,7 @@ function isDuplicateReport(a, b, windowSeconds = 3) {
 function createReportQueue(reports = []) {
   const unique = [];
   for (const report of reports) {
-    if (!report || !report.id || !report.nickname || !report.text) continue;
+    if (!report || !report.id || !report.nickname || !report.text || isSystemPrompt(report.text)) continue;
     if (!unique.some(item => isDuplicateReport(item, report))) unique.push({ ...report, status: report.status === "answered" ? "answered" : (report.status === "skipped" || Number(report.skippedAt) > 0 ? "skipped" : "unanswered") });
   }
   return unique.sort((a, b) => Number(Boolean(a.skippedAt)) - Number(Boolean(b.skippedAt)) || Number(a.createdAt) - Number(b.createdAt));
@@ -102,6 +113,9 @@ function enqueueReport(queue, report) {
   }
   if (!report.nickname || !/^[\p{L}\p{N}_.-]{1,32}$/u.test(String(report.nickname))) {
     return { queue: createReportQueue(queue), added: false, reason: "uncertain-nickname" };
+  }
+  if (isSystemPrompt(report.text)) {
+    return { queue: createReportQueue(queue), added: false, reason: "system-prompt" };
   }
   if (!String(report.text || "").trim()) {
     return { queue: createReportQueue(queue), added: false, reason: "empty-text" };
@@ -210,7 +224,7 @@ function classifyOCRConfidence(fields, sensitivity = "high") {
 }
 
 if (typeof window !== "undefined") window.ChatTrackerCore = {
-  parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, reportEventKey, isDuplicateReport, createReportQueue, enqueueReport,
+  parseReportText, parseReportTexts, normalizeText, isSystemPrompt, isNoReportStatus, reportFingerprint, reportHash, reportEventKey, isDuplicateReport, createReportQueue, enqueueReport,
   currentUnanswered, skipVisibleReport, confirmReportAnswer,
   localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
   classifyOCRConfidence
@@ -218,7 +232,7 @@ if (typeof window !== "undefined") window.ChatTrackerCore = {
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    parseReportText, parseReportTexts, normalizeText, reportFingerprint, reportHash, reportEventKey, isDuplicateReport, createReportQueue, enqueueReport,
+    parseReportText, parseReportTexts, normalizeText, isSystemPrompt, isNoReportStatus, reportFingerprint, reportHash, reportEventKey, isDuplicateReport, createReportQueue, enqueueReport,
     currentUnanswered, skipVisibleReport, confirmReportAnswer,
     localDayKey, createDailyStats, updateDailyStats, upsertSevenDayHistory,
     classifyOCRConfidence

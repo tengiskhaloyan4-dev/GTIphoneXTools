@@ -8,6 +8,13 @@ const webDir = path.join(process.cwd(), "www");
 const webAssetsDir = path.join(webDir, "assets");
 const webKeyboardDir = path.join(webDir, "ios-keyboard");
 const webTrackerDir = path.join(webDir, "ios-tracker");
+const webVoiceDir = path.join(webDir, "voice", "Lines");
+
+const voiceResult = spawnSync(process.execPath, ["scripts/split-voice-lines.js"], { cwd: process.cwd(), stdio: "inherit" });
+if (voiceResult.error || voiceResult.status !== 0) {
+  console.error(voiceResult.error?.message || "Voice line generation failed");
+  process.exit(voiceResult.status || 1);
+}
 
 function runCap(args) {
   const result = spawnSync(npx, ["cap", ...args], {
@@ -28,7 +35,7 @@ if (!fs.existsSync(iosDir)) {
 }
 
 fs.mkdirSync(webDir, { recursive: true });
-for (const file of ["index.html", "chat-tracker.js", "chat-tracker.json", "manifest.json", "icon.svg"]) {
+for (const file of ["index.html", "chat-tracker.js", "chat-tracker.json", "manifest.json", "icon.svg", "voice-lines.js"]) {
   const source = path.join(process.cwd(), file);
   if (fs.existsSync(source)) {
     fs.copyFileSync(source, path.join(webDir, file));
@@ -45,6 +52,15 @@ fs.copyFileSync(
   path.join(webKeyboardDir, "GrandMap.jpg")
 );
 fs.mkdirSync(webTrackerDir, { recursive: true });
+fs.mkdirSync(webVoiceDir, { recursive: true });
+for (const file of fs.readdirSync(path.join(process.cwd(), "Resources", "Voice", "Lines"))) {
+  if (/^\d{3}\.mp3$/.test(file)) {
+    fs.copyFileSync(path.join(process.cwd(), "Resources", "Voice", "Lines", file), path.join(webVoiceDir, file));
+  }
+}
+if (fs.readdirSync(webVoiceDir).filter(file => /^\d{3}\.mp3$/.test(file)).length !== 90) {
+  throw new Error("Expected 90 voice clips in the iOS web bundle");
+}
 for (const file of ["ChatTrackerCore.js", "ChatTrackerRuntime.js"]) {
   fs.copyFileSync(
     path.join(process.cwd(), "ios-tracker", file),

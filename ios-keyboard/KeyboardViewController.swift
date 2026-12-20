@@ -45,6 +45,8 @@ final class KeyboardViewController: UIInputViewController {
         ("Трекер", "tracker")
     ]
 
+    private var isHolidayTheme: Bool { Calendar.current.component(.month, from: Date()) == 12 }
+
     private var selectedCategory = "commands"
     private var quickValues: [String: String] = [
         "id": "", "time": "", "inicial": ""
@@ -93,9 +95,9 @@ final class KeyboardViewController: UIInputViewController {
         super.viewDidLoad()
         view.insetsLayoutMarginsFromSafeArea = false
         view.layoutMargins = .zero
-        view.backgroundColor = UIColor(
-            red: 0.008, green: 0.024, blue: 0.067, alpha: 1
-        )
+        view.backgroundColor = isHolidayTheme
+            ? UIColor(red: 0.012, green: 0.075, blue: 0.045, alpha: 1)
+            : UIColor(red: 0.008, green: 0.024, blue: 0.067, alpha: 1)
         selectedMapCommand = UserDefaults.standard.string(forKey: "lastSelectedMapCommand")
         let defaults = UserDefaults(suiteName: appGroup)
         let savedLevel = defaults?.integer(forKey: "adminLevel") ?? 1
@@ -1416,19 +1418,25 @@ final class KeyboardViewController: UIInputViewController {
         button.setTitleColor(.white, for: .normal)
 
         button.backgroundColor = special
-            ? UIColor(red: 0.02, green: 0.27, blue: 0.56, alpha: 1)
-            : UIColor(red: 0.025, green: 0.07, blue: 0.17, alpha: 1)
+            ? (isHolidayTheme
+                ? UIColor(red: 0.48, green: 0.055, blue: 0.10, alpha: 1)
+                : UIColor(red: 0.02, green: 0.27, blue: 0.56, alpha: 1))
+            : (isHolidayTheme
+                ? UIColor(red: 0.025, green: 0.16, blue: 0.095, alpha: 1)
+                : UIColor(red: 0.025, green: 0.07, blue: 0.17, alpha: 1))
 
         button.layer.cornerRadius = 11
         button.layer.borderWidth = 1.8
-        button.layer.shadowColor = UIColor(red: 0.02, green: 0.65, blue: 1.0, alpha: 1).cgColor
+        button.layer.shadowColor = (isHolidayTheme
+            ? UIColor(red: 0.88, green: 0.68, blue: 0.25, alpha: 1)
+            : UIColor(red: 0.02, green: 0.65, blue: 1.0, alpha: 1)).cgColor
         button.layer.shadowRadius = 5
         button.layer.shadowOpacity = 0.75
         button.layer.shadowOffset = .zero
 
-        button.layer.borderColor = UIColor(
-            red: 0.07, green: 0.81, blue: 1.0, alpha: 0.95
-        ).cgColor
+        button.layer.borderColor = (isHolidayTheme
+            ? UIColor(red: 0.92, green: 0.76, blue: 0.38, alpha: 0.98)
+            : UIColor(red: 0.07, green: 0.81, blue: 1.0, alpha: 0.95)).cgColor
 
         if title == "🌐" {
             if needsInputModeSwitchKey {

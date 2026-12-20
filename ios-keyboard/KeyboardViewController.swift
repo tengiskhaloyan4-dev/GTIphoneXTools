@@ -867,7 +867,7 @@ final class KeyboardViewController: UIInputViewController {
                 details.textColor = .white
                 details.font = .systemFont(ofSize: 11, weight: .semibold)
                 let reviewState = (report["reviewing"] as? Bool == true) ? "[✅ РАССМОТРЕНИЕ ОДОБРЕНО]" : "[🟢 НЕОТВЕЧЕННЫЙ РЕПОРТ]"
-                details.text = "\(reviewState)\n\(nickname) · ID: \(playerID)\n\(reportText)"
+                details.text = "[🟢 новый репорт]\n\(nickname)[\(playerID)]: \(reportText)"
                 details.translatesAutoresizingMaskIntoConstraints = false
                 card.addSubview(details)
                 NSLayoutConstraint.activate([

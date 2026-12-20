@@ -2605,14 +2605,20 @@ function renderCustomCommands(category,container){
  const head=document.createElement('div');head.className='command-section-head';
  const title=document.createElement('strong');title.textContent=category==='replies'?'Кнопки быстрых ответов':category==='punishment'?'Готовые наказания':category==='teleport'?'Точки телепорта':category==='famwar'?'Команды Fam-War':category==='admin'?'Админ-команды':category==='commands'?'Обычные команды':'Мои кнопки';
  const list=document.createElement('div');list.dataset.commandCategory=category;
- const add=document.createElement('button');add.className='add-command';add.textContent='＋ Создать кнопку';
- add.onclick=()=>openCreateCommand(category,list);
- head.append(title,add);section.appendChild(head);section.appendChild(list);container.appendChild(section);
+ if(category!=='commands'){
+  const add=document.createElement('button');add.className='add-command';add.textContent='＋ Создать кнопку';
+  add.onclick=()=>openCreateCommand(category,list);
+  head.append(title,add);
+ }else{
+  const locked=document.createElement('span');locked.className='hint';locked.textContent='Создание кнопок отключено';
+  head.append(title,locked);
+ }
+ section.appendChild(head);section.appendChild(list);container.appendChild(section);
  drawCustomCommands(category,list);
 }
 function drawCustomCommands(category,list){
  list.innerHTML='';const items=getCustomCommands(category);
- if(!items.length){const empty=document.createElement('p');empty.style.cssText='font-size:12px;color:#a99bb8;padding:8px 2px';empty.textContent='Пока нет своих кнопок. Нажмите «Создать кнопку».';list.appendChild(empty);return;}
+ if(!items.length){const empty=document.createElement('p');empty.style.cssText='font-size:12px;color:#a99bb8;padding:8px 2px';empty.textContent=category==='commands'?'В разделе «Обычный» создание кнопок отключено. Здесь доступны только уже сохранённые команды.':'Пока нет своих кнопок. Нажмите «Создать кнопку».'';list.appendChild(empty);return;}
  let activeGroup='';
  items.forEach((item,itemIndex)=>{
   if(category==='punishment'&&item.group&&item.group!==activeGroup){
@@ -2652,6 +2658,7 @@ function modalButtons(box,buttons){
  buttons.forEach(b=>{const el=document.createElement('button');el.textContent=b.text;if(b.primary)el.classList.add('primary-action');el.onclick=b.action;wrap.appendChild(el)});box.appendChild(wrap);
 }
 function openCreateCommand(category,list=null){
+ if(category==='commands'){showMessage('В разделе «Обычный» создавать кнопки нельзя. Выбери Admin, Наказания или Fam-War.');return;}
  const box=showCommandModal('Создать свою кнопку','Укажи название и шаблон команды. Можно сохранить готовую команду или добавить переменные в фигурных скобках — они станут полями для заполнения. Например: /mute {id} {time} 2.1 ОП | {inicial}');
  const name=modalField(box,'Название кнопки','Например: Выдать мут');
  const template=modalField(box,'Шаблон команды','/mute {id} {time} 2.1 ОП | {inicial}','',true);

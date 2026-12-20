@@ -3260,15 +3260,15 @@ body.gti-repeat-training-active .command-modal{max-height:70vh;overflow-y:auto}
   {id:'save',screen:'detail',keepModal:true,title:'Сохранение кнопки',text:'Проверь название и шаблон, затем сам нажми «Сохранить кнопку». Сохранение и передача в клавиатуру выполняются существующей функцией приложения.',target:()=>[...document.querySelectorAll('#commandModalContent button')].find(b=>b.textContent.trim()==='Сохранить кнопку'),waitForSave:true},
   {id:'saved',screen:'detail',openCommands:true,title:'Кнопка сохранена',text:'Команда успешно сохранена. Теперь она должна появиться в выбранной категории клавиатуры.',target:()=>[...document.querySelectorAll('#detailContent .command-item-main')].at(-1),voiceId:41},
   {id:'keyboard',screen:'detail',openCommands:true,title:'Как кнопка работает на клавиатуре',text:'Открой GTI Keyboard и выбери вкладку «Обычный». Нажми созданную кнопку. Если в шаблоне остались незаполненные переменные, клавиатура по очереди покажет режим ввода значений. После заполнения она подставит их в шаблон и вставит готовую команду в поле ввода. Уже сохранённые быстрые значения могут подставиться автоматически.',target:()=>[...document.querySelectorAll('#detailContent .command-item-main')].at(-1)},
-  {id:'tracker',screen:'settings',title:'Включение Chat Tracker',text:'Chat Tracker помогает отслеживать обращения игроков и организовывать работу с репортами. Включи переключатель, чтобы активировать функцию.',target:()=>document.getElementById('chatTrackerSwitch'),voiceId:46},
-  {id:'language',screen:'settings',title:'Язык приложения',text:'Нажми «Язык приложения», выбери нужный язык в открывшемся списке и нажми «Сохранить».',target:()=>document.querySelector('#settings .setting[onclick*="openLanguagePicker"]')},
+  {id:'tracker',screen:'settings',title:'Включение Chat Tracker',text:'Chat Tracker помогает отслеживать обращения игроков и организовывать работу с репортами. Вы можете просматривать обнаруженные обращения и отмечать их обработку.',target:()=>document.getElementById('chatTrackerSwitch'),voiceId:46,hint:'Переключатель Chat Tracker включает или выключает функцию.'},
+  {id:'language',screen:'settings',title:'Язык приложения',text:'Выбери нужный язык в списке и нажми «Сохранить». Изменение применится к интерфейсу приложения.',target:()=>document.querySelector('#commandModalContent select'),openLanguage:true,hint:'Язык можно изменить в любой момент в настройках.'},
   {id:'profile',screen:'profile',title:'Профиль',text:'В профиле собраны сведения аккаунта, игровой ник, роль и VIP-статус.',target:()=>document.getElementById('profilePlayerNick')},
   {id:'vip',screen:'promo',title:'VIP-раздел',text:'Здесь отображается VIP-статус и доступные возможности. Само обучение не меняет твой аккаунт или статус.',target:()=>document.getElementById('vipStatusCard')},
   {id:'news',screen:'updates',title:'Новости и обновления',text:'В новостях публикуются изменения проекта и объявления. Проверка публикаций запускается отдельной кнопкой.',target:()=>document.querySelector('#updates button.primary')},
   {id:'settings',screen:'settings',title:'Остальные настройки',text:'Вы открыли настройки GTIphoneXTools. Здесь можно управлять параметрами приложения и настраивать доступные инструменты.',target:()=>document.getElementById('adminLevelSelect'),voiceId:81},
   {id:'done',screen:'home',title:'Обучение завершено',text:'Готово! Ты можешь открыть помощника снова из настроек. Автоматическое воспроизведение обучения остановлено.',target:()=>document.querySelector('#home .tools-home-card'),done:true}
  ];
- let index=0,active=false,voice=null,token=0,variablePhase=0,saveBaseline=0,saveName='',saveTemplate='';
+ let index=0,active=false,voice=null,token=0,variablePhase=0,saveBaseline=0,saveName='',saveTemplate='',savedCommand=false;
  const byId=id=>document.getElementById(id);
  function stopVoice(){token++;if(voice){voice.pause();voice.currentTime=0;voice=null}}
  function playVoice(step){
@@ -3315,16 +3315,18 @@ body.gti-repeat-training-active .command-modal{max-height:70vh;overflow-y:auto}
   const step=steps[index];stopVoice();removeSpotlight();
   if(!step){finish();return}
   if(step.screen!=='detail'||step.openCommands)setScreen(step);
-  if(step.openCreate&&!document.getElementById('commandModal')?.classList.contains('show')){
+  if(step.openLanguage&&!document.getElementById('commandModal')?.classList.contains('show')){if(typeof window.openLanguagePicker==='function')window.openLanguagePicker()}
+  if(step.openCreate&&!savedCommand&&!document.getElementById('commandModal')?.classList.contains('show')){
    const list=document.querySelector('#detailContent [data-command-category="commands"]');
    if(typeof window.openCreateCommand==='function')window.openCreateCommand('commands',list);
   }
-  if(step.keepModal&&!document.getElementById('commandModal')?.classList.contains('show')){
+  if(step.keepModal&&!savedCommand&&!document.getElementById('commandModal')?.classList.contains('show')){
    if(typeof window.openCreateCommand==='function')window.openCreateCommand('commands',document.querySelector('#detailContent [data-command-category="commands"]'));
   }
   byId('gtiRepeatTrainingTitle').textContent=step.title;
   byId('gtiRepeatTrainingText').textContent=step.text;
-  byId('gtiRepeatTrainingHint').textContent=step.waitForSave?'Сохранение произойдёт только после твоего нажатия.':(step.variables?'Переменные в шаблоне: /jail {id} {time} DM':'');
+  byId('gtiRepeatTrainingHint').textContent=step.hint||(step.waitForSave?'Сохранение произойдёт только после твоего нажатия.':(step.variables?'Переменные в шаблоне: /jail {id} {time} DM':''));
+  if(savedCommand&&['name','template','save'].includes(step.id)){byId('gtiRepeatTrainingText').textContent='Кнопка уже сохранена. Вернуться к разбору можно, но повторно сохранять её не нужно.';byId('gtiRepeatTrainingHint').textContent='Сохранённая команда остаётся в списке.'}
   byId('gtiRepeatTrainingVariables').hidden=!step.variables;
   byId('gtiRepeatTrainingProgress').style.width=((index+1)/steps.length*100)+'%';
   panel.hidden=false;
@@ -3337,7 +3339,8 @@ body.gti-repeat-training-active .command-modal{max-height:70vh;overflow-y:auto}
   if(!active)return;
   const step=steps[index];
   if(step.variables&&variablePhase===0){setVarPhase(1);return}
-  if(step.waitForSave){byId('gtiRepeatTrainingHint').textContent='Сначала нажми «Сохранить кнопку» в окне создания.';return}
+  if(step.waitForSave&&!savedCommand){byId('gtiRepeatTrainingHint').textContent='Сначала нажми «Сохранить кнопку» в окне создания.';return}
+  if(step.openLanguage&&document.getElementById('commandModal')?.classList.contains('show'))window.closeCommandModal?.();
   stopVoice();index=Math.min(index+1,steps.length-1);variablePhase=0;render();
  }
  function back(){
@@ -3386,7 +3389,7 @@ body.gti-repeat-training-active .command-modal{max-height:70vh;overflow-y:auto}
    if(!active||steps[index]?.id!=='save')return;
    const items=window.getCustomCommands?.('commands')||[];
    const saved=items.find(item=>item.name===saveName&&item.template===saveTemplate);
-   if(saved&&items.length>=saveBaseline){stopVoice();index++;variablePhase=0;render()}
+   if(saved&&items.length>=saveBaseline){savedCommand=true;stopVoice();index++;variablePhase=0;render()}
    else{byId('gtiRepeatTrainingText').textContent='Кнопка пока не сохранена. Проверь название и шаблон, затем попробуй ещё раз.';byId('gtiRepeatTrainingHint').textContent='Если поле пустое, приложение покажет подсказку. Данные не удаляются.'}
   },180);
  },true);

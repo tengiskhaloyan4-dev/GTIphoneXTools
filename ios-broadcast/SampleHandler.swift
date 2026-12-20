@@ -443,9 +443,10 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 continue
             }
             let identity = reportIdentity(id: id, nickname: nickname)
-            guard !handled.contains(where: {
-                ($0["identity"] as? String) == identity || ($0["hash"] as? String) == hash
-            }), knownHashes.insert(hash).inserted else { continue }
+            // A handled fingerprint suppresses only this exact report.
+            // Suppressing by player identity would hide every later report from that player.
+            guard !handled.contains(where: { ($0["hash"] as? String) == hash }),
+                  knownHashes.insert(hash).inserted else { continue }
             var item = report
             item["status"] = "unanswered"
             queue.append(item)

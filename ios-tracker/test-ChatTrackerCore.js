@@ -2,40 +2,21 @@
 const assert = require("node:assert/strict");
 const core = require("./ChatTrackerCore");
 
-const parsed = core.parseReportText("[🟢 вы не ответили на репорт] : [Ivan_Ivanov] [523] : [Помогите!]");
-assert.deepEqual(parsed, { nickname: "Ivan_Ivanov", id: "523", text: "Помогите!" });
-assert.deepEqual(
-  core.parseReportText("Player_Two[524] : Жалоба: застрял в текстурах"),
-  { nickname: "Player_Two", id: "524", text: "Жалоба: застрял в текстурах" },
-  "a configured report keyword on the report line must be accepted"
-);
-assert.deepEqual(
-  core.parseReportText("Player_Two[525] : /report помогите"),
-  { nickname: "Player_Two", id: "525", text: "/report помогите" }
-);
-assert.deepEqual(
-  core.parseReportTexts("Ivan_Ivanov[255]: репорт: Помогите\nPlayer-03[257]: жалоба: Застрял\nXy.z[258]: /report: !"),
-  [
-    { nickname: "Ivan_Ivanov", id: "255", text: "репорт: Помогите" },
-    { nickname: "Player-03", id: "257", text: "жалоба: Застрял" },
-    { nickname: "Xy.z", id: "258", text: "/report: !" }
-  ],
-  "only report lines with explicit marker keywords are accepted"
-);
-assert.equal(core.parseReportText("Maks_Tita[142] : помогите"), null,
-  "ordinary Nick [ID]: text must not be classified as a report");
+const parsed = core.parseReportText("[18:28:04] Ivan_Ivanov[523] Здравствуйте! Помогите, пожалуйста.");
+assert.deepEqual(parsed, {
+  time: "18:28:04", nickname: "Ivan_Ivanov", id: "523",
+  text: "Здравствуйте! Помогите, пожалуйста."
+}, "the game's timestamp + red nickname/ID + yellow text structure is parsed");
+assert.equal(core.parseReportText("[18:28] Player_Two[524] Обычное сообщение без репорта"), null,
+  "ordinary chat without the required color evidence is not authorized by the live OCR path");
+assert.equal(core.parseReportText("[18:28:04] Player_Two[525]"), null,
+  "a report line without body text is rejected");
+assert.equal(core.parseReportText("Player_Two[526]: обычная реплика"), null,
+  "colon-based generic chat is rejected");
+assert.equal(core.parseReportText("[18:28:04] Fake_Player[0] тест"), null,
+  "zero player IDs are rejected");
 assert.equal(core.parseReportText("репорт 523: помогите"), null,
-  "a report keyword without a player identity must not create a report");
-assert.equal(core.parseReportText("Fake_Player[0] : тестовый репорт"), null,
-  "zero player IDs must be rejected even when a report keyword is present");
-assert.equal(core.parseReportText("репорт\nPlayer_Two[524] : обычное сообщение"), null,
-  "a marker on another OCR line must not authorize an ordinary chat line");
-assert.equal(core.parseReportText("обычный текст без ID\nPlayer_Two[524] : Застрял в текстурах"), null,
-  "an unrelated OCR line must not authorize a normal chat line");
-assert.equal(core.parseReportText("Ivan_Ivanov[512]\nПомогите, я застрял!"), null,
-  "split generic chat headers must not be treated as reports");
-assert.equal(core.parseReportText("Ivan_Ivanov[512] : …"), null,
-  "a short generic chat line without a report marker must be rejected");
+  "a keyword without the game line structure is rejected");
 
 assert.equal(core.enqueueReport([], { id: "0", nickname: "Fake_Player", text: "тест" }).added, false,
   "zero player IDs must never enter the unanswered queue");

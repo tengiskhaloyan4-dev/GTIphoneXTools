@@ -3,6 +3,26 @@ const assert = require("node:assert/strict");
 const core = require("./ChatTrackerCore");
 
 
+
+const punishmentNoRed = core.classifyGetInfoPunishment({ reportId: "625", responseId: "625", redFraction: 0.001, redText: "", confidence: 0.99 });
+assert.equal(punishmentNoRed.status, "none", "absence of red text means no punishment");
+assert.equal(core.buildGetInfoAnswerCommand("625", punishmentNoRed), "/ans 625 Приветствую, наказаний у вас нет");
+const punishmentRed = core.classifyGetInfoPunishment({ reportId: "625", responseId: "625", redFraction: 0.22, redText: "Jail 30 minutes", confidence: 0.91 });
+assert.equal(punishmentRed.status, "punishment", "recognized red text is the punishment value");
+assert.equal(core.buildGetInfoAnswerCommand("625", punishmentRed), "/ans 625 Приветствую, у вас Jail 30 minutes");
+const punishmentRedRussian = core.classifyGetInfoPunishment({ reportId: "626", responseId: "626", redDetected: true, redText: "Мут 60 минут", confidence: 0.8 });
+assert.equal(core.buildGetInfoAnswerCommand("626", punishmentRedRussian), "/ans 626 Приветствую, у вас Мут 60 минут");
+const punishmentUnreadable = core.classifyGetInfoPunishment({ reportId: "627", responseId: "627", redDetected: true, redText: "", confidence: 0.1 });
+assert.equal(punishmentUnreadable.status, "manual", "detected red pixels with unreadable text require manual completion");
+assert.equal(core.buildGetInfoAnswerCommand("627", punishmentUnreadable), "/ans 627 Приветствую, у вас ");
+const punishmentBelowThreshold = core.classifyGetInfoPunishment({ reportId: "628", responseId: "628", redFraction: 0.049, redText: "Jail", confidence: 0.99 }, { minimumRedFraction: 0.05 });
+assert.equal(punishmentBelowThreshold.status, "none", "red fraction below configured threshold is treated as no red region");
+const punishmentWrongID = core.classifyGetInfoPunishment({ reportId: "629", responseId: "630", redDetected: true, redText: "Ban", confidence: 0.99 });
+assert.equal(punishmentWrongID.status, "unmatched", "a /getinfo response for another player ID must never be used");
+assert.equal(core.buildGetInfoAnswerCommand("629", punishmentWrongID), "/ans 629 Приветствую, у вас ");
+const punishmentLowConfidence = core.classifyGetInfoPunishment({ reportId: "631", responseId: "631", redDetected: true, redText: "Jail", confidence: 0.3 }, { confidenceThreshold: 0.5 });
+assert.equal(punishmentLowConfidence.status, "manual", "low-confidence red OCR falls back to manual completion");
+
 const adminCases = [
   ["<ADM> (1) Ivan_Ivanov[425]: /jail 26 30 DM", "Выдать наказание по форме админа", "/jail 26 30 DM | I.Ivanov"],
   ["<ADM> (2) Ivan_Ivanov[425]: /mute 26 60 Flood", "Выдать наказание по форме админа", "/mute 26 60 Flood | I.Ivanov"],

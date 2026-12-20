@@ -543,6 +543,9 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
                 "keyboardContainerAvailable": false,
                 "keyboardLastReadStatus": "",
                 "keyboardCommandsCount": 0,
+                "keyboardBuildLastStage": "",
+                "keyboardBuildDiagnosticAt": 0,
+                "keyboardBuildDiagnosticTrail": [],
                 "adminLevel": 0,
                 "commandsCount": 0
             ])
@@ -567,6 +570,9 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             "keyboardContainerAvailable": defaults.bool(forKey: "keyboardContainerAvailable"),
             "keyboardLastReadStatus": defaults.string(forKey: "keyboardLastReadStatus") ?? "",
             "keyboardCommandsCount": defaults.integer(forKey: "keyboardCommandsCount"),
+            "keyboardBuildLastStage": defaults.string(forKey: "keyboardBuildLastStage") ?? "",
+            "keyboardBuildDiagnosticAt": defaults.double(forKey: "keyboardBuildDiagnosticAt"),
+            "keyboardBuildDiagnosticTrail": defaults.array(forKey: "keyboardBuildDiagnosticTrail") as? [String] ?? [],
             "adminLevel": defaults.integer(forKey: "adminLevel"),
             "commandsCount": count
         ])

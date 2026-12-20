@@ -141,4 +141,56 @@ assert.deepEqual(
 if (previousTZ === undefined) delete process.env.TZ;
 else process.env.TZ = previousTZ;
 
+
+const punishmentQuestions = [
+  "Ivan_Ivanov[625]: есть ли у меня наказание?",
+  "какое у меня наказание сейчас?",
+  "у меня есть мут?",
+  "у меня джайл или бан?",
+  "за что я в тюрьме?",
+  "сколько мне ещё сидеть?",
+  "почему я в мьюте?",
+  "есть ли на мне наказание?",
+  "когда меня размутят?",
+  "бан у меня ещё действует?"
+];
+for (const question of punishmentQuestions) assert.equal(core.isPunishmentQuestion(question), true, "punishment question detected: " + question);
+const ordinaryMessages = [
+  "Привет, как дела?",
+  "Помогите, я застрял на крыше.",
+  "Можно телепортироваться к вам?",
+  "Я оплатил донат, проверьте.",
+  "Когда будет рестарт сервера?",
+  "Почему не работает магазин?",
+  "У меня пропала машина.",
+  "Сколько стоит VIP?",
+  "Дайте пожалуйста ответ по жалобе.",
+  "Я сейчас выйду из игры."
+];
+for (const message of ordinaryMessages) assert.equal(core.isPunishmentQuestion(message), false, "ordinary message ignored: " + message);
+const infoSample = "Player ID: 625\nPunishment: jail\nDuration: 30 minutes";
+assert.deepEqual(core.parsePunishmentInfo(infoSample, "625"), {
+  playerId: "625", hasPunishment: true, punishment: "jail", duration: "30 minutes"
+});
+assert.equal(core.parsePunishmentInfo("Player ID: 626\nPunishment: mute\nDuration: 10 minutes", "625"), null,
+  "info for another player must never be attached");
+assert.deepEqual(core.parsePunishmentInfo("ID: 625\nNo punishments", "625"), {
+  playerId: "625", hasPunishment: false, punishment: "", duration: ""
+});
+assert.equal(core.parsePunishmentInfo("Player ID: 625\nPunishment: jail", "625"), null,
+  "missing duration is not guessed");
+let lookup = core.createPunishmentLookupState({ id: "625", nickname: "Ivan_Ivanov", text: "есть ли у меня наказание?" });
+let pressed = core.pressPunishmentLookup(lookup);
+assert.equal(pressed.insert, "/getinfo 625", "step 1 inserts getinfo");
+lookup = pressed.state;
+pressed = core.pressPunishmentLookup(lookup);
+assert.equal(pressed.insert, "", "step 2 without /getinfo result inserts nothing");
+assert.equal(pressed.label, "Жду ответ /getinfo");
+lookup = core.applyPunishmentInfo(lookup, core.parsePunishmentInfo(infoSample, "625"));
+pressed = core.pressPunishmentLookup(lookup);
+assert.equal(pressed.insert, "/ans 625 Приветствую, у вас jail на 30 minutes", "step 2 inserts only verified punishment answer");
+let noPunishment = core.createPunishmentLookupState({ id: "625", nickname: "Ivan_Ivanov", text: "есть ли наказание?" });
+noPunishment = core.applyPunishmentInfo({ ...noPunishment, stage: "waiting" }, core.parsePunishmentInfo("ID: 625\nNo punishments", "625"));
+assert.equal(core.pressPunishmentLookup(noPunishment).insert, "/ans 625 Приветствую, наказаний у вас нет");
+
 console.log("Chat Tracker core tests passed.");

@@ -297,7 +297,7 @@ function buildGetInfoAnswerCommand(id, result) {
   if (!/^\d{1,12}$/.test(safeID) || Number(safeID) <= 0) return "";
   if (result?.status === "none") return `/ans ${safeID} Приветствую, наказаний у вас нет`;
   if (result?.status === "punishment" && String(result.punishment || "").trim()) {
-    return `/ans ${safeID} Приветствую, у вас ${String(result.punishment).replace(/\\s+/g, " ").trim()}`;
+    return `/ans ${safeID} Приветствую, у вас ${String(result.punishment).replace(/\s+/g, " ").trim()}`;
   }
   if (result?.status === "manual") return `/ans ${safeID} Приветствую, у вас `;
   return "";

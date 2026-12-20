@@ -269,7 +269,11 @@ final class KeyboardViewController: UIInputViewController {
         // The native ReplayKit queue is the source of truth. Derive the
         // oldest unanswered report here so the keyboard doesn't depend on
         // the app screen's slower WebView refresh cycle.
-        if let queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] {
+        // Once the native queue key exists, it is authoritative even when empty.
+        // Falling back to trackerReport after every item was dismissed resurrected
+        // the stale report that the administrator had just rejected/skipped.
+        if defaults.object(forKey: "gtiTrackerNativeQueue") != nil {
+            let queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
             let pending = queue
                 .filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }
                 .sorted {
@@ -283,11 +287,10 @@ final class KeyboardViewController: UIInputViewController {
                let json = String(data: data, encoding: .utf8) {
                 return json
             }
-            // The app may already have mirrored the active report while the
-            // native queue is temporarily empty or has not been hydrated yet.
-            // Do not let an empty-but-present queue mask that shared payload.
+            return ""
         }
 
+        // Legacy fallback is used only before the native queue has been created.
         let active = defaults.string(forKey: "gtiTrackerActiveReport") ?? ""
         if !active.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return active

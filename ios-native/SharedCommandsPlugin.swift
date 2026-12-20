@@ -2,7 +2,6 @@ import Foundation
 import UIKit
 import Capacitor
 import UserNotifications
-import CryptoKit
 
 @objc(SharedCommandsPlugin)
 public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -67,8 +66,6 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setTrackerEnabled", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setVideoRecordingEnabled", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getSyncStatus", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "downloadUpdate", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "shareUpdate", returnType: CAPPluginReturnPromise)
     ]
 
     @objc func saveTrackerReport(_ call: CAPPluginCall) {
@@ -260,52 +257,6 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             "events": events,
             "queue": defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
         ])
-    }
-
-    // In-app update: download the IPA natively (WKWebView fetch is blocked by CORS on
-    // GitHub release redirects), verify SHA-256, keep the file for the share sheet.
-    private var updateFileURL: URL { FileManager.default.temporaryDirectory.appendingPathComponent("GTIphoneXTools-update.ipa") }
-
-    @objc func downloadUpdate(_ call: CAPPluginCall) {
-        guard let urlString = call.getString("url"), let url = URL(string: urlString), url.scheme == "https",
-              let expected = call.getString("sha256")?.lowercased(), expected.count == 64 else {
-            call.reject("Некорректные данные обновления")
-            return
-        }
-        let target = updateFileURL
-        URLSession.shared.downloadTask(with: url) { location, response, error in
-            if let error = error { call.reject("Загрузка не удалась: \(error.localizedDescription)"); return }
-            if let http = response as? HTTPURLResponse, http.statusCode != 200 { call.reject("Сервер ответил \(http.statusCode)"); return }
-            guard let location = location, let handle = try? FileHandle(forReadingFrom: location) else { call.reject("Файл не получен"); return }
-            var hasher = SHA256()
-            var size = 0
-            while autoreleasepool(invoking: {
-                let chunk = handle.readData(ofLength: 1 << 20)
-                if chunk.isEmpty { return false }
-                hasher.update(data: chunk); size += chunk.count
-                return true
-            }) {}
-            try? handle.close()
-            let actual = hasher.finalize().map { String(format: "%02x", $0) }.joined()
-            guard actual == expected else { call.reject("SHA-256 не совпадает — файл не передан"); return }
-            try? FileManager.default.removeItem(at: target)
-            do { try FileManager.default.moveItem(at: location, to: target) } catch { call.reject("Не удалось сохранить файл"); return }
-            call.resolve(["verified": true, "size": size])
-        }.resume()
-    }
-
-    @objc func shareUpdate(_ call: CAPPluginCall) {
-        let fileURL = updateFileURL
-        guard FileManager.default.fileExists(atPath: fileURL.path) else { call.reject("Проверенный файл не найден"); return }
-        DispatchQueue.main.async { [weak self] in
-            guard let presenter = self?.bridge?.viewController else { call.reject("Не удалось открыть меню"); return }
-            let activity = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
-            if let popover = activity.popoverPresentationController {
-                popover.sourceView = presenter.view
-                popover.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
-            }
-            presenter.present(activity, animated: true) { call.resolve(["presented": true]) }
-        }
     }
 
     @objc func shareRecording(_ call: CAPPluginCall) {

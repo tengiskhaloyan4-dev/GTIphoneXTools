@@ -3165,7 +3165,7 @@ body.keyboard-open #gtiWinterFrame{display:none}
  const ctx=canvas.getContext('2d');if(!ctx)return;
  let w=0,h=0,dpr=1,flakes=[],sparks=[],rockets=[],lastLaunch=0,lastTime=0;
  function resize(){dpr=Math.min(devicePixelRatio||1,1.7);w=innerWidth;h=innerHeight;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);canvas.style.width=w+'px';canvas.style.height=h+'px';ctx.setTransform(dpr,0,0,dpr,0,0);flakes=Array.from({length:Math.min(85,Math.round(w*h/8500))},()=>({x:Math.random()*w,y:Math.random()*h,r:1+Math.random()*2.2,v:.45+Math.random()*1.25,drift:(Math.random()-.5)*.65,phase:Math.random()*6.28,alpha:.35+Math.random()*.55}))}
- function burst(x,y,color){for(let i=0,n=42+Math.floor(Math.random()*22);i<n;i++){const a=Math.PI*2*i/n, speed:1.1+Math.random()*3.2;sparks.push({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,life:45+Math.random()*24,max:70,color,r:1+Math.random()*1.8})}}
+ function burst(x,y,color){for(let i=0,n=42+Math.floor(Math.random()*22);i<n;i++){const a=Math.PI*2*i/n, speed=1.1+Math.random()*3.2;sparks.push({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,life:45+Math.random()*24,max:70,color,r:1+Math.random()*1.8})}}
  function tick(now){const dt=Math.min(2,(now-lastTime)/16.67||1);lastTime=now;ctx.clearRect(0,0,w,h);
   for(const f of flakes){f.y+=f.v*dt;f.x+=f.drift*dt+Math.sin(now/1200+f.phase)*.18;if(f.y>h+5){f.y=-5;f.x=Math.random()*w}if(f.x>w+5)f.x=-5;if(f.x< -5)f.x=w+5;ctx.globalAlpha=f.alpha;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,Math.PI*2);ctx.fill()}
   ctx.globalAlpha=1;

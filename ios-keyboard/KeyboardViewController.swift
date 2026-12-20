@@ -39,7 +39,7 @@ final class KeyboardViewController: UIInputViewController {
     private let categoryTabs: [(String, String)] = [
         ("Обычный", "commands"),
         ("Admin", "admin"),
-        ("🔨 Наказания", "punishment"),
+        ("Наказания", "punishment"),
         ("Fam-War", "famwar"),
         ("Teleport", "teleport"),
         ("Трекер", "tracker")
@@ -63,7 +63,7 @@ final class KeyboardViewController: UIInputViewController {
     private var pendingSpectateID: String?
     private var keyboardHeight: CGFloat = 296
     // Space reserved below the typing row for iOS-owned globe/dictation controls.
-    // Tune between 0 and 50 pt after checking the actual device layout.
+    // Keep this small (0–8 pt) unless device testing shows overlap with iOS controls.
     private let bottomSystemInset: CGFloat = 6
     private var adminLevel: Int = 1
     private var keyboardHeightConstraint: NSLayoutConstraint?
@@ -162,7 +162,6 @@ final class KeyboardViewController: UIInputViewController {
                 self.sharedSettingsQueue.async { [weak self] in
                     guard let self else { return }
                     let commands = defaults.string(forKey: "commands") ?? ""
-                    let height = defaults.integer(forKey: "keyboardHeight")
                     let storedLevel = defaults.integer(forKey: "adminLevel")
                     let normalizedLevel = min(max(storedLevel == 0 ? 1 : storedLevel, 1), 5)
                     let decodedCommands = commands.data(using: .utf8).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: [[String: Any]]] }

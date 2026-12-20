@@ -3306,6 +3306,7 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
   Object.assign(bottom.style,{top:Math.min(h,r.bottom+pad)+'px',height:Math.max(0,h-r.bottom-pad)+'px'});
   shade.hidden=false;
  }
+ function repeatHint(message){if(reminderTimer)clearTimeout(reminderTimer);reminderTimer=setTimeout(()=>{if(active)byId('gtiRepeatTrainingHint').textContent=message},18000)}
  function setVarPhase(phase){
   variablePhase=phase;
   byId('gtiRepeatTrainingVarId').classList.toggle('active',phase===0);
@@ -3353,18 +3354,18 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
   if(step.variables&&variablePhase===1){setVarPhase(2);playVoice({voiceId:98,text:byId('gtiRepeatTrainingText').textContent});return}
   if(step.id==='name'&&!document.querySelector('#commandModalContent input')?.value.trim()){
    byId('gtiRepeatTrainingHint').textContent='Название пустое. Введи название кнопки — я продолжу автоматически.';
-   playVoice({voiceId:100,advanceOnEnd:false});return;
+   playVoice({voiceId:100,advanceOnEnd:false});repeatHint('Я всё ещё жду название кнопки. Заполни поле выше, и обучение продолжится.');return;
   }
   if(step.id==='template'){
    const value=document.querySelector('#commandModalContent textarea')?.value.trim()||'';
    if(!value||!value.includes('{id}')||!value.includes('{time}')){
     byId('gtiRepeatTrainingHint').textContent='Проверь шаблон: в нём должны быть {id} и {time}. Я подожду, пока ты исправишь поле.';
-    playVoice({voiceId:100,advanceOnEnd:false});return;
+    playVoice({voiceId:100,advanceOnEnd:false});repeatHint('Я всё ещё жду корректный шаблон. Проверь, что в нём есть {id} и {time}.');return;
    }
   }
-  if(step.waitForSave&&!savedCommand){byId('gtiRepeatTrainingHint').textContent='Нажми «Сохранить кнопку». Я проверю её в списке и App Group.';return}
+  if(step.waitForSave&&!savedCommand){byId('gtiRepeatTrainingHint').textContent='Нажми «Сохранить кнопку». Я проверю её в списке и App Group.';repeatHint('Когда будешь готов, нажми «Сохранить кнопку». Я жду подтверждения App Group.');return}
   if(step.waitForTracker&&!document.getElementById('chatTrackerSwitch')?.classList.contains('on')){
-   byId('gtiRepeatTrainingHint').textContent='Включи Chat Tracker переключателем выше. Я продолжу после реального включения.';
+   byId('gtiRepeatTrainingHint').textContent='Включи Chat Tracker переключателем выше. Я продолжу после реального включения.';repeatHint('Если хочешь продолжить обучение, включи Chat Tracker. Я пока подожду.');
    if(!watchTimer)watchTimer=setInterval(()=>{if(active&&steps[index]?.id==='tracker'&&document.getElementById('chatTrackerSwitch')?.classList.contains('on')){clearInterval(watchTimer);watchTimer=null;index++;render()}},500);
    return;
   }
@@ -3428,14 +3429,19 @@ body.gti-training-practice #commandModal .command-modal{max-height:48vh;overflow
   const template=document.querySelector('#commandModalContent textarea')?.value.trim()||'';
   if(!name||!template)byId('gtiRepeatTrainingHint').textContent='Название и шаблон не должны быть пустыми.';
  },true);
- window.addEventListener('gti-command-save-result',event=>{
-  if(!active||steps[index]?.id!=='save'||event.detail?.synced!==true)return;
+ window.addEventListener('gti-command-save-result',async event=>{
+  if(!active||steps[index]?.id!=='save')return;
   const items=window.getCustomCommands?.('commands')||[];
   const item=items.find(x=>String(x.id)===String(event.detail?.id)&&x.name===event.detail?.name&&x.template===event.detail?.template);
   if(!item)return;
+  let synced=event.detail?.synced===true;
+  if(!synced&&typeof window.syncKeyboardCommands==='function')synced=await window.syncKeyboardCommands().catch(()=>false);
+  if(!active||steps[index]?.id!=='save')return;
+  if(!synced){byId('gtiRepeatTrainingHint').textContent='Команда сохранена локально, но App Group ещё не подтвердила запись. Повторяю проверку.';setTimeout(()=>{if(active&&steps[index]?.id==='save')window.dispatchEvent(new CustomEvent('gti-command-save-result',{detail:{...event.detail,synced:false}}))},3000);return}
   savedCommand=true;byId('gtiRepeatTrainingTitle').textContent='Кнопка сохранена';
   byId('gtiRepeatTrainingText').textContent='Отлично, кнопка сохранена и запись в App Group подтверждена.';
   byId('gtiRepeatTrainingHint').textContent='';
+  if(reminderTimer)clearTimeout(reminderTimer);
   setTimeout(()=>{if(active&&steps[index]?.id==='save')next()},1800);
  });
  window.addEventListener('pagehide',()=>{

@@ -1279,28 +1279,13 @@ final class KeyboardViewController: UIInputViewController {
         // The Ordinary tab is a clean typing layout: only the standard
         // letter/number keys remain, with no custom fields or command buttons.
         if selectedCategory != "commands" && !smartMode {
-        // Render saved commands in a three-column grid on categories with custom buttons.
-        // The vertical scroll view keeps every button reachable when a category
-        // contains more than the two visible rows.
-        let commandsScroll = UIScrollView()
-        commandsScroll.showsVerticalScrollIndicator = true
-        commandsScroll.showsHorizontalScrollIndicator = false
-        commandsScroll.alwaysBounceVertical = true
-        commandsScroll.heightAnchor.constraint(equalTo: bodyScroll.frameLayoutGuide.heightAnchor).isActive = true
-
+        // The outer bodyScroll already provides vertical scrolling. Keep the
+        // command grid directly in its content stack to avoid nested scroll views
+        // with competing fixed-height constraints during category changes.
         let commandsGrid = UIStackView()
         commandsGrid.axis = .vertical
         commandsGrid.spacing = 5
         commandsGrid.translatesAutoresizingMaskIntoConstraints = false
-        commandsScroll.addSubview(commandsGrid)
-
-        NSLayoutConstraint.activate([
-            commandsGrid.leadingAnchor.constraint(equalTo: commandsScroll.contentLayoutGuide.leadingAnchor),
-            commandsGrid.trailingAnchor.constraint(equalTo: commandsScroll.contentLayoutGuide.trailingAnchor),
-            commandsGrid.topAnchor.constraint(equalTo: commandsScroll.contentLayoutGuide.topAnchor),
-            commandsGrid.bottomAnchor.constraint(equalTo: commandsScroll.contentLayoutGuide.bottomAnchor),
-            commandsGrid.widthAnchor.constraint(equalTo: commandsScroll.frameLayoutGuide.widthAnchor)
-        ])
 
         var commandRow: UIStackView?
         var commandCount = 0
@@ -1369,7 +1354,7 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
 
-        stack.addArrangedSubview(commandsScroll)
+        stack.addArrangedSubview(commandsGrid)
         }
 
 

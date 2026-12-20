@@ -6,7 +6,7 @@
   const STORE = "gtiTrackerRuntimeV1";
   const DEFAULTS = {
     enabled:false, paused:false, sensitivity:"high", adminNick:"",
-    sound:true, startedAt:0, elapsedMs:0, queue:[], daily:null, history:[],
+    sound:true, diagnosticsMode:false, colorDiagnostics:[], startedAt:0, elapsedMs:0, queue:[], daily:null, history:[],
     lastEventId:"", lastAllDoneAt:0, lastCheckAt:0, nativeStatus:"waiting", connectionIssue:false, issueAcknowledged:false, hadBroadcast:false, lastWarningAt:0
   };
   let state = load();
@@ -248,6 +248,7 @@
     try {
       const d=await p.getBroadcastStatus();
       state.nativeStatus=String(d?.status||"waiting");
+      state.colorDiagnostics=Array.isArray(d?.colorDiagnostics)?d.colorDiagnostics.slice(-20):state.colorDiagnostics;
       const fresh=Number(d.lastFrameAt)>0 && (Date.now()/1000-Number(d.lastFrameAt))<12;
       const ok=d.status==="broadcasting" && d.trackerEnabled===true && fresh && Number(d.frameCount)>0 && !d.lastError;
       if(state.enabled&&!state.paused&&state.hadBroadcast&&!ok&&!["waiting","paused"].includes(d.status)&&!state.connectionIssue){state.connectionIssue=true;state.issueAcknowledged=false;}
@@ -358,8 +359,11 @@
       '<label>Чувствительность распознавания<select id="gtiTrackerSensitivity"><option value="normal">Обычная</option><option value="high">Высокая</option><option value="maximum">Максимальная</option></select></label>'+
       '<label>Игровой ник администратора<input id="gtiTrackerAdminNick" value="'+esc(state.adminNick)+'" placeholder="Например, Admin_Name"></label>'+
       '<label class="gti-tracker-sound"><input type="checkbox" id="gtiTrackerSound" '+(state.sound?"checked":"")+'> Звуковой сигнал при новом репорте</label>';
+    root.innerHTML += '<label class="gti-tracker-sound"><input type="checkbox" id="gtiTrackerDiagnosticsEnabled" '+(state.diagnosticsMode?"checked":"")+'> Режим диагностики цвета</label>'+
+      (state.diagnosticsMode?'<div class="gti-tracker-error"><b>Последние отклонения OCR</b><span>'+state.colorDiagnostics.slice(-10).map(esc).join("<br>")+'</span></div>':'');
     renderProfileStats();
     root.querySelector("#gtiTrackerSensitivity").value=state.sensitivity;
+    root.querySelector("#gtiTrackerDiagnosticsEnabled").addEventListener("change",e=>{state.diagnosticsMode=e.target.checked;save();renderAll();});
     root.querySelectorAll("[data-action]").forEach(btn=>btn.addEventListener("click",async()=>{
       const a=btn.dataset.action;
       if(a==="start")await start();

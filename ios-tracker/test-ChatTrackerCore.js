@@ -24,6 +24,12 @@ assert.deepEqual(
 );
 assert.equal(core.parseReportText("Maks_Tita[142] : помогите"), null,
   "ordinary Nick [ID]: text must not be classified as a report");
+assert.equal(core.parseReportText("репорт 523: помогите"), null,
+  "a report keyword without a player identity must not create a report");
+assert.equal(core.parseReportText("Fake_Player[0] : тестовый репорт"), null,
+  "zero player IDs must be rejected even when a report keyword is present");
+assert.equal(core.parseReportText("репорт\nPlayer_Two[524] : обычное сообщение"), null,
+  "a marker on another OCR line must not authorize an ordinary chat line");
 assert.equal(core.parseReportText("обычный текст без ID\nPlayer_Two[524] : Застрял в текстурах"), null,
   "an unrelated OCR line must not authorize a normal chat line");
 assert.equal(core.parseReportText("Ivan_Ivanov[512]\nПомогите, я застрял!"), null,

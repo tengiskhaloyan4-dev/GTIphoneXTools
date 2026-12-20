@@ -263,10 +263,11 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         let lastVideoFrameAt = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
         let lastFrameAt = defaults.double(forKey: "gtiBroadcastLastFrameAt")
         let now = Date().timeIntervalSince1970
-        // Keep the general broadcast status tied to the video heartbeat.
-        let frameIsFresh = lastVideoFrameAt > 0 && now - lastVideoFrameAt < 8
+        let videoHeartbeatFresh = lastVideoFrameAt > 0 && now - lastVideoFrameAt < 8
         let trackerHeartbeatFresh = lastFrameAt > 0 && now - lastFrameAt < 8
-        let effectiveStatus = storedStatus == "broadcasting" && !frameIsFresh ? "stale" : storedStatus
+        let trackerHeartbeatRequired = defaults.bool(forKey: "gtiTrackerEnabled")
+        let liveHeartbeatFresh = trackerHeartbeatRequired ? trackerHeartbeatFresh : (defaults.bool(forKey: "gtiVideoRecordingEnabled") && videoHeartbeatFresh)
+        let effectiveStatus = storedStatus == "broadcasting" && !liveHeartbeatFresh ? "stale" : storedStatus
         call.resolve([
             "available": true,
             "status": effectiveStatus,

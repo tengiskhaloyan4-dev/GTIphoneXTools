@@ -46,6 +46,14 @@ final class SampleHandler: RPBroadcastSampleHandler {
         return UserDefaults(suiteName: appGroupIdentifier)
     }
 
+    private func clearTrackerReportPayload(_ defaults: UserDefaults) {
+        defaults.set("", forKey: "trackerReport")
+        defaults.set("", forKey: "lastTrackerReport")
+        defaults.set("", forKey: "gtiTrackerActiveReport")
+        defaults.set([], forKey: "gtiTrackerNativeQueue")
+        defaults.set(Date().timeIntervalSince1970, forKey: "gtiTrackerActiveReportUpdatedAt")
+    }
+
     override func broadcastStarted(withSetupInfo setupInfo: [String : NSObject]?) {
         lastOCRAt = 0
         lastRecognizedText = ""
@@ -68,9 +76,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
         // This prevents a stale unanswered report from a previous session appearing
         // immediately when the keyboard extension starts reading the App Group.
         if defaults.bool(forKey: "gtiTrackerEnabled") {
-            defaults.set([], forKey: "gtiTrackerNativeQueue")
-            defaults.set("", forKey: "gtiTrackerActiveReport")
-            defaults.set("", forKey: "trackerReport")
+            clearTrackerReportPayload(defaults)
+            // Preserve trackerStartedAt: it is the boundary for this enabled session.
+            defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
         }
         let existingQueue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
         let pendingQueue = existingQueue
@@ -108,8 +116,11 @@ final class SampleHandler: RPBroadcastSampleHandler {
         guard let defaults = sharedDefaults() else { return }
         defaults.set("stopped", forKey: "gtiBroadcastStatus")
         defaults.set(false, forKey: "gtiTrackerEnabled")
+        defaults.set(0.0, forKey: "trackerStartedAt")
         defaults.set(false, forKey: "gtiVideoRecordingEnabled")
         defaults.set(Date().timeIntervalSince1970, forKey: "gtiBroadcastStoppedAt")
+        clearTrackerReportPayload(defaults)
+        defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
         defaults.synchronize()
         finishVideoRecording(defaults: defaults)
     }
@@ -303,6 +314,20 @@ final class SampleHandler: RPBroadcastSampleHandler {
             return (line, lineConfidences[index])
         }
         let combined = lineEntries.map { $0.text }.joined(separator: " ")
+        let reportKeywords = defaults.stringArray(forKey: "gtiTrackerReportPatterns")?
+            .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            ?? ["репорт", "жалоба", "/report"]
+        func containsReportMarker(_ value: String) -> Bool {
+            let normalized = value.precomposedStringWithCompatibilityMapping
+                .lowercased(with: Locale(identifier: "ru_RU"))
+                .replacingOccurrences(of: "ё", with: "е")
+            return reportKeywords.contains { keyword in
+                let normalizedKeyword = keyword.precomposedStringWithCompatibilityMapping
+                    .lowercased(with: Locale(identifier: "ru_RU"))
+                    .replacingOccurrences(of: "ё", with: "е")
+                return !normalizedKeyword.isEmpty && normalized.contains(normalizedKeyword)
+            }
+        }
         let noActiveReport = try? NSRegularExpression(
             pattern: "нет\\s+активн(?:ых|ый|ого)\\s+репорт",
             options: [.caseInsensitive]
@@ -340,7 +365,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             let line = entry.text
             let range = NSRange(line.startIndex..<line.endIndex, in: line)
             let match = legacyPattern?.firstMatch(in: line, range: range)
-                ?? reportLinePattern?.firstMatch(in: line, range: range)
+                ?? (containsReportMarker(line) ? reportLinePattern?.firstMatch(in: line, range: range) : nil)
             var nickname = ""
             var playerID = ""
             var body = ""
@@ -356,7 +381,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
                       lineEntries[index].confidence >= max(0.35, threshold * 0.75) {
                 let nextLine = lineEntries[index].text.trimmingCharacters(in: .whitespacesAndNewlines)
                 let nextRange = NSRange(nextLine.startIndex..<nextLine.endIndex, in: nextLine)
-                if !nextLine.isEmpty && headerOnlyPattern?.firstMatch(in: nextLine, range: nextRange) == nil,
+                if containsReportMarker(line) || containsReportMarker(nextLine),
+                   !nextLine.isEmpty && headerOnlyPattern?.firstMatch(in: nextLine, range: nextRange) == nil,
                    let nickRange = Range(header.range(at: 1), in: line),
                    let idRange = Range(header.range(at: 2), in: line) {
                     nickname = String(line[nickRange])
@@ -508,7 +534,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private func reportIdentity(id: String, nickname: String) -> String {
         func normalize(_ value: String) -> String {
             let compatible = value.precomposedStringWithCompatibilityMapping
-                .lowercased()
+                .lowercased(with: Locale(identifier: "ru_RU"))
                 .replacingOccurrences(of: "ё", with: "е")
             let pattern = "[^\\p{L}\\p{N}_]+"
             let cleaned = compatible.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
@@ -520,7 +546,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private func reportHash(id: String, nickname: String, text: String) -> String {
         func normalize(_ value: String) -> String {
             let compatible = value.precomposedStringWithCompatibilityMapping
-                .lowercased()
+                .lowercased(with: Locale(identifier: "ru_RU"))
                 .replacingOccurrences(of: "ё", with: "е")
             let pattern = "[^\\p{L}\\p{N}_]+"
             let cleaned = compatible.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)

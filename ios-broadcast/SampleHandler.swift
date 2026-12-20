@@ -627,6 +627,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private func detectPunishmentLookup(_ observations: [VNRecognizedTextObservation], defaults: UserDefaults, capturedAt: TimeInterval, pixelBuffer: CVPixelBuffer) {
         var queue = defaults.array(forKey: "gtiPunishmentLookupQueue") as? [[String: Any]] ?? []
         let questionPattern = #"^\s*(?:\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s+)?([\p{L}\p{N}_.-]{1,32})\[(\d{1,12})\]\s*[:：]\s*(.{3,500}?)\s*$"#
+        var changed = false
         if punishmentLookupBaselineReady, let regex = try? NSRegularExpression(pattern: questionPattern) {
             for observation in observations {
                 guard let candidate = observation.topCandidates(1).first else { continue }
@@ -655,13 +656,13 @@ final class SampleHandler: RPBroadcastSampleHandler {
                     let fingerprint = reportHash(id: id, nickname: nickname, text: bestBody)
                     guard !queue.contains(where: { ($0["fingerprint"] as? String) == fingerprint }) else { continue }
                     queue.append(["id": id, "nickname": nickname, "text": bestBody, "fingerprint": fingerprint, "stage": "step1", "createdAt": capturedAt, "punishment": "", "duration": ""])
+                    changed = true
                 } else {
                     punishmentQuestionStability[key] = (body, 1, capturedAt)
                 }
             }
         }
         let text = observations.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
-        var changed = false
         for index in queue.indices {
             let baselineOCR = queue[index]["requestBaselineOCR"] as? String ?? ""
             guard (queue[index]["stage"] as? String) == "waiting",

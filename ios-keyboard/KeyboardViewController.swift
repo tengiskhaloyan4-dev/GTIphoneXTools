@@ -547,8 +547,7 @@ final class KeyboardViewController: UIInputViewController {
             defaults.set(queue, forKey: "gtiTrackerNativeQueue")
             self.syncTrackerActiveReport(defaults, queue: queue)
             defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
-            defaults.synchronize()
-        }
+            defaults.synchronize()        }
     }
 
     private func trackerEventKey(_ report: [String: Any]) -> String {
@@ -1017,14 +1016,8 @@ final class KeyboardViewController: UIInputViewController {
             tabs.addArrangedSubview(button)
         }
 
-        let fixedControls = UIStackView()
-        fixedControls.axis = .vertical
-        fixedControls.spacing = 1
-        fixedControls.translatesAutoresizingMaskIntoConstraints = false
-        rootStack.addArrangedSubview(fixedControls)
-        keyboardFixedControlsStack = fixedControls
-        buildFixedKeyboardControls(in: fixedControls)
-
+        // Command buttons and category-specific content stay ABOVE the
+        // fixed typing keyboard. Only this upper command area scrolls.
         let bodyScroll = UIScrollView()
         bodyScroll.showsVerticalScrollIndicator = true
         bodyScroll.showsHorizontalScrollIndicator = false
@@ -1032,6 +1025,16 @@ final class KeyboardViewController: UIInputViewController {
         bodyScroll.delaysContentTouches = false
         bodyScroll.translatesAutoresizingMaskIntoConstraints = false
         rootStack.addArrangedSubview(bodyScroll)
+
+        // Typing keys (and ID/Time fields where applicable) are pinned
+        // below the scrollable command area, at the bottom of the keyboard.
+        let fixedControls = UIStackView()
+        fixedControls.axis = .vertical
+        fixedControls.spacing = 1
+        fixedControls.translatesAutoresizingMaskIntoConstraints = false
+        rootStack.addArrangedSubview(fixedControls)
+        keyboardFixedControlsStack = fixedControls
+        buildFixedKeyboardControls(in: fixedControls)
 
         let systemControlsClearance = UIView()
         systemControlsClearance.translatesAutoresizingMaskIntoConstraints = false
@@ -1097,8 +1100,7 @@ final class KeyboardViewController: UIInputViewController {
                 let button = makeKey(shown, special: ["⇧", "⌫"].contains(key)) { [weak self] in
                     self?.handle(key)
                 }
-                button.titleLabel?.font = .systemFont(ofSize: 11, weight: .semibold)
-                row.addArrangedSubview(button)
+                button.titleLabel?.font = .systemFont(ofSize: 11, weight: .semibold)                row.addArrangedSubview(button)
             }
             fixed.addArrangedSubview(row)
         }
@@ -1647,8 +1649,7 @@ final class KeyboardViewController: UIInputViewController {
         let anchors: [
             (
                 px: Double,
-                py: Double,
-                x: Double,
+                py: Double,                x: Double,
                 y: Double,
                 z: Double
             )

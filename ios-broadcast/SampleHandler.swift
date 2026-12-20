@@ -319,7 +319,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
 
     // Admin commands are parsed from every OCR frame independently of report color checks.
-    // The first non-empty frame after enabling Tracker is a baseline: existing chat lines
+    // The first 1.5 seconds after Tracker starts are a baseline: existing chat lines
     // are remembered but never exposed as fresh quick-action buttons.
     private func detectAdminActions(_ observations: [VNRecognizedTextObservation], defaults: UserDefaults, capturedAt: TimeInterval) {
         let lines = observations.compactMap { $0.topCandidates(1).first?.string }

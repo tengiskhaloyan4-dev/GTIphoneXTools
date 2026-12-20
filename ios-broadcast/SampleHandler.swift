@@ -20,6 +20,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var videoInput: AVAssetWriterInput?
     private var recordingURL: URL?
     private var recordingStartedAt: TimeInterval = 0
+    private var recordingFrameCount = 0
 
     // Resolve the same Team-ID-suffixed App Group used by the containing app.
     private var appGroupIdentifier: String {
@@ -64,6 +65,11 @@ final class SampleHandler: RPBroadcastSampleHandler {
         adminActionSeen = []
         frameCount = 0
         lastVideoFrameAt = 0
+        recordingFrameCount = 0
+        assetWriter = nil
+        videoInput = nil
+        recordingURL = nil
+        recordingStartedAt = 0
         guard let defaults = sharedDefaults() else { return }
         defaults.set("starting", forKey: "gtiBroadcastStatus")
         // Tracker and Video modes are selected explicitly before the broadcast.
@@ -154,8 +160,10 @@ final class SampleHandler: RPBroadcastSampleHandler {
             let filename = "GTI-\(formatter.string(from: Date()))-\(UUID().uuidString.prefix(8)).mp4"
             recordingURL = directory.appendingPathComponent(filename)
             recordingStartedAt = Date().timeIntervalSince1970
+            recordingFrameCount = 0
             assetWriter = nil
             videoInput = nil
+            defaults.set(0, forKey: "gtiRecordingFrameCount")
             defaults.set("starting", forKey: "gtiRecordingStatus")
             defaults.set("", forKey: "gtiRecordingLastError")
         } catch {
@@ -201,7 +209,14 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
         guard let input = videoInput, let writer = assetWriter,
               writer.status == .writing, input.isReadyForMoreMediaData else { return }
-        if !input.append(sampleBuffer) {
+        if input.append(sampleBuffer) {
+            recordingFrameCount += 1
+            defaults.set(recordingFrameCount, forKey: "gtiRecordingFrameCount")
+            defaults.set(Date().timeIntervalSince1970, forKey: "gtiRecordingLastFrameAt")
+            if recordingFrameCount == 1 || recordingFrameCount % 30 == 0 {
+                defaults.synchronize()
+            }
+        } else {
             recordRecordingError("Не удалось записать видеокадр: \(writer.error?.localizedDescription ?? "ошибка")")
         }
     }
@@ -221,8 +236,10 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
         input.markAsFinished()
         let startedAt = recordingStartedAt
+        let writtenFrames = recordingFrameCount
         writer.finishWriting { [weak self] in
             if writer.status == .completed,
+               writtenFrames > 0,
                let values = try? url.resourceValues(forKeys: [.fileSizeKey]),
                let fileSize = values.fileSize,
                fileSize > 0 {
@@ -232,13 +249,14 @@ final class SampleHandler: RPBroadcastSampleHandler {
                     "fileName": url.lastPathComponent,
                     "createdAt": startedAt,
                     "duration": max(0, Date().timeIntervalSince1970 - startedAt),
-                    "fileSize": fileSize
+                    "fileSize": fileSize,
+                    "frameCount": writtenFrames
                 ])
                 defaults.set(recordings.sorted { ($0["createdAt"] as? Double ?? 0) > ($1["createdAt"] as? Double ?? 0) }, forKey: "gtiScreenRecordings")
                 defaults.set("saved", forKey: "gtiRecordingStatus")
                 defaults.set("", forKey: "gtiRecordingLastError")
             } else {
-                let message = writer.error?.localizedDescription ?? "Видео не удалось завершить или файл пустой."
+                let message = writer.error?.localizedDescription ?? (writtenFrames == 0 ? "Запись не получила ни одного видеокадра." : "Видео не удалось завершить или файл пустой.")
                 defaults.set(message, forKey: "gtiRecordingLastError")
                 defaults.set("failed", forKey: "gtiRecordingStatus")
                 defaults.set(message, forKey: "gtiBroadcastLastError")
@@ -249,6 +267,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             self?.assetWriter = nil
             self?.videoInput = nil
             self?.recordingURL = nil
+            self?.recordingFrameCount = 0
         }
     }
 

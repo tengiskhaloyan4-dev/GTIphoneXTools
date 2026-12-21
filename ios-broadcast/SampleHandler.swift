@@ -20,6 +20,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var videoInput: AVAssetWriterInput?
     private var recordingURL: URL?
     private var recordingStartedAt: TimeInterval = 0
+    private var recordingFinishing = false
 
     // Resolve the same Team-ID-suffixed App Group used by the containing app.
     private var appGroupIdentifier: String {
@@ -60,10 +61,12 @@ final class SampleHandler: RPBroadcastSampleHandler {
     override func broadcastStarted(withSetupInfo setupInfo: [String : NSObject]?) {
         lastOCRAt = 0
         lastRecognizedText = ""
+        reportStability.removeAll(keepingCapacity: true)
         adminActionBaselineReady = false
         adminActionSeen = []
         frameCount = 0
         lastVideoFrameAt = 0
+        recordingFinishing = false
         guard let defaults = sharedDefaults() else { return }
         defaults.set("starting", forKey: "gtiBroadcastStatus")
         // Tracker and Video modes are selected explicitly before the broadcast.
@@ -136,7 +139,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         clearTrackerReportPayload(defaults)
         defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
         defaults.synchronize()
-        finishVideoRecording(defaults: defaults)
+        finishVideoRecording(defaults: defaults, waitUntilFinished: true)
     }
 
 
@@ -206,7 +209,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
     }
 
-    private func finishVideoRecording(defaults: UserDefaults) {
+    private func finishVideoRecording(defaults: UserDefaults, waitUntilFinished: Bool = false) {
         guard let writer = assetWriter, let input = videoInput, let url = recordingURL else {
             if let url = recordingURL { try? FileManager.default.removeItem(at: url) }
             recordingURL = nil
@@ -219,9 +222,13 @@ final class SampleHandler: RPBroadcastSampleHandler {
             defaults.synchronize()
             return
         }
+        guard !recordingFinishing else { return }
+        recordingFinishing = true
         input.markAsFinished()
         let startedAt = recordingStartedAt
+        let completion = DispatchSemaphore(value: 0)
         writer.finishWriting { [weak self] in
+            defer { completion.signal() }
             if writer.status == .completed,
                let values = try? url.resourceValues(forKeys: [.fileSizeKey]),
                let fileSize = values.fileSize,
@@ -249,6 +256,12 @@ final class SampleHandler: RPBroadcastSampleHandler {
             self?.assetWriter = nil
             self?.videoInput = nil
             self?.recordingURL = nil
+            self?.recordingFinishing = false
+        }
+        // ReplayKit may tear down the extension shortly after broadcastFinished.
+        // Wait briefly there so the MP4 container is finalized before termination.
+        if waitUntilFinished {
+            _ = completion.wait(timeout: .now() + 8)
         }
     }
 
@@ -273,7 +286,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         // OCR and local video saving are independent switches.
         guard defaults.bool(forKey: "gtiTrackerEnabled") else { return }
         let now = Date().timeIntervalSince1970
-        guard now - lastOCRAt >= 0.30 else { return }
+        guard now - lastOCRAt >= 0.15 else { return }
         lastOCRAt = now
         frameCount += 1
         guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else {
@@ -281,7 +294,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             return
         }
         let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
+        request.recognitionLevel = .fast
         request.recognitionLanguages = ["ru-RU", "en-US"]
         request.usesLanguageCorrection = false
         do {
@@ -435,7 +448,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     private func detectColorValidatedReports(_ observations: [VNRecognizedTextObservation], pixelBuffer: CVPixelBuffer, defaults: UserDefaults, capturedAt: TimeInterval) {
         let pattern = #"^\s*(?:\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+)?([\p{L}\p{N}_.-]{1,32})\[(\d{1,12})\]\s*:?\s+(.{1,500}?)\s*$"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else {
+        let alternatePattern = #"^\s*(?:\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+)?([\p{L}\p{N}_.-]{1,32})\s*:\s*\[\s*(\d{1,12})\s*\]\s*:\s*(.{1,500}?)\s*$"#
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let alternateRegex = try? NSRegularExpression(pattern: alternatePattern) else {
             recordTrackerDiagnostic(defaults, "Отклонено: не удалось создать регулярное выражение структуры.")
             return
         }
@@ -445,7 +460,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
             guard let candidate = observation.topCandidates(1).first else { continue }
             let line = candidate.string
             let fullRange = NSRange(line.startIndex..<line.endIndex, in: line)
-            guard let match = regex.firstMatch(in: line, range: fullRange),
+            let standardMatch = regex.firstMatch(in: line, range: fullRange)
+            let alternateMatch = alternateRegex.firstMatch(in: line, range: fullRange)
+            guard let match = standardMatch ?? alternateMatch,
                   let nickRange = Range(match.range(at: 2), in: line),
                   let idRange = Range(match.range(at: 3), in: line),
                   Int(line[idRange]).map({ $0 > 0 }) == true,
@@ -455,6 +472,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 }
                 continue
             }
+            let usesExplicitBracketIDFormat = standardMatch == nil && alternateMatch != nil
             guard let nickObservation = try? candidate.boundingBox(for: nickRange),
                   let textObservation = try? candidate.boundingBox(for: textRange) else {
                 recordTrackerDiagnostic(defaults, "Отклонено: рамки ника/текста не получены: \(line)")
@@ -462,15 +480,21 @@ final class SampleHandler: RPBroadcastSampleHandler {
             }
             let nickRect = nickObservation.boundingBox
             let textRect = textObservation.boundingBox
-            guard let fractions = colorFractions(pixelBuffer: pixelBuffer, redRect: nickRect, yellowRect: textRect) else {
-                recordTrackerDiagnostic(defaults, "Отклонено: кадр/цвет недоступен: \(line)")
-                continue
-            }
-            guard fractions.red >= TrackerColorThresholds.minimumRedFraction,
-                  fractions.yellow >= TrackerColorThresholds.minimumYellowFraction else {
-                recordTrackerDiagnostic(defaults, String(format: "Отклонено: red=%.3f (min %.3f), yellow=%.3f (min %.3f): %@",
-                    fractions.red, TrackerColorThresholds.minimumRedFraction,
-                    fractions.yellow, TrackerColorThresholds.minimumYellowFraction, line))
+            let fractions = colorFractions(pixelBuffer: pixelBuffer, redRect: nickRect, yellowRect: textRect)
+            let redFraction = fractions?.red ?? 0
+            let yellowFraction = fractions?.yellow ?? 0
+            let colorValidated =
+                redFraction >= TrackerColorThresholds.minimumRedFraction &&
+                yellowFraction >= TrackerColorThresholds.minimumYellowFraction
+            // Some Grand Mobile chat layouts render timestamp + nickname + [ID] + body
+            // as one white line. Accept only this explicit [ID] format with strong OCR
+            // confidence, even when the frame pixel format cannot be sampled for colors.
+            guard colorValidated || (usesExplicitBracketIDFormat && Double(candidate.confidence) >= 0.55) else {
+                recordTrackerDiagnostic(defaults, String(format: "Отклонено: red=%.3f (min %.3f), yellow=%.3f (min %.3f), pixelSample=%@, explicitID=%@, confidence=%.3f: %@",
+                    redFraction, TrackerColorThresholds.minimumRedFraction,
+                    yellowFraction, TrackerColorThresholds.minimumYellowFraction,
+                    fractions == nil ? "unavailable" : "available",
+                    usesExplicitBracketIDFormat ? "yes" : "no", candidate.confidence, line))
                 continue
             }
             acceptedLines.append(line)
@@ -589,6 +613,10 @@ final class SampleHandler: RPBroadcastSampleHandler {
             pattern: #"^\s*(?:\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+)?([\p{L}\p{N}_.-]{1,32})\[(\d{1,12})\]\s*:?\s+(.{1,500})\s*$"#,
             options: [.caseInsensitive]
         )
+        let alternateReportLinePattern = try? NSRegularExpression(
+            pattern: #"^\s*(?:\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+)?([\p{L}\p{N}_.-]{1,32})\s*:\s*\[\s*(\d{1,12})\s*\]\s*:\s*(.{1,500})\s*$"#,
+            options: [.caseInsensitive]
+        )
         let headerOnlyPattern = try? NSRegularExpression(
             pattern: "^\\s*([\\p{L}\\p{N}_.-]{1,32})\\s*\\[\\s*(\\d{1,12})\\s*\\]\\s*[:：;]?\\s*$",
             options: [.caseInsensitive]
@@ -602,6 +630,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             let line = entry.text
             let range = NSRange(line.startIndex..<line.endIndex, in: line)
             let match = reportLinePattern?.firstMatch(in: line, range: range)
+            let alternateMatch = alternateReportLinePattern?.firstMatch(in: line, range: range)
             var nickname = ""
             var playerID = ""
             var body = ""
@@ -609,6 +638,13 @@ final class SampleHandler: RPBroadcastSampleHandler {
                let nickRange = Range(match.range(at: 2), in: line),
                let idRange = Range(match.range(at: 3), in: line),
                let bodyRange = Range(match.range(at: 4), in: line) {
+                nickname = String(line[nickRange])
+                playerID = String(line[idRange])
+                body = String(line[bodyRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+            } else if let alternateMatch, entry.confidence >= 0.16,
+                      let nickRange = Range(alternateMatch.range(at: 2), in: line),
+                      let idRange = Range(alternateMatch.range(at: 3), in: line),
+                      let bodyRange = Range(alternateMatch.range(at: 4), in: line) {
                 nickname = String(line[nickRange])
                 playerID = String(line[idRange])
                 body = String(line[bodyRange]).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -641,7 +677,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
         // Vision can expose a report line progressively (e.g. "пом" -> "помогите, нужна помощь").
         // Do not publish the first fragment. Wait until the same full body is stable across
-        // multiple OCR frames and has not changed for at least 0.75 seconds.
+        // two consecutive OCR frames and has not changed for at least 0.25 seconds.
         let candidateKeys = Set(parsedReports.map {
             "\(($0["id"] as? String ?? ""))|\(($0["nickname"] as? String ?? "").lowercased())"
         })
@@ -664,7 +700,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                     let bestBody = body.count >= previous.text.count ? body : previous.text
                     let hits = previous.hits + 1
                     reportStability[key] = (bestBody, hits, previous.stableSince)
-                    if hits >= 3 && capturedAt - previous.stableSince >= 0.55 {
+                    if hits >= 2 && capturedAt - previous.stableSince >= 0.15 {
                         var stableReport = report
                         stableReport["text"] = bestBody
                         stableReports.append(stableReport)

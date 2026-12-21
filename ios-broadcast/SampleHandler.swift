@@ -441,7 +441,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     private func detectColorValidatedReports(_ observations: [VNRecognizedTextObservation], pixelBuffer: CVPixelBuffer, defaults: UserDefaults, capturedAt: TimeInterval) {
         let pattern = #"^\s*(?:\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+)?([\p{L}\p{N}_.-]{1,32})\[(\d{1,12})\]\s*:?\s+(.{1,500}?)\s*$"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else {
+        let alternatePattern = #"^\s*(?:\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+)?([\p{L}\p{N}_.-]{1,32})\s*:\s*\[\s*(\d{1,12})\s*\]\s*:\s*(.{1,500}?)\s*$"#
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let alternateRegex = try? NSRegularExpression(pattern: alternatePattern) else {
             recordTrackerDiagnostic(defaults, "Отклонено: не удалось создать регулярное выражение структуры.")
             return
         }
@@ -451,7 +453,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
             guard let candidate = observation.topCandidates(1).first else { continue }
             let line = candidate.string
             let fullRange = NSRange(line.startIndex..<line.endIndex, in: line)
-            guard let match = regex.firstMatch(in: line, range: fullRange),
+            let standardMatch = regex.firstMatch(in: line, range: fullRange)
+            let alternateMatch = alternateRegex.firstMatch(in: line, range: fullRange)
+            guard let match = standardMatch ?? alternateMatch,
                   let nickRange = Range(match.range(at: 2), in: line),
                   let idRange = Range(match.range(at: 3), in: line),
                   Int(line[idRange]).map({ $0 > 0 }) == true,
@@ -461,6 +465,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 }
                 continue
             }
+            let usesExplicitBracketIDFormat = standardMatch == nil && alternateMatch != nil
             guard let nickObservation = try? candidate.boundingBox(for: nickRange),
                   let textObservation = try? candidate.boundingBox(for: textRange) else {
                 recordTrackerDiagnostic(defaults, "Отклонено: рамки ника/текста не получены: \(line)")
@@ -472,11 +477,17 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 recordTrackerDiagnostic(defaults, "Отклонено: кадр/цвет недоступен: \(line)")
                 continue
             }
-            guard fractions.red >= TrackerColorThresholds.minimumRedFraction,
-                  fractions.yellow >= TrackerColorThresholds.minimumYellowFraction else {
-                recordTrackerDiagnostic(defaults, String(format: "Отклонено: red=%.3f (min %.3f), yellow=%.3f (min %.3f): %@",
+            let colorValidated =
+                fractions.red >= TrackerColorThresholds.minimumRedFraction &&
+                fractions.yellow >= TrackerColorThresholds.minimumYellowFraction
+            // Some Grand Mobile chat layouts render timestamp + nickname + [ID] + body
+            // as one white line. Accept only this explicit [ID] format with strong OCR
+            // confidence; keep the red/yellow color gate for the legacy nickname[ID] format.
+            guard colorValidated || (usesExplicitBracketIDFormat && Double(candidate.confidence) >= 0.55) else {
+                recordTrackerDiagnostic(defaults, String(format: "Отклонено: red=%.3f (min %.3f), yellow=%.3f (min %.3f), explicitID=%@, confidence=%.3f: %@",
                     fractions.red, TrackerColorThresholds.minimumRedFraction,
-                    fractions.yellow, TrackerColorThresholds.minimumYellowFraction, line))
+                    fractions.yellow, TrackerColorThresholds.minimumYellowFraction,
+                    usesExplicitBracketIDFormat ? "yes" : "no", candidate.confidence, line))
                 continue
             }
             acceptedLines.append(line)
@@ -595,6 +606,10 @@ final class SampleHandler: RPBroadcastSampleHandler {
             pattern: #"^\s*(?:\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+)?([\p{L}\p{N}_.-]{1,32})\[(\d{1,12})\]\s*:?\s+(.{1,500})\s*$"#,
             options: [.caseInsensitive]
         )
+        let alternateReportLinePattern = try? NSRegularExpression(
+            pattern: #"^\s*(?:\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+)?([\p{L}\p{N}_.-]{1,32})\s*:\s*\[\s*(\d{1,12})\s*\]\s*:\s*(.{1,500})\s*$"#,
+            options: [.caseInsensitive]
+        )
         let headerOnlyPattern = try? NSRegularExpression(
             pattern: "^\\s*([\\p{L}\\p{N}_.-]{1,32})\\s*\\[\\s*(\\d{1,12})\\s*\\]\\s*[:：;]?\\s*$",
             options: [.caseInsensitive]
@@ -608,6 +623,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             let line = entry.text
             let range = NSRange(line.startIndex..<line.endIndex, in: line)
             let match = reportLinePattern?.firstMatch(in: line, range: range)
+            let alternateMatch = alternateReportLinePattern?.firstMatch(in: line, range: range)
             var nickname = ""
             var playerID = ""
             var body = ""
@@ -615,6 +631,13 @@ final class SampleHandler: RPBroadcastSampleHandler {
                let nickRange = Range(match.range(at: 2), in: line),
                let idRange = Range(match.range(at: 3), in: line),
                let bodyRange = Range(match.range(at: 4), in: line) {
+                nickname = String(line[nickRange])
+                playerID = String(line[idRange])
+                body = String(line[bodyRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+            } else if let alternateMatch, entry.confidence >= 0.16,
+                      let nickRange = Range(alternateMatch.range(at: 2), in: line),
+                      let idRange = Range(alternateMatch.range(at: 3), in: line),
+                      let bodyRange = Range(alternateMatch.range(at: 4), in: line) {
                 nickname = String(line[nickRange])
                 playerID = String(line[idRange])
                 body = String(line[bodyRange]).trimmingCharacters(in: .whitespacesAndNewlines)

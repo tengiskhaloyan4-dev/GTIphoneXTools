@@ -473,20 +473,20 @@ final class SampleHandler: RPBroadcastSampleHandler {
             }
             let nickRect = nickObservation.boundingBox
             let textRect = textObservation.boundingBox
-            guard let fractions = colorFractions(pixelBuffer: pixelBuffer, redRect: nickRect, yellowRect: textRect) else {
-                recordTrackerDiagnostic(defaults, "Отклонено: кадр/цвет недоступен: \(line)")
-                continue
-            }
+            let fractions = colorFractions(pixelBuffer: pixelBuffer, redRect: nickRect, yellowRect: textRect)
+            let redFraction = fractions?.red ?? 0
+            let yellowFraction = fractions?.yellow ?? 0
             let colorValidated =
-                fractions.red >= TrackerColorThresholds.minimumRedFraction &&
-                fractions.yellow >= TrackerColorThresholds.minimumYellowFraction
+                redFraction >= TrackerColorThresholds.minimumRedFraction &&
+                yellowFraction >= TrackerColorThresholds.minimumYellowFraction
             // Some Grand Mobile chat layouts render timestamp + nickname + [ID] + body
             // as one white line. Accept only this explicit [ID] format with strong OCR
-            // confidence; keep the red/yellow color gate for the legacy nickname[ID] format.
+            // confidence, even when the frame pixel format cannot be sampled for colors.
             guard colorValidated || (usesExplicitBracketIDFormat && Double(candidate.confidence) >= 0.55) else {
-                recordTrackerDiagnostic(defaults, String(format: "Отклонено: red=%.3f (min %.3f), yellow=%.3f (min %.3f), explicitID=%@, confidence=%.3f: %@",
-                    fractions.red, TrackerColorThresholds.minimumRedFraction,
-                    fractions.yellow, TrackerColorThresholds.minimumYellowFraction,
+                recordTrackerDiagnostic(defaults, String(format: "Отклонено: red=%.3f (min %.3f), yellow=%.3f (min %.3f), pixelSample=%@, explicitID=%@, confidence=%.3f: %@",
+                    redFraction, TrackerColorThresholds.minimumRedFraction,
+                    yellowFraction, TrackerColorThresholds.minimumYellowFraction,
+                    fractions == nil ? "unavailable" : "available",
                     usesExplicitBracketIDFormat ? "yes" : "no", candidate.confidence, line))
                 continue
             }

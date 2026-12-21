@@ -139,7 +139,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         clearTrackerReportPayload(defaults)
         defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
         defaults.synchronize()
-        finishVideoRecording(defaults: defaults)
+        finishVideoRecording(defaults: defaults, waitUntilFinished: true)
     }
 
 
@@ -209,7 +209,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
     }
 
-    private func finishVideoRecording(defaults: UserDefaults) {
+    private func finishVideoRecording(defaults: UserDefaults, waitUntilFinished: Bool = false) {
         guard let writer = assetWriter, let input = videoInput, let url = recordingURL else {
             if let url = recordingURL { try? FileManager.default.removeItem(at: url) }
             recordingURL = nil
@@ -226,7 +226,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
         recordingFinishing = true
         input.markAsFinished()
         let startedAt = recordingStartedAt
+        let completion = DispatchSemaphore(value: 0)
         writer.finishWriting { [weak self] in
+            defer { completion.signal() }
             if writer.status == .completed,
                let values = try? url.resourceValues(forKeys: [.fileSizeKey]),
                let fileSize = values.fileSize,
@@ -255,6 +257,11 @@ final class SampleHandler: RPBroadcastSampleHandler {
             self?.videoInput = nil
             self?.recordingURL = nil
             self?.recordingFinishing = false
+        }
+        // ReplayKit may tear down the extension shortly after broadcastFinished.
+        // Wait briefly there so the MP4 container is finalized before termination.
+        if waitUntilFinished {
+            _ = completion.wait(timeout: .now() + 8)
         }
     }
 
@@ -287,7 +294,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             return
         }
         let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
+        request.recognitionLevel = .fast
         request.recognitionLanguages = ["ru-RU", "en-US"]
         request.usesLanguageCorrection = false
         do {
@@ -693,7 +700,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                     let bestBody = body.count >= previous.text.count ? body : previous.text
                     let hits = previous.hits + 1
                     reportStability[key] = (bestBody, hits, previous.stableSince)
-                    if hits >= 2 && capturedAt - previous.stableSince >= 0.25 {
+                    if hits >= 2 && capturedAt - previous.stableSince >= 0.15 {
                         var stableReport = report
                         stableReport["text"] = bestBody
                         stableReports.append(stableReport)

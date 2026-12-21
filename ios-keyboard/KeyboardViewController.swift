@@ -61,7 +61,7 @@ final class KeyboardViewController: UIInputViewController {
     private var smartFieldIndex = 0
     private var smartInput = ""
     private var pendingSpectateID: String?
-    private var keyboardHeight: CGFloat = 225
+    private var keyboardHeight: CGFloat = 296
     // Space reserved below the typing row for iOS-owned globe/dictation controls.
     // Keep this small (0–8 pt) unless device testing shows overlap with iOS controls.
     private let bottomSystemInset: CGFloat = 6
@@ -155,7 +155,7 @@ final class KeyboardViewController: UIInputViewController {
         lastSeenSyncVersion = nil
         lastSeenTrackerSyncVersion = nil
 
-        let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
             guard let self else { return }
             guard FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: self.appGroup) != nil,
                   let defaults = UserDefaults(suiteName: self.appGroup) else {
@@ -198,7 +198,7 @@ final class KeyboardViewController: UIInputViewController {
                         guard self.sharedSettingsTimer != nil else { return }
                         let commandsChanged = commands != self.lastSharedCommands
                         if commandsChanged { self.lastSharedCommands = commands }
-                        let normalizedHeight = 225
+                        let normalizedHeight = 296
                         let heightChanged = CGFloat(normalizedHeight) != self.keyboardHeight
                         let adminLevelChanged = normalizedLevel != self.adminLevel
                         if adminLevelChanged { self.adminLevel = normalizedLevel }
@@ -275,7 +275,7 @@ final class KeyboardViewController: UIInputViewController {
             self.buildKeyboard()
         }
         trackerRefreshWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.10, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
     }
 
     private func latestTrackerReportPayload(from defaults: UserDefaults, startedAt: TimeInterval) -> String {
@@ -407,7 +407,7 @@ final class KeyboardViewController: UIInputViewController {
     private func applySavedKeyboardHeight() {
         // Keep one stable extension height across every category. The middle
         // content scrolls; only the body region changes when tabs are switched.
-        keyboardHeight = 225
+        keyboardHeight = 296
 
         recordKeyboardBuildDiagnostic("height: apply=\(keyboardHeight) existingConstraint=\(keyboardHeightConstraint != nil)")
         if let constraint = keyboardHeightConstraint {
@@ -1800,13 +1800,13 @@ final class KeyboardViewController: UIInputViewController {
                 ? UIColor(red: 0.025, green: 0.16, blue: 0.095, alpha: 1)
                 : UIColor(red: 0.025, green: 0.07, blue: 0.17, alpha: 1))
 
-        button.layer.cornerRadius = 9
-        button.layer.borderWidth = 1.2
+        button.layer.cornerRadius = 11
+        button.layer.borderWidth = 1.8
         button.layer.shadowColor = (isHolidayTheme
             ? UIColor(red: 0.88, green: 0.68, blue: 0.25, alpha: 1)
             : UIColor(red: 0.02, green: 0.65, blue: 1.0, alpha: 1)).cgColor
-        button.layer.shadowRadius = 2.5
-        button.layer.shadowOpacity = 0.38
+        button.layer.shadowRadius = 5
+        button.layer.shadowOpacity = 0.75
         button.layer.shadowOffset = .zero
 
         button.layer.borderColor = (isHolidayTheme

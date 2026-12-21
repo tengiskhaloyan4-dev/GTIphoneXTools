@@ -155,7 +155,7 @@ final class KeyboardViewController: UIInputViewController {
         lastSeenSyncVersion = nil
         lastSeenTrackerSyncVersion = nil
 
-        let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
             guard let self else { return }
             guard FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: self.appGroup) != nil,
                   let defaults = UserDefaults(suiteName: self.appGroup) else {
@@ -275,7 +275,7 @@ final class KeyboardViewController: UIInputViewController {
             self.buildKeyboard()
         }
         trackerRefreshWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.10, execute: work)
     }
 
     private func latestTrackerReportPayload(from defaults: UserDefaults, startedAt: TimeInterval) -> String {

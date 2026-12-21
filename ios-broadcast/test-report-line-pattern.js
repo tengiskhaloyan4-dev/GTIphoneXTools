@@ -2,9 +2,12 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const source = fs.readFileSync(require("node:path").join(__dirname, "SampleHandler.swift"), "utf8");
 
+const reportSource = source.slice(source.indexOf("private func detectColorValidatedReports"));
+assert.ok(reportSource.length > 0, "Missing report OCR function");
+
 function swiftRegex(name) {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const match = source.match(new RegExp("let " + escaped + " = #\\\"([^\\r\\n]*?)#\\\""));
+  const match = reportSource.match(new RegExp("let " + escaped + " = #\\\"([^\\r\\n]*?)#\\\""));
   assert.ok(match, "Missing Swift regex: " + name);
   return new RegExp(match[1], "u");
 }

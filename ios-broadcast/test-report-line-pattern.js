@@ -7,7 +7,7 @@ assert.ok(reportSource.length > 0, "Missing report OCR function");
 
 function swiftRegex(name) {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const match = reportSource.match(new RegExp("let " + escaped + " = #\\\"([^\\r\\n]*?)#\\\""));
+  const match = reportSource.match(new RegExp('let ' + escaped + ' = #"(.*?)"#'));
   assert.ok(match, "Missing Swift regex: " + name);
   return new RegExp(match[1], "u");
 }

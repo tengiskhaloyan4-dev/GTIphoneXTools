@@ -20,6 +20,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var videoInput: AVAssetWriterInput?
     private var recordingURL: URL?
     private var recordingStartedAt: TimeInterval = 0
+    private var recordingFinishing = false
 
     // Resolve the same Team-ID-suffixed App Group used by the containing app.
     private var appGroupIdentifier: String {
@@ -60,10 +61,12 @@ final class SampleHandler: RPBroadcastSampleHandler {
     override func broadcastStarted(withSetupInfo setupInfo: [String : NSObject]?) {
         lastOCRAt = 0
         lastRecognizedText = ""
+        reportStability.removeAll(keepingCapacity: true)
         adminActionBaselineReady = false
         adminActionSeen = []
         frameCount = 0
         lastVideoFrameAt = 0
+        recordingFinishing = false
         guard let defaults = sharedDefaults() else { return }
         defaults.set("starting", forKey: "gtiBroadcastStatus")
         // Tracker and Video modes are selected explicitly before the broadcast.
@@ -219,6 +222,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
             defaults.synchronize()
             return
         }
+        guard !recordingFinishing else { return }
+        recordingFinishing = true
         input.markAsFinished()
         let startedAt = recordingStartedAt
         writer.finishWriting { [weak self] in
@@ -249,6 +254,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             self?.assetWriter = nil
             self?.videoInput = nil
             self?.recordingURL = nil
+            self?.recordingFinishing = false
         }
     }
 
@@ -273,7 +279,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         // OCR and local video saving are independent switches.
         guard defaults.bool(forKey: "gtiTrackerEnabled") else { return }
         let now = Date().timeIntervalSince1970
-        guard now - lastOCRAt >= 0.30 else { return }
+        guard now - lastOCRAt >= 0.15 else { return }
         lastOCRAt = now
         frameCount += 1
         guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else {
@@ -641,7 +647,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
         // Vision can expose a report line progressively (e.g. "пом" -> "помогите, нужна помощь").
         // Do not publish the first fragment. Wait until the same full body is stable across
-        // multiple OCR frames and has not changed for at least 0.75 seconds.
+        // two consecutive OCR frames and has not changed for at least 0.25 seconds.
         let candidateKeys = Set(parsedReports.map {
             "\(($0["id"] as? String ?? ""))|\(($0["nickname"] as? String ?? "").lowercased())"
         })
@@ -664,7 +670,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                     let bestBody = body.count >= previous.text.count ? body : previous.text
                     let hits = previous.hits + 1
                     reportStability[key] = (bestBody, hits, previous.stableSince)
-                    if hits >= 3 && capturedAt - previous.stableSince >= 0.55 {
+                    if hits >= 2 && capturedAt - previous.stableSince >= 0.25 {
                         var stableReport = report
                         stableReport["text"] = bestBody
                         stableReports.append(stableReport)

@@ -4,7 +4,7 @@ const source = fs.readFileSync(require("node:path").join(__dirname, "SampleHandl
 
 function swiftRegex(name) {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const match = source.match(new RegExp("let " + escaped + " = #\\\"([\\s\\S]*?)#\\\""));
+  const match = source.match(new RegExp("let " + escaped + " = #\\\"([^\\r\\n]*?)#\\\""));
   assert.ok(match, "Missing Swift regex: " + name);
   return new RegExp(match[1], "u");
 }

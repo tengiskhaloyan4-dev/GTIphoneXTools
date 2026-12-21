@@ -489,7 +489,16 @@ final class SampleHandler: RPBroadcastSampleHandler {
             // Some Grand Mobile chat layouts render timestamp + nickname + [ID] + body
             // as one white line. Accept only this explicit [ID] format with strong OCR
             // confidence, even when the frame pixel format cannot be sampled for colors.
-            guard colorValidated || (usesExplicitBracketIDFormat && Double(candidate.confidence) >= 0.55) else {
+            let confidence = Double(candidate.confidence)
+            // ReplayKit can deliver a full-screen pixel buffer in a format that Vision
+            // can OCR but the color sampler cannot inspect. In that case, accept a
+            // strongly recognized explicit Nick[ID] report line instead of silently
+            // dropping it. When pixels are available, keep the red-nickname/yellow-text
+            // color gate; the alternate explicit-ID layout retains its existing gate.
+            let uncoloredHighConfidenceFallback = fractions == nil && confidence >= 0.72
+            guard colorValidated ||
+                  (usesExplicitBracketIDFormat && confidence >= 0.55) ||
+                  uncoloredHighConfidenceFallback else {
                 recordTrackerDiagnostic(defaults, String(format: "Отклонено: red=%.3f (min %.3f), yellow=%.3f (min %.3f), pixelSample=%@, explicitID=%@, confidence=%.3f: %@",
                     redFraction, TrackerColorThresholds.minimumRedFraction,
                     yellowFraction, TrackerColorThresholds.minimumYellowFraction,

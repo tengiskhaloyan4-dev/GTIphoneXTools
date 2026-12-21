@@ -27,4 +27,7 @@ for (const sample of samples) {
 }
 assert.equal(alternate.test("08:56 Emery_Stalheim: просто привет"), false);
 assert.equal(alternate.test("08:56 обычное сообщение без ID"), false);
-console.log("Grand Mobile report line formats: passed");
+assert.match(source, /request\.recognitionLevel = \.fast/, "Tracker OCR should use the low-latency Vision mode");
+assert.match(source, /capturedAt - previous\.stableSince >= 0\.15/, "Report stability window should stay below 0.2 seconds");
+assert.match(source, /finishVideoRecording\(defaults: defaults, waitUntilFinished: true\)/, "Broadcast shutdown must wait for MP4 finalization");
+console.log("Grand Mobile report formats, low-latency OCR and MP4 finalization: passed");

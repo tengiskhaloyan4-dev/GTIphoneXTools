@@ -41,7 +41,7 @@ const reconstructed = first + " : " + "Здравствуйте, игрок ос
 const reconstructedMatch = standard.exec(reconstructed);
 assert.ok(reconstructedMatch, "Wrapped report body must reconstruct into a valid report");
 assert.equal(reconstructedMatch[3], "512");
-assert.match(source, /isAdjacent\(_ previous: CGRect, _ next: CGRect\)/, "Wrapped lines must be joined by screen geometry");
+assert.match(source, /let gap = previousBox\.minY - box\.maxY/, "Wrapped lines must be joined by screen geometry");
 assert.match(source, /acceptedLines\[acceptedLines\.count - 1\] \+= " " \+ line/, "Continuation text must be appended to the report");
 
 // Color and confidence must never reject a structured report.

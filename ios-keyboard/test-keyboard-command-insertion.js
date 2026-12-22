@@ -26,7 +26,7 @@ assert.match(reviewAction, /trackerSyncVersion/,
   "the keyboard must receive a version change after review approval");
 assert.match(reviewAction, /scheduleTrackerKeyboardRefresh/,
   "the review button must refresh its visible state");
-assert.match(source, /details\.text = "\\(reviewState)\\n/,
+assert.ok(source.includes('details.text = "\\(reviewState)\\n'),
   "the report card must visibly show review approval");
 
 function insert(template, values) {

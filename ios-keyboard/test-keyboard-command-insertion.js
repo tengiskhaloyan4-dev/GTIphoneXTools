@@ -32,6 +32,25 @@ assert.match(reviewAction, /scheduleTrackerKeyboardRefresh/,
 assert.ok(source.includes('details.text = "\\(reviewState)\\n'),
   "the report card must visibly show review approval");
 
+const adminDecisionStart = source.indexOf("private func decideAdminAction");
+const adminDecisionEnd = source.indexOf("private func pressApprovedAdminAction", adminDecisionStart);
+assert.ok(adminDecisionStart >= 0 && adminDecisionEnd > adminDecisionStart, "Admin approval handler must exist");
+const adminDecision = source.slice(adminDecisionStart, adminDecisionEnd);
+assert.match(adminDecision, /queue\\[index\\]\\["stage"\\] = "step2"[\\s\\S]*?textDocumentProxy\\.insertText\\(command\\)/,
+  "The first approval tap must immediately insert the admin form command and move to follow-up stage");
+assert.match(adminDecision, /queue\\.remove\\(at: index\\)/,
+  "Rejecting an admin form must close only that form");
+assert.doesNotMatch(adminDecision, /gtiTrackerNativeQueue|gtiTrackerActiveReport/,
+  "Rejecting an admin form must not clear or modify the ordinary player-report queue");
+assert.match(source, /ОДОБРИТЬ ФОРМУ\\\\nАДМИНИСТРАТОРА/,
+  "Punishment form approval must have its dedicated button label");
+assert.match(source, /ОТКАЗАТЬ В ФОРМЕ\\\\nАДМИНИСТРАТОРА/,
+  "Punishment form rejection must have its dedicated button label");
+assert.match(source, /ОДОБРИТЬ СНЯТИЕ\\\\nНАКАЗАНИЯ ИГРОКУ/,
+  "Revocation approval must have its dedicated button label");
+assert.match(source, /ОТКАЗАТЬ В СНЯТИИ\\\\nНАКАЗАНИЯ ИГРОКУ/,
+  "Revocation rejection must have its dedicated button label");
+
 function insert(template, values) {
   return template.replace(/\{([a-zA-Zа-яА-Я0-9_]+)(\?)?\}/g, (_, key) => {
     const lower = key.toLowerCase();

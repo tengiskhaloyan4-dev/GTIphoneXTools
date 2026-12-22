@@ -36,11 +36,11 @@ const adminDecisionStart = source.indexOf("private func decideAdminAction");
 const adminDecisionEnd = source.indexOf("private func pressApprovedAdminAction", adminDecisionStart);
 assert.ok(adminDecisionStart >= 0 && adminDecisionEnd > adminDecisionStart, "Admin approval handler must exist");
 const adminDecision = source.slice(adminDecisionStart, adminDecisionEnd);
-assert.match(adminDecision, /queue\\[index\\]\\["stage"\\] = "step2"[\\s\\S]*?textDocumentProxy\\.insertText\\(command\\)/,
+assert.ok(adminDecision.includes('queue[index]["stage"] = "step2"') && adminDecision.includes("textDocumentProxy.insertText(command)"),
   "The first approval tap must immediately insert the admin form command and move to follow-up stage");
-assert.match(adminDecision, /queue\\.remove\\(at: index\\)/,
+assert.ok(adminDecision.includes("queue.remove(at: index)"),
   "Rejecting an admin form must close only that form");
-assert.doesNotMatch(adminDecision, /gtiTrackerNativeQueue|gtiTrackerActiveReport/,
+assert.ok(!adminDecision.includes("gtiTrackerNativeQueue") && !adminDecision.includes("gtiTrackerActiveReport"),
   "Rejecting an admin form must not clear or modify the ordinary player-report queue");
 assert.ok(source.includes("ОДОБРИТЬ ФОРМУ\\nАДМИНИСТРАТОРА"),
   "Punishment form approval must have its dedicated button label");

@@ -4,6 +4,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "KeyboardViewController.swift"), "utf8");
+const finishCommand = source.slice(source.indexOf("private func finishSmartCommand"), source.indexOf("@objc private func clearAllInputFromLongPress"));
+assert.match(finishCommand, /smartCommand\?\["command"\]/, "command-key templates must also be inserted after smart fields are completed");
+assert.match(finishCommand, /smartCommand\?\["text"\]/, "text-key templates must also be inserted after smart fields are completed");
 
 assert.match(source, /let template = \(item\["template"\] as\? String\)[\s\S]*?\?\? \(item\["command"\] as\? String\)[\s\S]*?\?\? \(item\["text"\] as\? String\)/,
   "buttons must support the stored template, command and text keys");

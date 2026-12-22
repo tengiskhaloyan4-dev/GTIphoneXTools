@@ -679,8 +679,39 @@ final class SampleHandler: RPBroadcastSampleHandler {
             ])
         }
 
-        // Do not wait for multi-frame stability; exact ID+nickname+text fingerprints below prevent duplicates.
-        reportStability.removeAll(keepingCapacity: true)
+        // Require two compatible OCR observations before enqueueing a report.
+        // OCR runs every ~0.15 s; this normally adds ~0.15-0.30 s and expires
+        // unstable candidates after 0.75 s so latency stays below one second.
+        var stableReports: [[String: Any]] = []
+        var seenIdentitiesThisFrame = Set<String>()
+        for report in parsedReports {
+            let id = report["id"] as? String ?? ""
+            let nickname = report["nickname"] as? String ?? ""
+            let body = report["text"] as? String ?? ""
+            let identity = reportIdentity(id: id, nickname: nickname)
+            guard !identity.isEmpty, seenIdentitiesThisFrame.insert(identity).inserted else { continue }
+            if let previous = reportStability[identity],
+               capturedAt - previous.stableSince <= 0.75,
+               ocrTextVersionsCompatible(previous.text, body) {
+                let preferredText = body.count >= previous.text.count ? body : previous.text
+                let hits = min(previous.hits + 1, 3)
+                reportStability[identity] = (text: preferredText, hits: hits, stableSince: previous.stableSince)
+                if hits >= 2 {
+                    var confirmed = report
+                    confirmed["text"] = preferredText
+                    stableReports.append(confirmed)
+                }
+            } else {
+                reportStability[identity] = (text: body, hits: 1, stableSince: capturedAt)
+            }
+        }
+        reportStability = reportStability.filter { capturedAt - $0.value.stableSince <= 0.75 }
+        if reportStability.count > 80 {
+            let keep = reportStability.sorted { $0.value.stableSince > $1.value.stableSince }.prefix(80)
+            reportStability = Dictionary(uniqueKeysWithValues: keep.map { ($0.key, $0.value) })
+        }
+        guard !stableReports.isEmpty else { return }
+        parsedReports = stableReports
         let now = Date().timeIntervalSince1970
         let handled = (defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? [])
             .filter { now - ($0["timestamp"] as? Double ?? 0) < 30 * 24 * 60 * 60 }
@@ -789,6 +820,38 @@ final class SampleHandler: RPBroadcastSampleHandler {
             return cleaned.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         }
         return "\(id.trimmingCharacters(in: .whitespacesAndNewlines))|\(normalize(nickname))"
+    }
+
+    private func ocrTextVersionsCompatible(_ lhs: String, _ rhs: String) -> Bool {
+        func normalize(_ value: String) -> String {
+            value.precomposedStringWithCompatibilityMapping
+                .lowercased(with: Locale(identifier: "ru_RU"))
+                .replacingOccurrences(of: "ё", with: "е")
+                .replacingOccurrences(of: #"[^\\p{L}\\p{N}]+"#, with: " ", options: .regularExpression)
+                .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        }
+        let left = normalize(lhs)
+        let right = normalize(rhs)
+        guard !left.isEmpty, !right.isEmpty else { return false }
+        if left == right || left.hasPrefix(right) || right.hasPrefix(left) { return true }
+        let a = Array(left)
+        let b = Array(right)
+        guard max(a.count, b.count) <= 500 else { return false }
+        var previous = Array(0...b.count)
+        var current = Array(repeating: 0, count: b.count + 1)
+        for i in 1...a.count {
+            current[0] = i
+            for j in 1...b.count {
+                current[j] = min(
+                    previous[j] + 1,
+                    current[j - 1] + 1,
+                    previous[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1)
+                )
+            }
+            swap(&previous, &current)
+        }
+        let similarity = 1.0 - Double(previous[b.count]) / Double(max(a.count, b.count))
+        return similarity >= 0.78
     }
 
     private func reportHash(id: String, nickname: String, text: String) -> String {

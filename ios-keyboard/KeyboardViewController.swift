@@ -332,14 +332,17 @@ final class KeyboardViewController: UIInputViewController {
         updateVideoRecordingUI(enabled: enabled, live: live)
         if enabled && !live {
             // This REC tap is an explicit user action: open Apple's confirmation.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
-                guard let picker = self?.broadcastPickerView,
-                      self?.triggerBroadcastPicker(in: picker) == true else {
-                    self?.showKeyboardNotice("Нажми значок трансляции и выбери GT Screen Tracker.")
-                    return
-                }
-                self?.showKeyboardNotice("Подтверди запуск GT Screen Tracker в iOS. Видео будет сохраняться, Chat Tracker останется выключен.")
+            guard let picker = broadcastPickerView,
+                  triggerBroadcastPicker(in: picker) else {
+                defaults.set(false, forKey: "gtiVideoRecordingEnabled")
+                defaults.set("failed", forKey: "gtiRecordingStatus")
+                defaults.set("Не удалось открыть системный запуск записи экрана. Нажми значок трансляции рядом с кнопкой REC.", forKey: "gtiRecordingLastError")
+                defaults.synchronize()
+                updateVideoRecordingUI(enabled: false, live: false)
+                showKeyboardNotice("Не удалось открыть трансляцию. Нажми значок экрана рядом с Видео REC и выбери GT Screen Tracker.")
+                return
             }
+            showKeyboardNotice("Подтверди запуск GT Screen Tracker в системном окне iOS. После подтверждения начнётся запись MP4; Chat Tracker останется выключен.")
         }
     }
 
@@ -1214,13 +1217,13 @@ final class KeyboardViewController: UIInputViewController {
                 let empty = UILabel()
                 empty.text = "[🔴 нет активных репортов]\nОжидание нового обращения из Chat Tracker."
                 empty.textColor = .white
-                empty.font = .systemFont(ofSize: 11, weight: .semibold)
+                empty.font = .systemFont(ofSize: 10, weight: .semibold)
                 empty.textAlignment = .center
                 empty.numberOfLines = 2
                 empty.backgroundColor = UIColor(red: 0.30, green: 0.04, blue: 0.09, alpha: 1)
                 empty.layer.cornerRadius = 9
                 empty.clipsToBounds = true
-                empty.heightAnchor.constraint(equalToConstant: 48).isActive = true
+                empty.heightAnchor.constraint(equalToConstant: 34).isActive = true
                 stack.addArrangedSubview(empty)
             }
             let trackerActionRow = UIStackView()
@@ -1278,7 +1281,7 @@ final class KeyboardViewController: UIInputViewController {
 
         // Admin, Punishment and Fam-War keep a normal typing keyboard and expose ID/Time quick fields.
         let usesQuickFields = ["admin", "punishment", "famwar"].contains(selectedCategory)
-        if usesQuickFields && !smartMode {
+        if usesQuickFields {
             let fieldsRow = UIStackView()
             fieldsRow.axis = .horizontal
             fieldsRow.spacing = 5

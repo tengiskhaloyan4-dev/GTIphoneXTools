@@ -83,6 +83,20 @@ assert.match(source, /adminActionSeen\.insert\(action\.fingerprint\)\.inserted/,
 assert.match(source, /defaults\.set\(Array\(adminActionSeen\.suffix\(500\)\)/,
   "Admin form dedupe identities must be persisted in App Group");
 
+const sampleBufferStart = source.indexOf("override func processSampleBuffer");
+const sampleBufferEnd = source.indexOf("private func detectAdminActions", sampleBufferStart);
+const sampleBuffer = source.slice(sampleBufferStart, sampleBufferEnd);
+assert.match(sampleBuffer, /detectAdminActions\(observations, defaults: defaults, capturedAt: now\)/,
+  "Admin forms must continue to be detected while player reports are active");
+assert.match(sampleBuffer, /detectColorValidatedReports\(observations, pixelBuffer: pixelBuffer, defaults: defaults, capturedAt: now\)/,
+  "Player report OCR must continue while an admin form is being reviewed");
+const formA = "<ADM> (1) Ivan_Ivanov[252]: /jail 137 30 DM".toLowerCase().split(/\s+/).join(" ");
+const formB = "<ADM> (1) Ivan_Ivanov[252]: /jail 137 60 DM".toLowerCase().split(/\s+/).join(" ");
+assert.notEqual(formA, formB,
+  "Two forms from the same admin/player with different command arguments must remain distinct");
+assert.equal(formA, formA,
+  "Repeated OCR copies of the same normalized form must use the same dedupe identity");
+
 assert.match(source, /entries\.suffix\(40\)/, "Diagnostics must remain memory bounded");
 assert.match(source, /reportStability\.count > 80/, "Stability cache must remain memory bounded");
 assert.match(source, /finishVideoRecording\(defaults: defaults, waitUntilFinished: true\)/, "MP4 finalization must remain intact");

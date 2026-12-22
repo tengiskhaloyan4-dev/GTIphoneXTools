@@ -738,12 +738,16 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 return (item["status"] as? String ?? "unanswered") == "unanswered" &&
                     (item["id"] as? String ?? "") == id &&
                     (item["nickname"] as? String ?? "").caseInsensitiveCompare(nickname) == .orderedSame &&
-                    body.count > oldText.count && body.hasPrefix(oldText)
+                    ocrTextVersionsCompatible(oldText, body)
             }) {
-                queue[existingIndex]["text"] = body
-                queue[existingIndex]["confidence"] = report["confidence"]
+                let oldText = (queue[existingIndex]["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if body.count > oldText.count {
+                    queue[existingIndex]["text"] = body
+                    queue[existingIndex]["confidence"] = report["confidence"]
+                    queueChanged = true
+                }
                 knownHashes.insert(hash)
-                queueChanged = true
+                recordTrackerDiagnostic(defaults, "Повтор OCR объединён с существующим репортом ID=\(id)")
                 continue
             }
             // A handled fingerprint suppresses only this exact report.

@@ -51,6 +51,18 @@ assert.ok(source.includes("ОДОБРИТЬ СНЯТИЕ\\nНАКАЗАНИЯ И
 assert.ok(source.includes("ОТКАЗАТЬ В СНЯТИИ\\nНАКАЗАНИЯ ИГРОКУ"),
   "Revocation rejection must have its dedicated button label");
 
+const adminWatcherStart = source.indexOf('let adminActionsVersion = defaults.string(forKey: "gtiAdminActionsVersion")');
+const adminWatcherEnd = source.indexOf("let videoEnabled =", adminWatcherStart);
+assert.ok(adminWatcherStart >= 0 && adminWatcherEnd > adminWatcherStart,
+  "Admin form App Group watcher must exist");
+const adminWatcher = source.slice(adminWatcherStart, adminWatcherEnd);
+assert.match(adminWatcher, /defaults\.array\(forKey: "gtiAdminActionQueue"\)/,
+  "Reopening the keyboard must reload saved admin forms from App Group");
+assert.match(adminWatcher, /self\.trackerAdminActions = Array\(actions\.filter/,
+  "Reopened keyboard must restore non-closed admin form steps");
+assert.match(source, /defaults\.set\(queue, forKey: "gtiAdminActionQueue"\)/,
+  "Every admin approval/rejection step must persist its queue state");
+
 function insert(template, values) {
   return template.replace(/\{([a-zA-Zа-яА-Я0-9_]+)(\?)?\}/g, (_, key) => {
     const lower = key.toLowerCase();

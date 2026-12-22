@@ -38,6 +38,7 @@ assert.match(source, /reportStateQueue\.sync/, "OCR and timer state must be seri
 assert.match(source, /reportStateQueue\.asyncAfter\(deadline: \.now\(\) \+ 0\.75/, "Single-frame fallback must run after 0.75 seconds without another frame");
 assert.match(source, /forceSingleFrame: true/, "Timer must publish the saved single-frame candidate");
 assert.match(source, /defaults\.bool\(forKey: "gtiTrackerEnabled"\)/, "Timer must check tracker enabled state");
+assert.match(source, /guard defaults\.bool\(forKey: "gtiTrackerEnabled"\) else \{\s*reportStateQueue\.sync/, "Disabling tracker must synchronously cancel pending stability timers");
 assert.match(source, /reportStabilityTimers\.values\.forEach \{ \$0\.cancel\(\) \}/, "Pending timers must be cancelled on stop/reset");
 assert.match(source, /hits >= 2/, "A compatible second frame must confirm immediately");
 assert.match(source, /similarity >= 0\.78/, "OCR text similarity threshold must remain 78 percent");

@@ -1113,14 +1113,32 @@ final class KeyboardViewController: UIInputViewController {
                     let approval = action["approvalState"] as? String ?? "pending"
                     let stage = action["stage"] as? String ?? "approval"
                     if approval == "pending" {
+                        let isPunishment = ["jail", "mute", "warn", "ban"].contains((action["commandName"] as? String ?? "").lowercased())
+                        let originalLine = action["line"] as? String ?? ""
+                        if !originalLine.isEmpty {
+                            let formDetails = UILabel()
+                            formDetails.text = originalLine
+                            formDetails.textColor = .white
+                            formDetails.font = .systemFont(ofSize: 10, weight: .semibold)
+                            formDetails.textAlignment = .center
+                            formDetails.numberOfLines = 2
+                            formDetails.lineBreakMode = .byTruncatingMiddle
+                            formDetails.backgroundColor = UIColor(red: 0.035, green: 0.10, blue: 0.17, alpha: 1)
+                            formDetails.layer.cornerRadius = 7
+                            formDetails.layer.masksToBounds = true
+                            formDetails.heightAnchor.constraint(equalToConstant: 30).isActive = true
+                            stack.addArrangedSubview(formDetails)
+                        }
                         let row = UIStackView()
                         row.axis = .horizontal
                         row.spacing = 6
                         row.distribution = .fillEqually
-                        row.addArrangedSubview(makeLargeTrackerButton("Одобрить", color: UIColor(red: 0.08, green: 0.62, blue: 0.30, alpha: 1)) { [weak self] in
+                        let approveTitle = isPunishment ? "ОДОБРИТЬ ФОРМУ\nАДМИНИСТРАТОРА" : "ОДОБРИТЬ СНЯТИЕ\nНАКАЗАНИЯ ИГРОКУ"
+                        let rejectTitle = isPunishment ? "ОТКАЗАТЬ В ФОРМЕ\nАДМИНИСТРАТОРА" : "ОТКАЗАТЬ В СНЯТИИ\nНАКАЗАНИЯ ИГРОКУ"
+                        row.addArrangedSubview(makeLargeTrackerButton(approveTitle, color: UIColor(red: 0.08, green: 0.62, blue: 0.30, alpha: 1)) { [weak self] in
                             self?.decideAdminAction(fingerprint: fingerprint, approve: true)
                         })
-                        row.addArrangedSubview(makeLargeTrackerButton("Отказать", color: UIColor(red: 0.72, green: 0.16, blue: 0.18, alpha: 1)) { [weak self] in
+                        row.addArrangedSubview(makeLargeTrackerButton(rejectTitle, color: UIColor(red: 0.72, green: 0.16, blue: 0.18, alpha: 1)) { [weak self] in
                             self?.decideAdminAction(fingerprint: fingerprint, approve: false)
                         })
                         stack.addArrangedSubview(row)

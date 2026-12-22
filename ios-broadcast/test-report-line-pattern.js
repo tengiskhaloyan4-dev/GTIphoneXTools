@@ -76,6 +76,13 @@ assert.doesNotMatch(broadcastStart, /defaults\.set\(\[\], forKey: "gtiAdminActio
 assert.match(source, /queue = Array\(queue\.suffix\(50\)\)/,
   "The admin form queue must retain a useful multi-form history");
 
+assert.match(adminParser, /let fingerprint = line\.lowercased\(\)[\s\S]*?joined\(separator: " "\)/,
+  "Admin form identity must retain the full normalized source line, not a collision-prone short hash");
+assert.match(source, /adminActionSeen\.insert\(action\.fingerprint\)\.inserted/,
+  "Repeated OCR frames of the same form must be deduplicated before queue insertion");
+assert.match(source, /defaults\.set\(Array\(adminActionSeen\.suffix\(500\)\)/,
+  "Admin form dedupe identities must be persisted in App Group");
+
 assert.match(source, /entries\.suffix\(40\)/, "Diagnostics must remain memory bounded");
 assert.match(source, /reportStability\.count > 80/, "Stability cache must remain memory bounded");
 assert.match(source, /finishVideoRecording\(defaults: defaults, waitUntilFinished: true\)/, "MP4 finalization must remain intact");

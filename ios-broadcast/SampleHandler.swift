@@ -23,6 +23,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var recordingURL: URL?
     private var recordingStartedAt: TimeInterval = 0
     private var recordingFinishing = false
+    // Keep the completion signal available when ReplayKit calls finish twice
+    // (REC was stopped, then the broadcast itself ended before the writer callback).
+    private var recordingFinishSemaphore: DispatchSemaphore?
 
     // Resolve the same Team-ID-suffixed App Group used by the containing app.
     private var appGroupIdentifier: String {
@@ -240,13 +243,22 @@ final class SampleHandler: RPBroadcastSampleHandler {
             defaults.synchronize()
             return
         }
-        guard !recordingFinishing else { return }
+        if recordingFinishing {
+            if waitUntilFinished, let completion = recordingFinishSemaphore {
+                _ = completion.wait(timeout: .now() + 8)
+            }
+            return
+        }
         recordingFinishing = true
         input.markAsFinished()
         let startedAt = recordingStartedAt
         let completion = DispatchSemaphore(value: 0)
+        recordingFinishSemaphore = completion
         writer.finishWriting { [weak self] in
-            defer { completion.signal() }
+            defer {
+                self?.recordingFinishSemaphore = nil
+                completion.signal()
+            }
             if writer.status == .completed,
                let values = try? url.resourceValues(forKeys: [.fileSizeKey]),
                let fileSize = values.fileSize,

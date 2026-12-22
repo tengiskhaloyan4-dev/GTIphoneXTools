@@ -8,7 +8,7 @@ assert.ok(start >= 0 && end > start, "Missing full-screen report OCR function");
 const reportSource = source.slice(start, end);
 
 function swiftRegex(name) {
-  const found = reportSource.match(new RegExp("let " + name + " = #\\"(.*?)\\"#"));
+  const found = reportSource.match(new RegExp('let ' + name + ' = #"(.*?)"#'));
   assert.ok(found, "Missing Swift regex: " + name);
   return new RegExp(found[1], "u");
 }

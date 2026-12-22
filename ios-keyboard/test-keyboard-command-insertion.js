@@ -42,6 +42,17 @@ assert.ok(adminDecision.includes("queue.remove(at: index)"),
   "Rejecting an admin form must close only that form");
 assert.ok(!adminDecision.includes("gtiTrackerNativeQueue") && !adminDecision.includes("gtiTrackerActiveReport"),
   "Rejecting an admin form must not clear or modify the ordinary player-report queue");
+
+const rejectBranch = adminDecision.slice(adminDecision.indexOf("} else {"));
+assert.doesNotMatch(rejectBranch, /textDocumentProxy\.insertText/,
+  "Rejecting an admin form must insert absolutely no text");
+const followupStart = source.indexOf("private func pressApprovedAdminAction");
+const followupEnd = source.indexOf("private func insertTrackerCommand", followupStart);
+const followupAction = source.slice(followupStart, followupEnd);
+assert.match(followupAction, /stage == "step2"[\s\S]*?insertText\(template\)/,
+  "The second approval tap must insert the configured /a [ATOOLS]: + follow-up");
+assert.match(followupAction, /queue\[index\]\["stage"\] = "closed"/,
+  "The form must close only after the second approval tap");
 assert.ok(source.includes("ОДОБРИТЬ ФОРМУ\\nАДМИНИСТРАТОРА"),
   "Punishment form approval must have its dedicated button label");
 assert.ok(source.includes("ОТКАЗАТЬ В ФОРМЕ\\nАДМИНИСТРАТОРА"),

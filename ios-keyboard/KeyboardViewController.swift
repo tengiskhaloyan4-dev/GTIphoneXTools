@@ -61,7 +61,7 @@ final class KeyboardViewController: UIInputViewController {
     private var smartFieldIndex = 0
     private var smartInput = ""
     private var pendingSpectateID: String?
-    private var keyboardHeight: CGFloat = 296
+    private var keyboardHeight: CGFloat = 225
     // Space reserved below the typing row for iOS-owned globe/dictation controls.
     // Keep this small (0–8 pt) unless device testing shows overlap with iOS controls.
     private let bottomSystemInset: CGFloat = 6
@@ -198,7 +198,7 @@ final class KeyboardViewController: UIInputViewController {
                         guard self.sharedSettingsTimer != nil else { return }
                         let commandsChanged = commands != self.lastSharedCommands
                         if commandsChanged { self.lastSharedCommands = commands }
-                        let normalizedHeight = 296
+                        let normalizedHeight = 225
                         let heightChanged = CGFloat(normalizedHeight) != self.keyboardHeight
                         let adminLevelChanged = normalizedLevel != self.adminLevel
                         if adminLevelChanged { self.adminLevel = normalizedLevel }
@@ -410,7 +410,7 @@ final class KeyboardViewController: UIInputViewController {
     private func applySavedKeyboardHeight() {
         // Keep one stable extension height across every category. The middle
         // content scrolls; only the body region changes when tabs are switched.
-        keyboardHeight = 296
+        keyboardHeight = 225
 
         recordKeyboardBuildDiagnostic("height: apply=\(keyboardHeight) existingConstraint=\(keyboardHeightConstraint != nil)")
         if let constraint = keyboardHeightConstraint {

@@ -738,6 +738,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 reportStability[identity] = candidate
                 let timer = DispatchWorkItem { [weak self] in
                     guard let self else { return }
+                    defer { self.reportStabilityTimers.removeValue(forKey: identity) }
                     guard defaults.bool(forKey: "gtiTrackerEnabled") else {
                         self.reportStability.removeValue(forKey: identity)
                         self.reportStabilityTimers.removeValue(forKey: identity)
@@ -766,7 +767,14 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 reportStateQueue.asyncAfter(deadline: .now() + 0.75, execute: timer)
             }
         }
-        reportStability = reportStability.filter { capturedAt - $0.value.stableSince <= 0.75 || $0.value.hits >= 2 }
+        let expiredKeys = reportStability.compactMap { key, value in
+            capturedAt - value.stableSince > 0.75 && value.hits < 2 ? key : nil
+        }
+        for key in expiredKeys {
+            reportStabilityTimers[key]?.cancel()
+            reportStabilityTimers.removeValue(forKey: key)
+            reportStability.removeValue(forKey: key)
+        }
         if reportStability.count > 80 {
             let keep = reportStability.sorted { $0.value.stableSince > $1.value.stableSince }.prefix(80)
             let keepKeys = Set(keep.map { $0.key })
@@ -907,10 +915,13 @@ final class SampleHandler: RPBroadcastSampleHandler {
         func protectedTokens(_ value: String) -> [String] {
             let pattern = #"(?<![\p{L}\p{N}])[\p{L}\p{N}_.-]*\d[\p{L}\p{N}_.-]*|(?<![\p{L}\p{N}])[\p{L}]+_[\p{L}\p{N}_.-]+"#
             guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
-            let range = NSRange(value.startIndex..<value.endIndex, in: value)
-            return regex.matches(in: value, range: range).compactMap { Range($0.range, in: value).map { String(value[$0]) } }
+            let normalized = value.precomposedStringWithCompatibilityMapping
+                .lowercased(with: Locale(identifier: "ru_RU"))
+                .replacingOccurrences(of: "ё", with: "е")
+            let range = NSRange(normalized.startIndex..<normalized.endIndex, in: normalized)
+            return regex.matches(in: normalized, range: range).compactMap { Range($0.range, in: normalized).map { String(normalized[$0]) } }
         }
-        if protectedTokens(left) != protectedTokens(right) { return false }
+        if protectedTokens(lhs) != protectedTokens(rhs) { return false }
         if left == right || left.hasPrefix(right) || right.hasPrefix(left) { return true }
         let a = Array(left)
         let b = Array(right)

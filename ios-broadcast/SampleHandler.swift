@@ -614,7 +614,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             let compatible = value.precomposedStringWithCompatibilityMapping
                 .lowercased(with: Locale(identifier: "ru_RU"))
                 .replacingOccurrences(of: "ё", with: "е")
-            let cleaned = compatible.replacingOccurrences(of: "[^\p{L}\p{N}_]+", with: " ", options: .regularExpression)
+            let cleaned = compatible.replacingOccurrences(of: "[^\\p{L}\\p{N}_]+", with: " ", options: .regularExpression)
             return cleaned.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         }
         func containsReportMarker(_ value: String) -> Bool {
@@ -641,7 +641,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
 
         let legacyPattern = try? NSRegularExpression(
-            pattern: "\\[\\s*🟢?\\s*вы не ответили на репорт\\s*\\]\\s*[:：-]\\s*\\[\\s*([\p{L}\p{N}_.-]{1,32})\\s*\\]\\s*\\[\\s*(\d{1,12})\\s*\\]\\s*[:：;-]\\s*\\[\\s*(.{1,500}?)\\s*\\]",
+            pattern: "\\[\\s*🟢?\\s*вы не ответили на репорт\\s*\\]\\s*[:：-]\\s*\\[\\s*([\\p{L}\\p{N}_.-]{1,32})\\s*\\]\\s*\\[\\s*(\\d{1,12})\\s*\\]\\s*[:：;-]\\s*\\[\\s*(.{1,500}?)\\s*\\]",
             options: [.caseInsensitive]
         )
         let reportLinePattern = try? NSRegularExpression(
@@ -653,7 +653,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             options: [.caseInsensitive]
         )
         let headerOnlyPattern = try? NSRegularExpression(
-            pattern: "^\\s*([\p{L}\p{N}_.-]{1,32})\\s*\\[\\s*(\d{1,12})\\s*\\]\\s*[:：;]?\\s*$",
+            pattern: "^\\s*([\\p{L}\\p{N}_.-]{1,32})\\s*\\[\\s*(\\d{1,12})\\s*\\]\\s*[:：;]?\\s*$",
             options: [.caseInsensitive]
         )
 
@@ -901,7 +901,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             let compatible = value.precomposedStringWithCompatibilityMapping
                 .lowercased(with: Locale(identifier: "ru_RU"))
                 .replacingOccurrences(of: "ё", with: "е")
-            let pattern = "[^\p{L}\p{N}_]+"
+            let pattern = "[^\\p{L}\\p{N}_]+"
             let cleaned = compatible.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
             return cleaned.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         }
@@ -956,7 +956,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             let compatible = value.precomposedStringWithCompatibilityMapping
                 .lowercased(with: Locale(identifier: "ru_RU"))
                 .replacingOccurrences(of: "ё", with: "е")
-            let pattern = "[^\p{L}\p{N}_]+"
+            let pattern = "[^\\p{L}\\p{N}_]+"
             let cleaned = compatible.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
             return cleaned.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         }

@@ -56,11 +56,11 @@ const adminParser = source.slice(adminParserStart, adminParserEnd);
 for (const command of ["jail", "mute", "warn", "ban", "unjail", "unmute", "unwarn", "offunban"]) {
   assert.ok(adminParser.includes(command), "Admin form parser must recognize /" + command);
 }
-assert.match(adminParser, /command = "\\/\\(commandName\\) \\(args\\) \| \\(signature\\)"/,
+assert.ok(adminParser.includes('command = "/\\(commandName) \\(args) | \\(signature)"'),
   "Punishment commands must append the admin signature");
-assert.match(adminParser, /command = "\\/\\(commandName\\) \\(args\\)"/,
+assert.ok(adminParser.includes('command = "/\\(commandName) \\(args)"'),
   "Revocation commands must preserve their exact command name and arguments");
-assert.match(adminParser, /preserve \\/offunban; it is not an alias for \\/unban/,
+assert.ok(adminParser.includes("preserve /offunban; it is not an alias for /unban"),
   "/offunban must never be rewritten as /unban");
 
 assert.match(source, /entries\.suffix\(40\)/, "Diagnostics must remain memory bounded");

@@ -463,6 +463,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
         var acceptedLines: [String] = []
         var acceptedConfidences: [Double] = []
+        var lastAcceptedBox: CGRect?
         for observation in observations {
             guard let candidate = observation.topCandidates(1).first else { continue }
             let line = candidate.string
@@ -470,41 +471,31 @@ final class SampleHandler: RPBroadcastSampleHandler {
             let standardMatch = regex.firstMatch(in: line, range: fullRange)
             let alternateMatch = alternateRegex.firstMatch(in: line, range: fullRange)
             guard let match = standardMatch ?? alternateMatch,
-                  let nickRange = Range(match.range(at: 2), in: line),
                   let idRange = Range(match.range(at: 3), in: line),
-                  Int(line[idRange]).map({ $0 > 0 }) == true,
-                  let textRange = Range(match.range(at: 4), in: line) else {
-                if line.range(of: #"\d{1,2}:\d{2}.*\[[0-9]+\]"#, options: .regularExpression) != nil {
-                    recordTrackerDiagnostic(defaults, "Отклонено: структура не совпала: \(line)")
+                  Int(line[idRange]).map({ $0 > 0 }) == true else {
+                let headerPattern = #"^\s*(?:\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s+)?[\p{L}\p{N}_.-]{1,32}\s*\[\s*\d{1,12}\s*\]\s*[:：]?\s*$"#
+                let isHeader = line.range(of: headerPattern, options: [.regularExpression, .caseInsensitive]) != nil
+                if !isHeader && !line.uppercased().contains("<ADM>"), let previousBox = lastAcceptedBox, !acceptedLines.isEmpty {
+                    let box = observation.boundingBox
+                    let gap = previousBox.minY - box.maxY
+                    if gap >= -0.01 && gap <= max(previousBox.height * 1.8, 0.025) &&
+                       abs(previousBox.minX - box.minX) <= 0.10 {
+                        acceptedLines[acceptedLines.count - 1] += " " + line
+                        acceptedConfidences[acceptedConfidences.count - 1] =
+                            min(acceptedConfidences[acceptedConfidences.count - 1], Double(candidate.confidence))
+                        lastAcceptedBox = box
+                        continue
+                    }
+                }
+                if line.contains("[") && line.contains("]") && !line.uppercased().contains("<ADM>") {
+                    recordTrackerDiagnostic(defaults, "Отклонено: структура репорта не совпала: \(line)")
                 }
                 continue
             }
-            let usesExplicitBracketIDFormat = standardMatch == nil && alternateMatch != nil
-            guard let nickObservation = try? candidate.boundingBox(for: nickRange),
-                  let textObservation = try? candidate.boundingBox(for: textRange) else {
-                recordTrackerDiagnostic(defaults, "Отклонено: рамки ника/текста не получены: \(line)")
-                continue
-            }
-            let nickRect = nickObservation.boundingBox
-            let textRect = textObservation.boundingBox
-            let fractions = colorFractions(pixelBuffer: pixelBuffer, redRect: nickRect, yellowRect: textRect)
-            let redFraction = fractions?.red ?? 0
-            let yellowFraction = fractions?.yellow ?? 0
-            let colorValidated =
-                redFraction >= TrackerColorThresholds.minimumRedFraction &&
-                yellowFraction >= TrackerColorThresholds.minimumYellowFraction
-            // Some Grand Mobile chat layouts render timestamp + nickname + [ID] + body
-            // as one white line. Accept only this explicit [ID] format with strong OCR
-            // confidence, even when the frame pixel format cannot be sampled for colors.
-            let confidence = Double(candidate.confidence)
-            // ReplayKit can deliver a full-screen pixel buffer in a format that Vision
-            // can OCR but the color sampler cannot inspect. In that case, accept a
-            // strongly recognized explicit Nick[ID] report line instead of silently
-            // dropping it. When pixels are available, keep the red-nickname/yellow-text
-            // color gate; the alternate explicit-ID layout retains its existing gate.
-            // Color sampling is diagnostic-only. Never reject a structured Nick[ID] report by color or OCR confidence.
+            // OCR confidence and pixel colors are deliberately not acceptance criteria.
             acceptedLines.append(line)
             acceptedConfidences.append(Double(candidate.confidence))
+            lastAcceptedBox = observation.boundingBox
         }
         guard !acceptedLines.isEmpty else { return }
         let text = acceptedLines.joined(separator: "\n")

@@ -141,6 +141,11 @@ final class SampleHandler: RPBroadcastSampleHandler {
         defaults.set(false, forKey: "gtiTrackerEnabled")
         defaults.set(0.0, forKey: "trackerStartedAt")
         defaults.set(false, forKey: "gtiVideoRecordingEnabled")
+        reportStateQueue.sync {
+            reportStabilityTimers.values.forEach { $0.cancel() }
+            reportStabilityTimers.removeAll()
+            reportStability.removeAll(keepingCapacity: true)
+        }
         defaults.set(Date().timeIntervalSince1970, forKey: "gtiBroadcastStoppedAt")
         clearTrackerReportPayload(defaults)
         defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")

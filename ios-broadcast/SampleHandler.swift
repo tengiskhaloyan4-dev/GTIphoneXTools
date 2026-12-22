@@ -425,7 +425,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     private func parseAdminActionLine(_ rawLine: String) -> (admLevel: Int, adminNickname: String, adminID: String, commandName: String, command: String, buttonTitle: String, fingerprint: String)? {
         let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
-        let pattern = #"^<ADM>\\s+\\((\\d+)\\)\\s+([A-Za-z][A-Za-z0-9]*(?:_[A-Za-z][A-Za-z0-9]*)+)\\[(\\d{1,12})\\]:\\s+/(jail|mute|warn|ban|unjail|unmute|unwarn|offunban)(?:\\s+(.+))?$"#
+        let pattern = #"^<ADM>\s+\((\d+)\)\s+([A-Za-z][A-Za-z0-9]*(?:_[A-Za-z][A-Za-z0-9]*)+)\[(\d{1,12})\]:\s+/(jail|mute|warn|ban|unjail|unmute|unwarn|offunban)(?:\s+(.+))?$"#
         guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
               let match = regex.firstMatch(in: line, range: NSRange(line.startIndex..<line.endIndex, in: line)),
               let levelRange = Range(match.range(at: 1), in: line),
@@ -447,10 +447,10 @@ final class SampleHandler: RPBroadcastSampleHandler {
             let signature = String(nameParts[0].prefix(1)).uppercased() + "." + nameParts.dropFirst().joined(separator: "_")
             // Keep the command arguments exactly as written in the admin form.
             // Different punishment commands may have different argument grammars.
-            command = "/\\(commandName) \\(args) | \\(signature)"
+            command = "/\(commandName) \(args) | \(signature)"
         } else {
             // In particular, preserve /offunban; it is not an alias for /unban.
-            command = "/\\(commandName) \\(args)"
+            command = "/\(commandName) \(args)"
         }
         let normalized = line.lowercased().split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         var hash: UInt32 = 2166136261

@@ -502,17 +502,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             // strongly recognized explicit Nick[ID] report line instead of silently
             // dropping it. When pixels are available, keep the red-nickname/yellow-text
             // color gate; the alternate explicit-ID layout retains its existing gate.
-            let uncoloredHighConfidenceFallback = fractions == nil && confidence >= 0.72
-            guard colorValidated ||
-                  (usesExplicitBracketIDFormat && confidence >= 0.55) ||
-                  uncoloredHighConfidenceFallback else {
-                recordTrackerDiagnostic(defaults, String(format: "Отклонено: red=%.3f (min %.3f), yellow=%.3f (min %.3f), pixelSample=%@, explicitID=%@, confidence=%.3f: %@",
-                    redFraction, TrackerColorThresholds.minimumRedFraction,
-                    yellowFraction, TrackerColorThresholds.minimumYellowFraction,
-                    fractions == nil ? "unavailable" : "available",
-                    usesExplicitBracketIDFormat ? "yes" : "no", candidate.confidence, line))
-                continue
-            }
+            // Color sampling is diagnostic-only. Never reject a structured Nick[ID] report by color or OCR confidence.
             acceptedLines.append(line)
             acceptedConfidences.append(Double(candidate.confidence))
         }
@@ -526,7 +516,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         NSLog("GTI Tracker OCR: %@", message)
         var entries = defaults.array(forKey: "gtiTrackerColorDiagnostics") as? [String] ?? []
         entries.append("[\(Date().timeIntervalSince1970)] \(message)")
-        defaults.set(Array(entries.suffix(100)), forKey: "gtiTrackerColorDiagnostics")
+        defaults.set(Array(entries.suffix(40)), forKey: "gtiTrackerColorDiagnostics")
     }
 
     private func colorFractions(pixelBuffer: CVPixelBuffer, redRect: CGRect, yellowRect: CGRect) -> (red: Double, yellow: Double)? {
@@ -579,8 +569,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     private func detectReports(in frameText: String, defaults: UserDefaults, capturedAt: TimeInterval, confidence: Double, lineConfidences: [Double]) {
         guard defaults.bool(forKey: "gtiTrackerEnabled") else { return }
-        let sensitivity = defaults.string(forKey: "gtiTrackerSensitivity") ?? "high"
-        let threshold: Double = sensitivity == "normal" ? 0.35 : (sensitivity == "maximum" ? 0.55 : 0.40)
+        // Structured Nick[ID] reports are independent of user sensitivity and OCR confidence.
+        let threshold: Double = 0.0
         let rawLines = frameText.components(separatedBy: .newlines)
         let lineEntries: [(text: String, confidence: Double)] = rawLines.enumerated().compactMap { index, rawLine in
             let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -609,7 +599,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             pattern: "нет\\s+активн(?:ых|ый|ого)\\s+репорт",
             options: [.caseInsensitive]
         )
-        if confidence >= threshold, let noActiveReport,
+        if let noActiveReport,
            noActiveReport.firstMatch(in: combined, range: NSRange(combined.startIndex..<combined.endIndex, in: combined)) != nil {
             defaults.set(capturedAt, forKey: "gtiTrackerNoActiveBannerAt")
             let queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
@@ -650,14 +640,14 @@ final class SampleHandler: RPBroadcastSampleHandler {
             var nickname = ""
             var playerID = ""
             var body = ""
-            if let match, entry.confidence >= 0.16,
+            if let match,
                let nickRange = Range(match.range(at: 2), in: line),
                let idRange = Range(match.range(at: 3), in: line),
                let bodyRange = Range(match.range(at: 4), in: line) {
                 nickname = String(line[nickRange])
                 playerID = String(line[idRange])
                 body = String(line[bodyRange]).trimmingCharacters(in: .whitespacesAndNewlines)
-            } else if let alternateMatch, entry.confidence >= 0.16,
+            } else if let alternateMatch,
                       let nickRange = Range(alternateMatch.range(at: 2), in: line),
                       let idRange = Range(alternateMatch.range(at: 3), in: line),
                       let bodyRange = Range(alternateMatch.range(at: 4), in: line) {
@@ -666,11 +656,10 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 body = String(line[bodyRange]).trimmingCharacters(in: .whitespacesAndNewlines)
             } else if let header = headerOnlyPattern?.firstMatch(in: line, range: range),
                       index < lineEntries.count,
-                      lineEntries[index].confidence >= max(0.35, threshold * 0.75) {
+                      true {
                 let nextLine = lineEntries[index].text.trimmingCharacters(in: .whitespacesAndNewlines)
                 let nextRange = NSRange(nextLine.startIndex..<nextLine.endIndex, in: nextLine)
-                if containsReportMarker(line) || containsReportMarker(nextLine),
-                   !nextLine.isEmpty && headerOnlyPattern?.firstMatch(in: nextLine, range: nextRange) == nil,
+                if !nextLine.isEmpty && headerOnlyPattern?.firstMatch(in: nextLine, range: nextRange) == nil,
                    let nickRange = Range(header.range(at: 1), in: line),
                    let idRange = Range(header.range(at: 2), in: line) {
                     nickname = String(line[nickRange])
@@ -691,45 +680,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
             ])
         }
 
-        // Vision can expose a report line progressively (e.g. "пом" -> "помогите, нужна помощь").
-        // Do not publish the first fragment. Wait until the same full body is stable across
-        // two consecutive OCR frames and has not changed for at least 0.25 seconds.
-        let candidateKeys = Set(parsedReports.map {
-            "\(($0["id"] as? String ?? ""))|\(($0["nickname"] as? String ?? "").lowercased())"
-        })
-        for key in Array(reportStability.keys) where !candidateKeys.contains(key) {
-            if let candidate = reportStability[key], capturedAt - candidate.stableSince > 3.0 {
-                reportStability.removeValue(forKey: key)
-            }
-        }
-        var stableReports: [[String: Any]] = []
-        for report in parsedReports {
-            let id = report["id"] as? String ?? ""
-            let nickname = report["nickname"] as? String ?? ""
-            let body = (report["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let key = "\(id)|\(nickname.lowercased())"
-            if let previous = reportStability[key] {
-                // OCR text may grow while Vision finishes reading the same line.
-                // Keep the longest prefix-compatible version instead of resetting
-                // the stability counter on every small OCR improvement.
-                if body == previous.text || body.hasPrefix(previous.text) || previous.text.hasPrefix(body) {
-                    let bestBody = body.count >= previous.text.count ? body : previous.text
-                    let hits = previous.hits + 1
-                    reportStability[key] = (bestBody, hits, previous.stableSince)
-                    if hits >= 2 && capturedAt - previous.stableSince >= 0.15 {
-                        var stableReport = report
-                        stableReport["text"] = bestBody
-                        stableReports.append(stableReport)
-                    }
-                } else {
-                    reportStability[key] = (body, 1, capturedAt)
-                }
-            } else {
-                reportStability[key] = (body, 1, capturedAt)
-            }
-        }
-        parsedReports = stableReports
-        guard !parsedReports.isEmpty else { return }
+        // Do not wait for multi-frame stability; exact ID+nickname+text fingerprints below prevent duplicates.
+        reportStability.removeAll(keepingCapacity: true)
         let now = Date().timeIntervalSince1970
         let handled = (defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? [])
             .filter { now - ($0["timestamp"] as? Double ?? 0) < 30 * 24 * 60 * 60 }

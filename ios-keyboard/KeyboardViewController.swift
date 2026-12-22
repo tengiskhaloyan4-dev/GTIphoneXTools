@@ -610,9 +610,16 @@ final class KeyboardViewController: UIInputViewController {
         guard let index = queue.firstIndex(where: { ($0["fingerprint"] as? String) == fingerprint }) else { return }
         guard (queue[index]["approvalState"] as? String ?? "pending") == "pending" else { return }
         if approve {
+            guard let command = queue[index]["command"] as? String, !command.isEmpty else { return }
             queue[index]["approvalState"] = "approved"
-            queue[index]["stage"] = "step1"
+            queue[index]["stage"] = "step2"
+            updateAdminActionQueue(queue, defaults: defaults)
+            // The first approval tap inserts the administrator's form command.
+            // The second tap inserts the follow-up confirmation; neither sends it.
+            textDocumentProxy.insertText(command)
+            return
         } else {
+            // Reject only this admin form. The independent player-report queue is untouched.
             queue.remove(at: index)
         }
         updateAdminActionQueue(queue, defaults: defaults)

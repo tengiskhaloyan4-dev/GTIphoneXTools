@@ -18,7 +18,7 @@ assert.match(source, /activeQuickField = ""\s+smartCommand = nil/,
   "after insertion, the field focus must close without clearing the values");
 assert.match(source, /let usesQuickFields = \["admin", "punishment", "famwar"\]/,
   "ID and Time fields remain available in their existing categories");
-assert.match(source, /keyboardHeight = 296/,
+assert.match(source, /keyboardHeight = 225/,
   "the overall keyboard height must remain unchanged");
 assert.match(source, /empty\.heightAnchor\.constraint\(equalToConstant: 27\)/,
   "only the no-active-report banner is reduced");

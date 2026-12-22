@@ -115,11 +115,11 @@ function trackerHarness() {
     advance(seconds) {
       now += seconds;
       if (timer && now >= timer.due) {
+        const firedTimer = timer;
         const pending = candidate;
         timer = null;
         candidate = null;
-        if (enabled && pending && pending.key === timer?.key) published.push(pending);
-        else if (enabled && pending) published.push(pending);
+        if (enabled && pending && firedTimer && pending.key === firedTimer.key) published.push(pending);
       }
     },
     disable() { enabled = false; timer = null; candidate = null; },

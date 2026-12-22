@@ -475,7 +475,13 @@ final class SampleHandler: RPBroadcastSampleHandler {
                   Int(line[idRange]).map({ $0 > 0 }) == true else {
                 let headerPattern = #"^\s*(?:\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s+)?[\p{L}\p{N}_.-]{1,32}\s*\[\s*\d{1,12}\s*\]\s*[:：]?\s*$"#
                 let isHeader = line.range(of: headerPattern, options: [.regularExpression, .caseInsensitive]) != nil
-                if !isHeader && !line.uppercased().contains("<ADM>"), let previousBox = lastAcceptedBox, !acceptedLines.isEmpty {
+                if isHeader {
+                    acceptedLines.append(line)
+                    acceptedConfidences.append(Double(candidate.confidence))
+                    lastAcceptedBox = observation.boundingBox
+                    continue
+                }
+                if !line.uppercased().contains("<ADM>"), let previousBox = lastAcceptedBox, !acceptedLines.isEmpty {
                     let box = observation.boundingBox
                     let gap = previousBox.minY - box.maxY
                     if gap >= -0.01 && gap <= max(previousBox.height * 1.8, 0.025) &&

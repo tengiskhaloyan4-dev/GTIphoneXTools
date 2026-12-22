@@ -19,6 +19,15 @@ assert.match(source, /keyboardHeight = 296/,
   "the overall keyboard height must remain unchanged");
 assert.match(source, /empty\.heightAnchor\.constraint\(equalToConstant: 27\)/,
   "only the no-active-report banner is reduced");
+const reviewAction = source.slice(source.indexOf("private func setTrackerReviewing"), source.indexOf("private func updateAdminActionQueue"));
+assert.match(reviewAction, /syncTrackerActiveReport/,
+  "the review button must persist the active report state");
+assert.match(reviewAction, /trackerSyncVersion/,
+  "the keyboard must receive a version change after review approval");
+assert.match(reviewAction, /scheduleTrackerKeyboardRefresh/,
+  "the review button must refresh its visible state");
+assert.match(source, /details\.text = "\\(reviewState)\\n/,
+  "the report card must visibly show review approval");
 
 function insert(template, values) {
   return template.replace(/\{([a-zA-Zа-яА-Я0-9_]+)(\?)?\}/g, (_, key) => {

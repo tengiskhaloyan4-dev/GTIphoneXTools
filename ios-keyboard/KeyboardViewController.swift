@@ -1217,13 +1217,13 @@ final class KeyboardViewController: UIInputViewController {
                 let empty = UILabel()
                 empty.text = "[🔴 нет активных репортов]\nОжидание нового обращения из Chat Tracker."
                 empty.textColor = .white
-                empty.font = .systemFont(ofSize: 10, weight: .semibold)
+                empty.font = .systemFont(ofSize: 9, weight: .semibold)
                 empty.textAlignment = .center
                 empty.numberOfLines = 2
                 empty.backgroundColor = UIColor(red: 0.30, green: 0.04, blue: 0.09, alpha: 1)
                 empty.layer.cornerRadius = 9
                 empty.clipsToBounds = true
-                empty.heightAnchor.constraint(equalToConstant: 34).isActive = true
+                empty.heightAnchor.constraint(equalToConstant: 27).isActive = true
                 stack.addArrangedSubview(empty)
             }
             let trackerActionRow = UIStackView()
@@ -1855,8 +1855,16 @@ final class KeyboardViewController: UIInputViewController {
 
     private func runCommand(_ item: [String: Any]) {
         smartValues = [:]
+        // A command tap must not leave the ID/Time field in typing mode.
+        // Keep the entered values visible and reusable after insertion.
+        activeQuickField = ""
 
-        guard let template = item["template"] as? String else {
+        let template = (item["template"] as? String)
+            ?? (item["command"] as? String)
+            ?? (item["text"] as? String)
+        guard let template, !template.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            recordKeyboardBuildDiagnostic("command: rejected because template is missing", flush: true)
+            showKeyboardNotice("У этой кнопки не найден шаблон команды. Проверь её настройки в приложении.")
             return
         }
 
@@ -1956,6 +1964,10 @@ final class KeyboardViewController: UIInputViewController {
         }
 
         smartValues[field.key] = value
+        let normalizedKey = field.key.lowercased()
+        if normalizedKey == "id" || normalizedKey == "time" {
+            quickValues[normalizedKey] = value
+        }
         smartInput = ""
         smartFieldIndex += 1
 
@@ -2011,7 +2023,12 @@ final class KeyboardViewController: UIInputViewController {
             in: .whitespacesAndNewlines
         )
 
+        guard !output.isEmpty else {
+            showKeyboardNotice("Команда пустая. Проверь заполнение ID и Time.")
+            return
+        }
         textDocumentProxy.insertText(output)
+        recordKeyboardBuildDiagnostic("command: inserted template length=\(output.count)", flush: true)
 
         if (selectedCategory == "tracker" || (smartCommand?["spectate"] as? Bool ?? false)),
            let id = smartValues.first(
@@ -2022,6 +2039,7 @@ final class KeyboardViewController: UIInputViewController {
         }
 
         smartMode = false
+        activeQuickField = ""
         smartCommand = nil
         smartFields = []
         smartValues = [:]

@@ -575,9 +575,24 @@ final class KeyboardViewController: UIInputViewController {
                 }
             }
             defaults.set(queue, forKey: "gtiTrackerNativeQueue")
+            self.syncTrackerActiveReport(defaults, queue: queue)
             defaults.set(reviewing ? eventKey : "", forKey: "gtiTrackerReviewingReportKey")
             defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
             defaults.synchronize()
+            DispatchQueue.main.async { [weak self] in
+                guard let self,
+                      let current = self.trackerReport,
+                      self.trackerFingerprint(
+                        id: current["id"] as? String ?? "",
+                        nickname: current["nickname"] as? String ?? "",
+                        text: current["text"] as? String ?? ""
+                      ) == fingerprint else { return }
+                var updated = current
+                updated["reviewing"] = reviewing
+                self.trackerReport = updated
+                self.trackerActionsExpanded = reviewing
+                self.scheduleTrackerKeyboardRefresh()
+            }
         }
     }
 
@@ -1141,7 +1156,7 @@ final class KeyboardViewController: UIInputViewController {
                 details.textColor = .white
                 details.font = .systemFont(ofSize: 11, weight: .semibold)
                 let reviewState = (report["reviewing"] as? Bool == true) ? "[✅ РАССМОТРЕНИЕ ОДОБРЕНО]" : "[🟢 НЕОТВЕЧЕННЫЙ РЕПОРТ]"
-                details.text = "[🟢 новый репорт]\n\(nickname)[\(playerID)]: \(reportText)"
+                details.text = "\(reviewState)\n\(nickname)[\(playerID)]: \(reportText)"
                 details.translatesAutoresizingMaskIntoConstraints = false
                 card.addSubview(details)
                 NSLayoutConstraint.activate([

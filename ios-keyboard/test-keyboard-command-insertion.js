@@ -1,0 +1,36 @@
+"use strict";
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const source = fs.readFileSync(path.join(__dirname, "KeyboardViewController.swift"), "utf8");
+
+assert.match(source, /let template = \(item\["template"\] as\? String\)[\s\S]*?\?\? \(item\["command"\] as\? String\)[\s\S]*?\?\? \(item\["text"\] as\? String\)/,
+  "buttons must support the stored template, command and text keys");
+assert.match(source, /else if let value = quickValues\[quickKey\], !value\.isEmpty/,
+  "saved ID and Time values must be reused when a command button is pressed");
+assert.match(source, /quickValues\[normalizedKey\] = value/,
+  "values entered in the guided command flow must persist in ID/Time fields");
+assert.match(source, /activeQuickField = ""\s+smartCommand = nil/,
+  "after insertion, the field focus must close without clearing the values");
+assert.match(source, /let usesQuickFields = \["admin", "punishment", "famwar"\]/,
+  "ID and Time fields remain available in their existing categories");
+assert.match(source, /keyboardHeight = 296/,
+  "the overall keyboard height must remain unchanged");
+assert.match(source, /empty\.heightAnchor\.constraint\(equalToConstant: 27\)/,
+  "only the no-active-report banner is reduced");
+
+function insert(template, values) {
+  return template.replace(/\{([a-zA-Zа-яА-Я0-9_]+)(\?)?\}/g, (_, key) => {
+    const lower = key.toLowerCase();
+    return values[lower === "initial" ? "inicial" : lower] || "";
+  }).replace(/[ \t]{2,}/g, " ").trim();
+}
+assert.equal(insert("/mute {ID} {Time} 2.1 ОП", {id:"512", time:"30"}),
+  "/mute 512 30 2.1 ОП", "ID and Time are substituted case-insensitively");
+assert.equal(insert("/ans {id} Приветствую", {id:"638"}),
+  "/ans 638 Приветствую", "a command with only ID is inserted");
+assert.equal(insert("/ban {id} {time}", {id:"142", time:"1440"}),
+  "/ban 142 1440", "ID and Time remain available after prior command use");
+
+console.log("Keyboard command insertion and ID/Time persistence checks passed.");

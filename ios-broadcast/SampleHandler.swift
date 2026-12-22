@@ -730,6 +730,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 if hits >= 2 {
                     reportStabilityTimers[identity]?.cancel()
                     reportStabilityTimers.removeValue(forKey: identity)
+                    reportStability.removeValue(forKey: identity)
                     stableReports.append(confirmed)
                 }
             } else {

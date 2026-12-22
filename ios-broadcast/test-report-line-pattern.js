@@ -63,6 +63,19 @@ assert.ok(adminParser.includes('command = "/\\(commandName) \\(args)"'),
 assert.ok(adminParser.includes("preserve /offunban; it is not an alias for /unban"),
   "/offunban must never be rewritten as /unban");
 
+const broadcastStart = source.slice(source.indexOf("override func broadcastStarted"),
+  source.indexOf("override func broadcastPaused"));
+assert.match(broadcastStart, /adminActionSeen = Set\(defaults\.array\(forKey: "gtiAdminActionSeenFingerprints"\)/,
+  "Admin OCR dedupe fingerprints must be restored from App Group when the broadcast restarts");
+assert.match(broadcastStart, /adminActionBaselineReady = defaults\.bool\(forKey: "gtiAdminActionBaselineReady"\)/,
+  "Admin OCR baseline state must survive a broadcast restart");
+assert.doesNotMatch(broadcastStart, /defaults\.set\(\[\], forKey: "gtiAdminActionQueue"\)/,
+  "Starting a broadcast must not erase pending or approved admin forms");
+assert.doesNotMatch(broadcastStart, /defaults\.set\(\[\], forKey: "gtiAdminActionSeenFingerprints"\)/,
+  "Starting a broadcast must not erase admin form dedupe history");
+assert.match(source, /queue = Array\(queue\.suffix\(50\)\)/,
+  "The admin form queue must retain a useful multi-form history");
+
 assert.match(source, /entries\.suffix\(40\)/, "Diagnostics must remain memory bounded");
 assert.match(source, /reportStability\.count > 80/, "Stability cache must remain memory bounded");
 assert.match(source, /finishVideoRecording\(defaults: defaults, waitUntilFinished: true\)/, "MP4 finalization must remain intact");

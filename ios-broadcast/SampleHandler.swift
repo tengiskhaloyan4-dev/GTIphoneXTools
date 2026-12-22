@@ -450,10 +450,11 @@ final class SampleHandler: RPBroadcastSampleHandler {
             // In particular, preserve /offunban; it is not an alias for /unban.
             command = "/\(commandName) \(args)"
         }
-        let normalized = line.lowercased().split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
-        var hash: UInt32 = 2166136261
-        for byte in normalized.utf8 { hash ^= UInt32(byte); hash = hash &* 16777619 }
-        let fingerprint = String(format: "%08x", hash)
+        // Store the complete normalized source line as the identity. A short
+        // 32-bit hash could theoretically collide and merge two different forms.
+        let fingerprint = line.lowercased()
+            .split(whereSeparator: { $0.isWhitespace })
+            .joined(separator: " ")
         let title = isPunishment ? "ОДОБРИТЬ ФОРМУ АДМИНИСТРАТОРА" : "ОДОБРИТЬ СНЯТИЕ НАКАЗАНИЯ ИГРОКУ"
         return (admLevel, adminNickname, adminID, commandName, command, title, fingerprint)
     }

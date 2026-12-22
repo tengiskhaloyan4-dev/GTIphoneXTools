@@ -467,6 +467,10 @@ final class SampleHandler: RPBroadcastSampleHandler {
         for observation in observations {
             guard let candidate = observation.topCandidates(1).first else { continue }
             let line = candidate.string
+            if line.range(of: #"^\\s*<ADM>\\b"#, options: [.regularExpression, .caseInsensitive]) != nil {
+                recordTrackerDiagnostic(defaults, "Пропущена строка <ADM>, она обрабатывается отдельно: \\(line)")
+                continue
+            }
             let fullRange = NSRange(line.startIndex..<line.endIndex, in: line)
             let standardMatch = regex.firstMatch(in: line, range: fullRange)
             let alternateMatch = alternateRegex.firstMatch(in: line, range: fullRange)

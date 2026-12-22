@@ -19,7 +19,9 @@ for (const line of [
   "Maks_Tita[142] : помогите",
   "Andrey_Play[638] : Меня обманули, прошу помочь!",
   "08:56 Ivan_Ivanov[512] : Здравствуйте, игрок оскорбляет меня в чате",
-  "[08:56] Maks_Tita[142] помогите"
+  "[08:56] Maks_Tita[142] помогите",
+  // White nickname and white body are valid: OCR color is never an acceptance gate.
+  "13:42 White_Player[777]: обычный белый текст репорта"
 ]) {
   const match = standard.exec(line);
   assert.ok(match, "Expected report format to match: " + line);
@@ -34,6 +36,8 @@ assert.match(source, /let gap = previousBox\.minY - box\.maxY/, "Wrapped lines m
 assert.match(source, /acceptedLines\[acceptedLines\.count - 1\] \+= " " \+ line/, "Wrapped text must be appended");
 assert.doesNotMatch(reportSource, /guard colorValidated/);
 assert.doesNotMatch(reportSource, /uncoloredHighConfidenceFallback/);
+assert.doesNotMatch(reportSource, /colorValidated/,
+  "red/yellow pixel colors must not be required for a structured report");
 assert.match(source, /reportStateQueue\.sync/, "OCR and timer state must be serialized");
 assert.match(source, /reportStateQueue\.asyncAfter\(deadline: \.now\(\) \+ 0\.75/, "Single-frame fallback must run after 0.75 seconds without another frame");
 assert.match(source, /forceSingleFrame: true/, "Timer must publish the saved single-frame candidate");
@@ -48,6 +52,12 @@ assert.match(source, /<ADM>/, "ADM records must remain excluded from report OCR"
 assert.match(source, /entries\.suffix\(40\)/, "Diagnostics must remain memory bounded");
 assert.match(source, /reportStability\.count > 80/, "Stability cache must remain memory bounded");
 assert.match(source, /finishVideoRecording\(defaults: defaults, waitUntilFinished: true\)/, "MP4 finalization must remain intact");
+assert.match(source, /private var recordingFinishSemaphore: DispatchSemaphore\?/,
+  "MP4 finalization completion must survive repeated stop callbacks");
+assert.match(source, /if recordingFinishing \{\s*if waitUntilFinished, let completion = recordingFinishSemaphore \{\s*_ = completion\.wait/,
+  "broadcast shutdown must wait for an already-running MP4 finalization");
+assert.match(source, /recordingFinishSemaphore = completion/,
+  "writer completion must be retained for the broadcast shutdown path");
 
 function normalize(value) {
   return value.normalize("NFKC").toLocaleLowerCase("ru-RU").replace(/ё/g, "е")

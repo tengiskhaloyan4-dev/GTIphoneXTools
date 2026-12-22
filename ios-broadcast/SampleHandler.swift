@@ -71,8 +71,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
             reportStabilityTimers.removeAll()
             reportStability.removeAll(keepingCapacity: true)
         }
-        adminActionBaselineReady = false
-        adminActionSeen = []
+        // Admin forms and their dedupe fingerprints live in the App Group.
+        // Reopening/restarting the broadcast must not erase a form being reviewed
+        // or make the same visible OCR line appear as a brand-new form.
         frameCount = 0
         lastVideoFrameAt = 0
         recordingFinishing = false
@@ -89,12 +90,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
         defaults.set("", forKey: "gtiRecordingLastError")
         defaults.set(0.0, forKey: "gtiBroadcastLatestOCRConfidence")
         defaults.set([], forKey: "gtiBroadcastOCRHistory")
-        defaults.set([], forKey: "gtiAdminActionQueue")
-        defaults.set("", forKey: "gtiAdminActionLatest")
-        defaults.set([], forKey: "gtiAdminActionSeenFingerprints")
-        defaults.set(false, forKey: "gtiAdminActionBaselineReady")
+        adminActionSeen = Set(defaults.array(forKey: "gtiAdminActionSeenFingerprints") as? [String] ?? [])
+        adminActionBaselineReady = defaults.bool(forKey: "gtiAdminActionBaselineReady")
         defaults.set(UUID().uuidString, forKey: "gtiAdminActionsVersion")
-        adminActionSeen = []
         // Start each explicitly enabled Tracker broadcast with a clean live queue.
         // This prevents a stale unanswered report from a previous session appearing
         // immediately when the keyboard extension starts reading the App Group.
@@ -411,7 +409,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             changed = true
         }
         guard changed else { return }
-        queue = Array(queue.suffix(20))
+        queue = Array(queue.suffix(50))
         defaults.set(queue, forKey: "gtiAdminActionQueue")
         if let latest = queue.last,
            let data = try? JSONSerialization.data(withJSONObject: latest),

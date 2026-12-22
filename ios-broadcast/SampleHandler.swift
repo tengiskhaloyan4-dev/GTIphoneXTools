@@ -566,8 +566,6 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     private func detectReports(in frameText: String, defaults: UserDefaults, capturedAt: TimeInterval, confidence: Double, lineConfidences: [Double]) {
         guard defaults.bool(forKey: "gtiTrackerEnabled") else { return }
-        // Structured Nick[ID] reports are independent of user sensitivity and OCR confidence.
-        let threshold: Double = 0.0
         let rawLines = frameText.components(separatedBy: .newlines)
         let lineEntries: [(text: String, confidence: Double)] = rawLines.enumerated().compactMap { index, rawLine in
             let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -652,8 +650,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 playerID = String(line[idRange])
                 body = String(line[bodyRange]).trimmingCharacters(in: .whitespacesAndNewlines)
             } else if let header = headerOnlyPattern?.firstMatch(in: line, range: range),
-                      index < lineEntries.count,
-                      true {
+                      index < lineEntries.count {
                 let nextLine = lineEntries[index].text.trimmingCharacters(in: .whitespacesAndNewlines)
                 let nextRange = NSRange(nextLine.startIndex..<nextLine.endIndex, in: nextLine)
                 if !nextLine.isEmpty && headerOnlyPattern?.firstMatch(in: nextLine, range: nextRange) == nil,
@@ -715,8 +712,14 @@ final class SampleHandler: RPBroadcastSampleHandler {
             }
             // A handled fingerprint suppresses only this exact report.
             // Suppressing by player identity would hide every later report from that player.
-            guard !handled.contains(where: { ($0["hash"] as? String) == hash }),
-                  knownHashes.insert(hash).inserted else { continue }
+            if handled.contains(where: { ($0["hash"] as? String) == hash }) {
+                recordTrackerDiagnostic(defaults, "Отклонено: репорт уже обработан, fingerprint=\(hash)")
+                continue
+            }
+            guard knownHashes.insert(hash).inserted else {
+                recordTrackerDiagnostic(defaults, "Отклонено: дубликат уже находится в очереди, fingerprint=\(hash)")
+                continue
+            }
             var item = report
             item["status"] = "unanswered"
             queue.append(item)
@@ -725,6 +728,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
 
         if queueChanged {
+            let pending = queue.filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }
+            let completed = queue.filter { ($0["status"] as? String ?? "unanswered") != "unanswered" }
+            queue = pending + Array(completed.suffix(max(0, 200 - pending.count)))
             queue.sort {
                 let leftSkipped = ($0["skippedAt"] as? Double) ?? 0
                 let rightSkipped = ($1["skippedAt"] as? Double) ?? 0

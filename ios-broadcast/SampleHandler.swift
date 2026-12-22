@@ -11,7 +11,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var lastOCRAt: TimeInterval = 0
     private var lastRecognizedText = ""
     // Keep changing OCR fragments out of the queue until the complete body stabilizes.
-    private var reportStability: [String: (text: String, hits: Int, stableSince: TimeInterval)] = [:]
+    private let reportStateQueue = DispatchQueue(label: "com.gtiphonextools.tracker-stability")
+    private var reportStability: [String: (text: String, hits: Int, stableSince: TimeInterval, report: [String: Any])] = [:]
+    private var reportStabilityTimers: [String: DispatchWorkItem] = [:]
     private var adminActionBaselineReady = false
     private var adminActionSeen = Set<String>()
     private var frameCount = 0
@@ -61,7 +63,11 @@ final class SampleHandler: RPBroadcastSampleHandler {
     override func broadcastStarted(withSetupInfo setupInfo: [String : NSObject]?) {
         lastOCRAt = 0
         lastRecognizedText = ""
-        reportStability.removeAll(keepingCapacity: true)
+        reportStateQueue.sync {
+            reportStabilityTimers.values.forEach { $0.cancel() }
+            reportStabilityTimers.removeAll()
+            reportStability.removeAll(keepingCapacity: true)
+        }
         adminActionBaselineReady = false
         adminActionSeen = []
         frameCount = 0
@@ -570,7 +576,18 @@ final class SampleHandler: RPBroadcastSampleHandler {
     }
 
     private func detectReports(in frameText: String, defaults: UserDefaults, capturedAt: TimeInterval, confidence: Double, lineConfidences: [Double]) {
-        guard defaults.bool(forKey: "gtiTrackerEnabled") else { return }
+        reportStateQueue.sync {
+            detectReportsLocked(in: frameText, defaults: defaults, capturedAt: capturedAt, confidence: confidence, lineConfidences: lineConfidences, forceSingleFrame: false)
+        }
+    }
+
+    private func detectReportsLocked(in frameText: String, defaults: UserDefaults, capturedAt: TimeInterval, confidence: Double, lineConfidences: [Double], forceSingleFrame: Bool) {
+        guard defaults.bool(forKey: "gtiTrackerEnabled") else {
+            reportStabilityTimers.values.forEach { $0.cancel() }
+            reportStabilityTimers.removeAll()
+            reportStability.removeAll()
+            return
+        }
         let rawLines = frameText.components(separatedBy: .newlines)
         let lineEntries: [(text: String, confidence: Double)] = rawLines.enumerated().compactMap { index, rawLine in
             let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -679,9 +696,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
             ])
         }
 
-        // Require two compatible OCR observations before enqueueing a report.
-        // OCR runs every ~0.15 s; this normally adds ~0.15-0.30 s and expires
-        // unstable candidates after 0.75 s so latency stays below one second.
+        // A second compatible OCR frame confirms immediately. If no further frame
+        // arrives, a scheduled 0.75 s fallback publishes the single observation.
+        // The timer is serialized with OCR updates and is cancelled when tracking stops.
         var stableReports: [[String: Any]] = []
         var seenIdentitiesThisFrame = Set<String>()
         for report in parsedReports {
@@ -690,24 +707,68 @@ final class SampleHandler: RPBroadcastSampleHandler {
             let body = report["text"] as? String ?? ""
             let identity = reportIdentity(id: id, nickname: nickname)
             guard !identity.isEmpty, seenIdentitiesThisFrame.insert(identity).inserted else { continue }
+            if forceSingleFrame {
+                reportStabilityTimers[identity]?.cancel()
+                reportStabilityTimers.removeValue(forKey: identity)
+                reportStability.removeValue(forKey: identity)
+                stableReports.append(report)
+                continue
+            }
             if let previous = reportStability[identity],
                capturedAt - previous.stableSince <= 0.75,
                ocrTextVersionsCompatible(previous.text, body) {
                 let preferredText = body.count >= previous.text.count ? body : previous.text
                 let hits = min(previous.hits + 1, 3)
-                reportStability[identity] = (text: preferredText, hits: hits, stableSince: previous.stableSince)
+                var confirmed = report
+                confirmed["text"] = preferredText
+                reportStability[identity] = (text: preferredText, hits: hits, stableSince: previous.stableSince, report: confirmed)
                 if hits >= 2 {
-                    var confirmed = report
-                    confirmed["text"] = preferredText
+                    reportStabilityTimers[identity]?.cancel()
+                    reportStabilityTimers.removeValue(forKey: identity)
                     stableReports.append(confirmed)
                 }
             } else {
-                reportStability[identity] = (text: body, hits: 1, stableSince: capturedAt)
+                reportStabilityTimers[identity]?.cancel()
+                let candidate = (text: body, hits: 1, stableSince: capturedAt, report: report)
+                reportStability[identity] = candidate
+                let timer = DispatchWorkItem { [weak self] in
+                    guard let self else { return }
+                    guard defaults.bool(forKey: "gtiTrackerEnabled") else {
+                        self.reportStability.removeValue(forKey: identity)
+                        self.reportStabilityTimers.removeValue(forKey: identity)
+                        return
+                    }
+                    guard let pending = self.reportStability[identity],
+                          pending.hits == 1,
+                          pending.stableSince == capturedAt else { return }
+                    self.reportStability.removeValue(forKey: identity)
+                    self.reportStabilityTimers.removeValue(forKey: identity)
+                    let saved = pending.report
+                    let savedNick = saved["nickname"] as? String ?? nickname
+                    let savedID = saved["id"] as? String ?? id
+                    let savedBody = saved["text"] as? String ?? body
+                    let syntheticLine = "\\(savedNick)[\\(savedID)] : \\(savedBody)"
+                    self.detectReportsLocked(
+                        in: syntheticLine,
+                        defaults: defaults,
+                        capturedAt: Date().timeIntervalSince1970,
+                        confidence: saved["confidence"] as? Double ?? 0,
+                        lineConfidences: [saved["confidence"] as? Double ?? 0],
+                        forceSingleFrame: true
+                    )
+                }
+                reportStabilityTimers[identity] = timer
+                reportStateQueue.asyncAfter(deadline: .now() + 0.75, execute: timer)
             }
         }
-        reportStability = reportStability.filter { capturedAt - $0.value.stableSince <= 0.75 }
+        reportStability = reportStability.filter { capturedAt - $0.value.stableSince <= 0.75 || $0.value.hits >= 2 }
         if reportStability.count > 80 {
             let keep = reportStability.sorted { $0.value.stableSince > $1.value.stableSince }.prefix(80)
+            let keepKeys = Set(keep.map { $0.key })
+            for key in reportStability.keys where !keepKeys.contains(key) {
+                reportStabilityTimers[key]?.cancel()
+                reportStabilityTimers.removeValue(forKey: key)
+            }
             reportStability = Dictionary(uniqueKeysWithValues: keep.map { ($0.key, $0.value) })
         }
         guard !stableReports.isEmpty else { return }
@@ -837,6 +898,14 @@ final class SampleHandler: RPBroadcastSampleHandler {
         let left = normalize(lhs)
         let right = normalize(rhs)
         guard !left.isEmpty, !right.isEmpty else { return false }
+        // Never fuzzy-merge changed numeric values or player/character nick tokens.
+        func protectedTokens(_ value: String) -> [String] {
+            let pattern = #"(?<![\\p{L}\\p{N}])[\\p{L}\\p{N}_.-]*\\d[\\p{L}\\p{N}_.-]*|(?<![\\p{L}\\p{N}])[\\p{L}]+_[\\p{L}\\p{N}_.-]+"#
+            guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+            let range = NSRange(value.startIndex..<value.endIndex, in: value)
+            return regex.matches(in: value, range: range).compactMap { Range($0.range, in: value).map { String(value[$0]) } }
+        }
+        if protectedTokens(left) != protectedTokens(right) { return false }
         if left == right || left.hasPrefix(right) || right.hasPrefix(left) { return true }
         let a = Array(left)
         let b = Array(right)

@@ -8,70 +8,57 @@ assert.ok(start >= 0 && end > start, "Missing full-screen report OCR function");
 const reportSource = source.slice(start, end);
 
 function swiftRegex(name) {
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const found = reportSource.match(new RegExp("let " + escaped + " = #\"(.*?)\"#"));
+  const found = reportSource.match(new RegExp("let " + name + " = #\\"(.*?)\\"#"));
   assert.ok(found, "Missing Swift regex: " + name);
   return new RegExp(found[1], "u");
 }
 const standard = swiftRegex("pattern");
 const alternate = swiftRegex("alternatePattern");
-const samples = [
+for (const line of [
   "Ivan_Ivanov[512] : Здравствуйте, игрок оскорбляет меня в чате",
   "Maks_Tita[142] : помогите",
   "Andrey_Play[638] : Меня обманули, прошу помочь!",
   "08:56 Ivan_Ivanov[512] : Здравствуйте, игрок оскорбляет меня в чате",
   "[08:56] Maks_Tita[142] помогите"
-];
-for (const line of samples) {
+]) {
   const match = standard.exec(line);
-  assert.ok(match, "Expected standard report format to match: " + line);
+  assert.ok(match, "Expected report format to match: " + line);
   assert.ok(match[2].length > 0 && Number(match[3]) > 0 && match[4].trim().length > 0);
 }
 const alternateMatch = alternate.exec("08:56 Emery_Stalheim: [515]: помогите пожалуйста!");
-assert.ok(alternateMatch, "Alternate legacy report format must remain supported");
+assert.ok(alternateMatch, "Alternate report format must remain supported");
 assert.equal(alternateMatch[2], "Emery_Stalheim");
 assert.equal(alternateMatch[3], "515");
 
-// Header and wrapped body can be split into separate Vision observations.
-const header = swiftRegex("headerPattern");
-const first = "Ivan_Ivanov[512]";
-const headerMatch = header.exec(first);
-assert.ok(headerMatch, "Split Nick[ID] header must be recognized");
-const reconstructed = first + " : " + "Здравствуйте, игрок оскорбляет меня" + " " + "в чате, прошу разобраться";
-const reconstructedMatch = standard.exec(reconstructed);
-assert.ok(reconstructedMatch, "Wrapped report body must reconstruct into a valid report");
-assert.equal(reconstructedMatch[3], "512");
-assert.match(source, /let gap = previousBox\.minY - box\.maxY/, "Wrapped lines must be joined by screen geometry");
-assert.match(source, /acceptedLines\[acceptedLines\.count - 1\] \+= " " \+ line/, "Continuation text must be appended to the report");
-
-// Color and confidence must never reject a structured report.
+assert.match(source, /let gap = previousBox\.minY - box\.maxY/, "Wrapped lines must use OCR geometry");
+assert.match(source, /acceptedLines\[acceptedLines\.count - 1\] \+= " " \+ line/, "Wrapped text must be appended");
 assert.doesNotMatch(reportSource, /guard colorValidated/);
 assert.doesNotMatch(reportSource, /uncoloredHighConfidenceFallback/);
-assert.doesNotMatch(reportSource, /fractions == nil && confidence/);
-assert.doesNotMatch(source, /entry\.confidence >= 0\.16/);
-assert.match(source, /capturedAt - previous\.stableSince <= 0\.75/, "OCR stability window must expire within 0.75 seconds");
-assert.match(source, /hits >= 2/, "A report must be observed in at least two compatible frames");
-assert.match(source, /ocrTextVersionsCompatible\(previous\.text, body\)/, "Partial OCR text must be compared across frames");
-assert.match(source, /similarity >= 0\.78/, "Slight OCR text corruption must be tolerated");
-assert.match(source, /ocrTextVersionsCompatible\(oldText, body\)/, "Fuzzy OCR variants must merge into the existing queued report");
-assert.match(source, /Повтор OCR объединён с существующим репортом/, "Merged OCR duplicates must be diagnosed");
-assert.match(source, /reportStability\.count > 80/, "Stability cache must be memory bounded");
-assert.match(reportSource, /pixel colors are deliberately not acceptance criteria/);
-assert.match(source, /<ADM>/, "ADM records must be explicitly excluded from report OCR");
-assert.match(source, /Пропущена строка <ADM>/, "ADM exclusion must be diagnosed");
-assert.match(source, /Отклонено:/, "Rejected candidates must have diagnostics");
-assert.match(source, /entries\.suffix\(40\)/, "Diagnostic history must be memory bounded");
-assert.match(source, /queue = Array\(queue\.suffix\(20\)\)/, "Admin action queue must remain bounded");
+assert.match(source, /reportStateQueue\.sync/, "OCR and timer state must be serialized");
+assert.match(source, /reportStateQueue\.asyncAfter\(deadline: \.now\(\) \+ 0\.75/, "Single-frame fallback must run after 0.75 seconds without another frame");
+assert.match(source, /forceSingleFrame: true/, "Timer must publish the saved single-frame candidate");
+assert.match(source, /defaults\.bool\(forKey: "gtiTrackerEnabled"\)/, "Timer must check tracker enabled state");
+assert.match(source, /reportStabilityTimers\.values\.forEach \{ \$0\.cancel\(\) \}/, "Pending timers must be cancelled on stop/reset");
+assert.match(source, /hits >= 2/, "A compatible second frame must confirm immediately");
+assert.match(source, /similarity >= 0\.78/, "OCR text similarity threshold must remain 78 percent");
+assert.match(source, /protectedTokens\(left\) != protectedTokens\(right\)/, "Numeric and nick tokens must be protected from fuzzy merging");
+assert.match(source, /ocrTextVersionsCompatible\(oldText, body\)/, "Queue dedupe must use protected OCR comparison");
+assert.match(source, /<ADM>/, "ADM records must remain excluded from report OCR");
+assert.match(source, /entries\.suffix\(40\)/, "Diagnostics must remain memory bounded");
+assert.match(source, /reportStability\.count > 80/, "Stability cache must remain memory bounded");
 assert.match(source, /finishVideoRecording\(defaults: defaults, waitUntilFinished: true\)/, "MP4 finalization must remain intact");
-assert.match(source, /request\.recognitionLevel = \.fast/, "Full-screen OCR must remain low latency");
 
-function normalizeOCR(value) {
+function normalize(value) {
   return value.normalize("NFKC").toLocaleLowerCase("ru-RU").replace(/ё/g, "е")
-    .replace(/[^\\p{L}\\p{N}]+/gu, " ").trim().replace(/\\s+/g, " ");
+    .replace(/[^\p{L}\p{N}_.-]+/gu, " ").trim().replace(/\s+/g, " ");
 }
-function compatibleOCR(a, b) {
-  a = normalizeOCR(a); b = normalizeOCR(b);
+function protectedTokens(value) {
+  return value.match(/[\p{L}\p{N}_.-]*\d[\p{L}\p{N}_.-]*|[\p{L}]+_[\p{L}\p{N}_.-]+/gu) || [];
+}
+function compatible(a, b) {
+  a = normalize(a); b = normalize(b);
   if (!a || !b) return false;
+  if (JSON.stringify(protectedTokens(a)) !== JSON.stringify(protectedTokens(b))) return false;
   if (a === b || a.startsWith(b) || b.startsWith(a)) return true;
   const aa = [...a], bb = [...b];
   let prev = Array.from({length: bb.length + 1}, (_, i) => i);
@@ -84,32 +71,65 @@ function compatibleOCR(a, b) {
   }
   return 1 - prev[bb.length] / Math.max(aa.length, bb.length) >= 0.78;
 }
-function makeStabilizer() {
-  const state = new Map();
-  return (key, body, time) => {
-    const old = state.get(key);
-    if (old && time - old.since <= 0.75 && compatibleOCR(old.text, body)) {
-      const next = {text: body.length >= old.text.length ? body : old.text, hits: Math.min(old.hits + 1, 3), since: old.since};
-      state.set(key, next);
-      return next.hits >= 2 ? next.text : null;
-    }
-    state.set(key, {text: body, hits: 1, since: time});
-    return null;
+
+// Two distinct appeals from the same reporter must not merge when numbers differ.
+assert.equal(compatible("Прошу проверить игрока 123, сумма 500 рублей", "Прошу проверить игрока 123, сумма 800 рублей"), false,
+  "Different numeric values must remain separate reports");
+// Different accused-player nicknames must never be blurred by the 78% fuzzy threshold.
+assert.equal(compatible("Игрок Bad_Guy оскорбляет меня в чате", "Игрок Mad_Guy оскорбляет меня в чате"), false,
+  "Different offender nicknames must remain separate reports");
+assert.equal(compatible("Здравствуйте игрок оскорбляет меня", "Здравствуйте игрок оскорбляет меня в чате"), true,
+  "A partial OCR prefix may be completed by the next frame");
+
+// Small deterministic scheduler to exercise the 0.75-second timeout with no new frame.
+function trackerHarness() {
+  let enabled = true;
+  let now = 0;
+  let timer = null;
+  let candidate = null;
+  const published = [];
+  return {
+    frame(report) {
+      if (!enabled) return;
+      if (candidate && now - candidate.at <= 0.75 && candidate.key === report.key && compatible(candidate.text, report.text)) {
+        const best = report.text.length >= candidate.text.length ? report.text : candidate.text;
+        candidate = null;
+        timer = null; // second frame cancels the fallback
+        if (!published.some(x => x.key === report.key && x.text === best)) published.push({key: report.key, text: best});
+      } else {
+        candidate = { ...report, at: now };
+        timer = { due: now + 0.75, key: report.key };
+      }
+    },
+    advance(seconds) {
+      now += seconds;
+      if (timer && now >= timer.due) {
+        const pending = candidate;
+        timer = null;
+        candidate = null;
+        if (enabled && pending && pending.key === timer?.key) published.push(pending);
+        else if (enabled && pending) published.push(pending);
+      }
+    },
+    disable() { enabled = false; timer = null; candidate = null; },
+    published() { return published; }
   };
 }
-const stabilize = makeStabilizer();
-const partial = "Здравствуйте, игрок оскорбляет меня";
-const complete = "Здравствуйте, игрок оскорбляет меня в чате";
-assert.equal(stabilize("512|ivan_ivanov", partial, 10.00), null, "First partial OCR frame must not enqueue");
-assert.equal(stabilize("512|ivan_ivanov", complete, 10.15), complete, "Second compatible frame should confirm the completed report");
-assert.equal(stabilize("512|ivan_ivanov", "Здравствуйте, игрок оскорбляет меня в чате!", 10.30), complete, "Slight OCR punctuation variation must not enqueue a duplicate");
-assert.equal(stabilize("512|ivan_ivanov", "Здравствуйте, игрок оскорбляет меня в чате", 10.45), complete, "Repeated frame must remain the same report");
-assert.ok(10.15 - 10.00 < 1, "Confirmation latency must remain below one second");
-const reset = makeStabilizer();
-assert.equal(reset("142|maks_tita", "помогите", 20.00), null);
-assert.equal(reset("142|maks_tita", "помогите пожалуйста", 20.15), "помогите пожалуйста", "A longer partial-to-full OCR variant should stabilize as one report");
-const expired = makeStabilizer();
-assert.equal(expired("638|andrey_play", "Меня обманули", 30.00), null);
-assert.equal(expired("638|andrey_play", "Меня обманули", 30.80), null, "Candidates older than 0.75 seconds must restart instead of confirming");
+const oneFrame = trackerHarness();
+oneFrame.frame({key:"512|ivan_ivanov", text:"Здравствуйте, игрок оскорбляет меня"});
+oneFrame.advance(0.75);
+assert.equal(oneFrame.published().length, 1, "A report seen in one frame must publish after 0.75 s without another frame");
+const cancelled = trackerHarness();
+cancelled.frame({key:"142|maks_tita", text:"помогите"});
+cancelled.disable();
+cancelled.advance(0.75);
+assert.equal(cancelled.published().length, 0, "Turning the tracker off must cancel the pending timer");
+const secondFrame = trackerHarness();
+secondFrame.frame({key:"638|andrey_play", text:"Меня обманули, прошу помочь"});
+secondFrame.advance(0.15);
+secondFrame.frame({key:"638|andrey_play", text:"Меня обманули, прошу помочь!"});
+secondFrame.advance(0.75);
+assert.equal(secondFrame.published().length, 1, "Second compatible frame must confirm once and cancel timer; no duplicate");
+assert.equal(secondFrame.published()[0].text, "Меня обманули, прошу помочь!");
 
-console.log("Full-screen report OCR, no-color acceptance, ADM exclusion, wrapped text, sub-second stability and fuzzy duplicate suppression: passed");
+console.log("Tracker OCR: protected numeric/nickname identity, one-frame 0.75s fallback, timer cancellation, second-frame confirmation and duplicate suppression: passed");

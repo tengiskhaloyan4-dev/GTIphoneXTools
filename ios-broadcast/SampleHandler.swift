@@ -211,14 +211,21 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     private func finishVideoRecording(defaults: UserDefaults, waitUntilFinished: Bool = false) {
         guard let writer = assetWriter, let input = videoInput, let url = recordingURL else {
-            if let url = recordingURL { try? FileManager.default.removeItem(at: url) }
+            if let url = recordingURL {
+                try? FileManager.default.removeItem(at: url)
+                if defaults.string(forKey: "gtiRecordingStatus") != "failed" {
+                    let message = "ReplayKit не передал видеокадры: MP4 не создан. Проверь, что трансляция GT Screen Tracker действительно запущена."
+                    defaults.set("failed", forKey: "gtiRecordingStatus")
+                    defaults.set(message, forKey: "gtiRecordingLastError")
+                    defaults.set(message, forKey: "gtiBroadcastLastError")
+                }
+            } else if defaults.string(forKey: "gtiRecordingStatus") != "failed" {
+                defaults.set("stopped", forKey: "gtiRecordingStatus")
+            }
             recordingURL = nil
             assetWriter = nil
             videoInput = nil
             defaults.set(false, forKey: "gtiVideoRecordingEnabled")
-            if defaults.string(forKey: "gtiRecordingStatus") != "failed" {
-                defaults.set("stopped", forKey: "gtiRecordingStatus")
-            }
             defaults.synchronize()
             return
         }

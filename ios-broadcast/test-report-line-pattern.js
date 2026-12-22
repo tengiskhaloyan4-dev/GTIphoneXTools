@@ -53,6 +53,8 @@ assert.match(source, /capturedAt - previous\.stableSince <= 0\.75/, "OCR stabili
 assert.match(source, /hits >= 2/, "A report must be observed in at least two compatible frames");
 assert.match(source, /ocrTextVersionsCompatible\(previous\.text, body\)/, "Partial OCR text must be compared across frames");
 assert.match(source, /similarity >= 0\.78/, "Slight OCR text corruption must be tolerated");
+assert.match(source, /ocrTextVersionsCompatible\(oldText, body\)/, "Fuzzy OCR variants must merge into the existing queued report");
+assert.match(source, /Повтор OCR объединён с существующим репортом/, "Merged OCR duplicates must be diagnosed");
 assert.match(source, /reportStability\.count > 80/, "Stability cache must be memory bounded");
 assert.match(reportSource, /pixel colors are deliberately not acceptance criteria/);
 assert.match(source, /<ADM>/, "ADM records must be explicitly excluded from report OCR");

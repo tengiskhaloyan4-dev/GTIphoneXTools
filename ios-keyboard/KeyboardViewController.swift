@@ -1128,12 +1128,11 @@ final class KeyboardViewController: UIInputViewController {
                             formDetails.textColor = .white
                             formDetails.font = .systemFont(ofSize: 10, weight: .semibold)
                             formDetails.textAlignment = .center
-                            formDetails.numberOfLines = 2
-                            formDetails.lineBreakMode = .byTruncatingMiddle
+                            formDetails.numberOfLines = 0
+                            formDetails.lineBreakMode = .byWordWrapping
                             formDetails.backgroundColor = UIColor(red: 0.035, green: 0.10, blue: 0.17, alpha: 1)
                             formDetails.layer.cornerRadius = 7
                             formDetails.layer.masksToBounds = true
-                            formDetails.heightAnchor.constraint(equalToConstant: 30).isActive = true
                             stack.addArrangedSubview(formDetails)
                         }
                         let row = UIStackView()

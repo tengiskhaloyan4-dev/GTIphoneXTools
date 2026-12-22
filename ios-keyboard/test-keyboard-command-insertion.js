@@ -42,13 +42,13 @@ assert.match(adminDecision, /queue\\.remove\\(at: index\\)/,
   "Rejecting an admin form must close only that form");
 assert.doesNotMatch(adminDecision, /gtiTrackerNativeQueue|gtiTrackerActiveReport/,
   "Rejecting an admin form must not clear or modify the ordinary player-report queue");
-assert.match(source, /ОДОБРИТЬ ФОРМУ\\\\nАДМИНИСТРАТОРА/,
+assert.ok(source.includes("ОДОБРИТЬ ФОРМУ\\nАДМИНИСТРАТОРА"),
   "Punishment form approval must have its dedicated button label");
-assert.match(source, /ОТКАЗАТЬ В ФОРМЕ\\\\nАДМИНИСТРАТОРА/,
+assert.ok(source.includes("ОТКАЗАТЬ В ФОРМЕ\\nАДМИНИСТРАТОРА"),
   "Punishment form rejection must have its dedicated button label");
-assert.match(source, /ОДОБРИТЬ СНЯТИЕ\\\\nНАКАЗАНИЯ ИГРОКУ/,
+assert.ok(source.includes("ОДОБРИТЬ СНЯТИЕ\\nНАКАЗАНИЯ ИГРОКУ"),
   "Revocation approval must have its dedicated button label");
-assert.match(source, /ОТКАЗАТЬ В СНЯТИИ\\\\nНАКАЗАНИЯ ИГРОКУ/,
+assert.ok(source.includes("ОТКАЗАТЬ В СНЯТИИ\\nНАКАЗАНИЯ ИГРОКУ"),
   "Revocation rejection must have its dedicated button label");
 
 function insert(template, values) {

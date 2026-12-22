@@ -49,6 +49,20 @@ assert.match(source, /similarity >= 0\.78/, "OCR text similarity threshold must 
 assert.match(source, /protectedTokens\(lhs\) != protectedTokens\(rhs\)/, "Numeric and nick tokens must be protected from fuzzy merging");
 assert.match(source, /ocrTextVersionsCompatible\(oldText, body\)/, "Queue dedupe must use protected OCR comparison");
 assert.match(source, /<ADM>/, "ADM records must remain excluded from report OCR");
+const adminParserStart = source.indexOf("private func parseAdminActionLine");
+const adminParserEnd = source.indexOf("// Preliminary HSV thresholds", adminParserStart);
+assert.ok(adminParserStart >= 0 && adminParserEnd > adminParserStart, "Admin form parser must exist");
+const adminParser = source.slice(adminParserStart, adminParserEnd);
+for (const command of ["jail", "mute", "warn", "ban", "unjail", "unmute", "unwarn", "offunban"]) {
+  assert.ok(adminParser.includes(command), "Admin form parser must recognize /" + command);
+}
+assert.match(adminParser, /command = "\\/\\(commandName\\) \\(args\\) \| \\(signature\\)"/,
+  "Punishment commands must append the admin signature");
+assert.match(adminParser, /command = "\\/\\(commandName\\) \\(args\\)"/,
+  "Revocation commands must preserve their exact command name and arguments");
+assert.match(adminParser, /preserve \\/offunban; it is not an alias for \\/unban/,
+  "/offunban must never be rewritten as /unban");
+
 assert.match(source, /entries\.suffix\(40\)/, "Diagnostics must remain memory bounded");
 assert.match(source, /reportStability\.count > 80/, "Stability cache must remain memory bounded");
 assert.match(source, /finishVideoRecording\(defaults: defaults, waitUntilFinished: true\)/, "MP4 finalization must remain intact");

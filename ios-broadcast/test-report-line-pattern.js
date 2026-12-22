@@ -41,7 +41,7 @@ assert.match(source, /defaults\.bool\(forKey: "gtiTrackerEnabled"\)/, "Timer mus
 assert.match(source, /reportStabilityTimers\.values\.forEach \{ \$0\.cancel\(\) \}/, "Pending timers must be cancelled on stop/reset");
 assert.match(source, /hits >= 2/, "A compatible second frame must confirm immediately");
 assert.match(source, /similarity >= 0\.78/, "OCR text similarity threshold must remain 78 percent");
-assert.match(source, /protectedTokens\(left\) != protectedTokens\(right\)/, "Numeric and nick tokens must be protected from fuzzy merging");
+assert.match(source, /protectedTokens\(lhs\) != protectedTokens\(rhs\)/, "Numeric and nick tokens must be protected from fuzzy merging");
 assert.match(source, /ocrTextVersionsCompatible\(oldText, body\)/, "Queue dedupe must use protected OCR comparison");
 assert.match(source, /<ADM>/, "ADM records must remain excluded from report OCR");
 assert.match(source, /entries\.suffix\(40\)/, "Diagnostics must remain memory bounded");

@@ -1998,7 +1998,12 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func finishSmartCommand() {
-        guard let template = smartCommand?["template"] as? String else {
+        let template = (smartCommand?["template"] as? String)
+            ?? (smartCommand?["command"] as? String)
+            ?? (smartCommand?["text"] as? String)
+        guard let template, !template.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            recordKeyboardBuildDiagnostic("command: finish rejected because template is missing", flush: true)
+            showKeyboardNotice("У этой кнопки не найден шаблон команды. Проверь её настройки в приложении.")
             return
         }
 

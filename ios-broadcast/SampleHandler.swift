@@ -425,8 +425,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     private func parseAdminActionLine(_ rawLine: String) -> (admLevel: Int, adminNickname: String, adminID: String, commandName: String, command: String, buttonTitle: String, fingerprint: String)? {
         let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
-        let pattern = #"^<ADM>\s+\((\d+)\)\s+([A-Za-z][A-Za-z0-9]*(?:_[A-Za-z][A-Za-z0-9]*)+)\[(\d{1,12})\]:\s+/(jail|mute|ban|unjail|unmute|unban)(?:\s+(.+))?$"#
-        guard let regex = try? NSRegularExpression(pattern: pattern),
+        let pattern = #"^<ADM>\\s+\\((\\d+)\\)\\s+([A-Za-z][A-Za-z0-9]*(?:_[A-Za-z][A-Za-z0-9]*)+)\\[(\\d{1,12})\\]:\\s+/(jail|mute|warn|ban|unjail|unmute|unwarn|offunban)(?:\\s+(.+))?$"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
               let match = regex.firstMatch(in: line, range: NSRange(line.startIndex..<line.endIndex, in: line)),
               let levelRange = Range(match.range(at: 1), in: line),
               let nickRange = Range(match.range(at: 2), in: line),
@@ -437,40 +437,27 @@ final class SampleHandler: RPBroadcastSampleHandler {
         let adminID = String(line[adminIDRange])
         let commandName = String(line[commandRange]).lowercased()
         guard admLevel >= 0, Int(adminID).map({ $0 > 0 }) == true else { return nil }
-        let nameParts = adminNickname.split(separator: "_").map(String.init)
-        guard nameParts.count >= 2 else { return nil }
-        let signature = String(nameParts[0].prefix(1)).uppercased() + "." + nameParts.dropFirst().joined(separator: "_")
         let args = match.range(at: 5).location == NSNotFound ? "" : (Range(match.range(at: 5), in: line).map { String(line[$0]).trimmingCharacters(in: .whitespacesAndNewlines) } ?? "")
+        guard !args.isEmpty else { return nil }
+        let isPunishment = ["jail", "mute", "warn", "ban"].contains(commandName)
         let command: String
-        if ["jail", "mute", "ban"].contains(commandName) {
-            let argsPattern = #"^(\d{1,12})\s+(\d+)\s+(.+)$"#
-            guard let argsRegex = try? NSRegularExpression(pattern: argsPattern),
-                  let argsMatch = argsRegex.firstMatch(in: args, range: NSRange(args.startIndex..<args.endIndex, in: args)),
-                  let idRange = Range(argsMatch.range(at: 1), in: args),
-                  let timeRange = Range(argsMatch.range(at: 2), in: args),
-                  let reasonRange = Range(argsMatch.range(at: 3), in: args) else { return nil }
-            let targetID = String(args[idRange])
-            let time = String(args[timeRange])
-            let reason = String(args[reasonRange]).trimmingCharacters(in: .whitespacesAndNewlines)
-            guard Int(targetID).map({ $0 > 0 }) == true,
-                  Int(time).map({ $0 > 0 }) == true,
-                  reason.range(of: #"^[A-Za-z][A-Za-z0-9 ,.!?'_-]*$"#, options: .regularExpression) != nil else { return nil }
-            command = "/\(commandName) \(targetID) \(time) \(reason) | \(signature)"
-        } else if ["unjail", "unmute"].contains(commandName) {
-            guard args.range(of: #"^\d{1,12}$"#, options: .regularExpression) != nil,
-                  Int(args).map({ $0 > 0 }) == true else { return nil }
-            command = "/\(commandName) \(args)"
+        if isPunishment {
+            let nameParts = adminNickname.split(separator: "_").map(String.init)
+            guard nameParts.count >= 2 else { return nil }
+            let signature = String(nameParts[0].prefix(1)).uppercased() + "." + nameParts.dropFirst().joined(separator: "_")
+            // Keep the command arguments exactly as written in the admin form.
+            // Different punishment commands may have different argument grammars.
+            command = "/\\(commandName) \\(args) | \\(signature)"
         } else {
-            guard args.range(of: #"^[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z][A-Za-z0-9]*)+$"#, options: .regularExpression) != nil else { return nil }
-            command = "/unban \(args)"
+            // In particular, preserve /offunban; it is not an alias for /unban.
+            command = "/\\(commandName) \\(args)"
         }
         let normalized = line.lowercased().split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         var hash: UInt32 = 2166136261
         for byte in normalized.utf8 { hash ^= UInt32(byte); hash = hash &* 16777619 }
         let fingerprint = String(format: "%08x", hash)
-        return (admLevel, adminNickname, adminID, commandName, command,
-                ["jail", "mute", "ban"].contains(commandName) ? "Выдать наказание по форме админа" : "Снять наказание по форме админа",
-                fingerprint)
+        let title = isPunishment ? "ОДОБРИТЬ ФОРМУ АДМИНИСТРАТОРА" : "ОДОБРИТЬ СНЯТИЕ НАКАЗАНИЯ ИГРОКУ"
+        return (admLevel, adminNickname, adminID, commandName, command, title, fingerprint)
     }
 
     // Preliminary HSV thresholds estimated from the one supplied compressed screenshot.

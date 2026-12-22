@@ -50,7 +50,7 @@ assert.doesNotMatch(reportSource, /uncoloredHighConfidenceFallback/);
 assert.doesNotMatch(reportSource, /fractions == nil && confidence/);
 assert.doesNotMatch(source, /entry\.confidence >= 0\.16/);
 assert.doesNotMatch(source, /capturedAt - previous\.stableSince/);
-assert.match(reportSource, /Color sampling is diagnostic-only/);
+assert.match(reportSource, /pixel colors are deliberately not acceptance criteria/);
 assert.match(source, /<ADM>/, "ADM records must be explicitly excluded from report OCR");
 assert.match(source, /Пропущена строка <ADM>/, "ADM exclusion must be diagnosed");
 assert.match(source, /Отклонено:/, "Rejected candidates must have diagnostics");

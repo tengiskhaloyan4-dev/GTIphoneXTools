@@ -302,7 +302,14 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
 
         // OCR and local video saving are independent switches.
-        guard defaults.bool(forKey: "gtiTrackerEnabled") else { return }
+        guard defaults.bool(forKey: "gtiTrackerEnabled") else {
+            reportStateQueue.sync {
+                reportStabilityTimers.values.forEach { $0.cancel() }
+                reportStabilityTimers.removeAll()
+                reportStability.removeAll(keepingCapacity: true)
+            }
+            return
+        }
         let now = Date().timeIntervalSince1970
         guard now - lastOCRAt >= 0.15 else { return }
         lastOCRAt = now

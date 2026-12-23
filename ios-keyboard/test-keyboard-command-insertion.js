@@ -94,5 +94,15 @@ assert.ok(source.includes("title.count == 1 ? 18 : 12"),
   "default key labels must use compact sizing for the 225px keyboard");
 assert.match(source, /gtiTrackerLastReportAt/,
   "the idle timer must be based on the last report timestamp shared through App Group");
+assert.match(source, /let keyboardHeight: CGFloat = 225/,
+  "the keyboard's configured height must be 225 points");
+assert.match(source, /rootStack\.topAnchor\.constraint\(equalTo: view\.topAnchor\)/,
+  "the keyboard root must stay anchored at the top");
+assert.match(source, /keyboardBodyScroll/,
+  "the command body must use its dedicated scroll view");
+assert.match(source, /trackerIdleLabel\?\.text = String\(format:/,
+  "the tracker waiting banner must display an elapsed idle timer");
+assert.match(source, /defaults\.set\(capturedAt, forKey: "gtiTrackerLastReportAt"\)/,
+  "a newly accepted report must update the shared last-report timestamp");
 
 console.log("Keyboard command insertion, compact layout and ID/Time persistence checks passed.");

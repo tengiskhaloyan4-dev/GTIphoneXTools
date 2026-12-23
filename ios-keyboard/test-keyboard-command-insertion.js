@@ -91,8 +91,18 @@ assert.equal(insert("/ban {id} {time}", {id:"142", time:"1440"}),
   "/ban 142 1440", "ID and Time remain available after prior command use");
 
 
-assert.match(source, /selectedCategory != "tracker" && selectedCategory != "teleport"/,
-  "the ordinary typing row must be hidden in Tracker and Teleport tabs");
+assert.match(source, /private func buildBottomTypingRow\(in container: UIStackView\)[\s\S]*?guard selectedCategory != "tracker" && selectedCategory != "teleport"/,
+  "the fixed 123/Space/dot/Return row must be absent in Tracker and Teleport tabs");
+assert.match(source, /private func buildFixedTypingRows\(in container: UIStackView\)/,
+  "letter keys must live in a fixed stack outside the command scroll view");
+assert.match(source, /rootStack\.addArrangedSubview\(fixedTyping\)/,
+  "fixed letter rows must be pinned directly to the keyboard root");
+assert.match(source, /row\.heightAnchor\.constraint\(equalToConstant: 25\)/,
+  "letter key rows must be compact enough to fit inside the 225px keyboard");
+assert.match(source, /rootStack\.addArrangedSubview\(bottomTyping\)/,
+  "the bottom typing row must be pinned directly to the keyboard root");
+assert.match(source, /typingStack\.arrangedSubviews\.forEach/,
+  "category changes must rebuild the fixed letter rows without scrolling the keyboard");
 assert.ok(source.includes("title.count == 1 ? 18 : 12"),
   "default key labels must use compact sizing for the 225px keyboard");
 assert.match(source, /gtiTrackerLastReportAt/,

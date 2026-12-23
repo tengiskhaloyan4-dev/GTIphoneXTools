@@ -20,8 +20,8 @@ assert.match(source, /let usesQuickFields = \["admin", "punishment", "famwar"\]/
   "ID and Time fields remain available in their existing categories");
 assert.match(source, /keyboardHeight = 225/,
   "the overall keyboard height must remain unchanged");
-assert.match(source, /empty\.heightAnchor\.constraint\(equalToConstant: 27\)/,
-  "only the no-active-report banner is reduced");
+assert.match(source, /empty\.heightAnchor\.constraint\(equalToConstant: 38\)/,
+  "the no-active-report banner has a slightly larger readable area");
 const reviewAction = source.slice(source.indexOf("private func setTrackerReviewing"), source.indexOf("private func updateAdminActionQueue"));
 assert.match(reviewAction, /syncTrackerActiveReport/,
   "the review button must persist the active report state");

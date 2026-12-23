@@ -701,7 +701,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func makeLargeTrackerButton(_ title: String, color: UIColor, action: @escaping () -> Void) -> UIButton {
         let button = makeKey(title, special: true, action: action)
-        button.titleLabel?.font = .systemFont(ofSize: 11, weight: .heavy)
+        button.titleLabel?.font = .systemFont(ofSize: 9, weight: .heavy)
         button.titleLabel?.numberOfLines = 2
         button.titleLabel?.textAlignment = .center
         button.titleLabel?.adjustsFontSizeToFitWidth = true
@@ -714,7 +714,7 @@ final class KeyboardViewController: UIInputViewController {
         button.layer.shadowRadius = 4
         button.layer.shadowOpacity = 0.5
         button.layer.shadowOffset = .zero
-        button.heightAnchor.constraint(equalToConstant: 34).isActive = true
+        button.heightAnchor.constraint(equalToConstant: 28).isActive = true
         return button
     }
 

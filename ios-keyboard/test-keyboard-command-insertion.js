@@ -90,7 +90,7 @@ assert.equal(insert("/ban {id} {time}", {id:"142", time:"1440"}),
 
 assert.match(source, /selectedCategory !== "tracker" && selectedCategory !== "teleport"/,
   "the ordinary typing row must be hidden in Tracker and Teleport tabs");
-assert.match(source, /title\.count === 1 \? 18 : 12/,
+assert.match(source, /title\\.count == 1 \\? 18 : 12/,
   "default key labels must use compact sizing for the 225px keyboard");
 assert.match(source, /gtiTrackerLastReportAt/,
   "the idle timer must be based on the last report timestamp shared through App Group");

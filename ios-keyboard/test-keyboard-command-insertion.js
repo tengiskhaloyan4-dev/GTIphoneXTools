@@ -1,0 +1,90 @@
+"use strict";
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const source = fs.readFileSync(path.join(__dirname, "KeyboardViewController.swift"), "utf8");
+const finishCommand = source.slice(source.indexOf("private func finishSmartCommand"), source.indexOf("@objc private func clearAllInputFromLongPress"));
+assert.match(finishCommand, /smartCommand\?\["command"\]/, "command-key templates must also be inserted after smart fields are completed");
+assert.match(finishCommand, /smartCommand\?\["text"\]/, "text-key templates must also be inserted after smart fields are completed");
+
+assert.match(source, /let template = \(item\["template"\] as\? String\)[\s\S]*?\?\? \(item\["command"\] as\? String\)[\s\S]*?\?\? \(item\["text"\] as\? String\)/,
+  "buttons must support the stored template, command and text keys");
+assert.match(source, /else if let value = quickValues\[quickKey\], !value\.isEmpty/,
+  "saved ID and Time values must be reused when a command button is pressed");
+assert.match(source, /quickValues\[normalizedKey\] = value/,
+  "values entered in the guided command flow must persist in ID/Time fields");
+assert.match(source, /activeQuickField = ""\s+smartCommand = nil/,
+  "after insertion, the field focus must close without clearing the values");
+assert.match(source, /let usesQuickFields = \["admin", "punishment", "famwar"\]/,
+  "ID and Time fields remain available in their existing categories");
+assert.match(source, /keyboardHeight = 225/,
+  "the overall keyboard height must remain unchanged");
+assert.match(source, /empty\.heightAnchor\.constraint\(equalToConstant: 27\)/,
+  "only the no-active-report banner is reduced");
+const reviewAction = source.slice(source.indexOf("private func setTrackerReviewing"), source.indexOf("private func updateAdminActionQueue"));
+assert.match(reviewAction, /syncTrackerActiveReport/,
+  "the review button must persist the active report state");
+assert.match(reviewAction, /trackerSyncVersion/,
+  "the keyboard must receive a version change after review approval");
+assert.match(reviewAction, /scheduleTrackerKeyboardRefresh/,
+  "the review button must refresh its visible state");
+assert.ok(source.includes('details.text = "\\(reviewState)\\n'),
+  "the report card must visibly show review approval");
+
+const adminDecisionStart = source.indexOf("private func decideAdminAction");
+const adminDecisionEnd = source.indexOf("private func pressApprovedAdminAction", adminDecisionStart);
+assert.ok(adminDecisionStart >= 0 && adminDecisionEnd > adminDecisionStart, "Admin approval handler must exist");
+const adminDecision = source.slice(adminDecisionStart, adminDecisionEnd);
+assert.ok(adminDecision.includes('queue[index]["stage"] = "step2"') && adminDecision.includes("textDocumentProxy.insertText(command)"),
+  "The first approval tap must immediately insert the admin form command and move to follow-up stage");
+assert.ok(adminDecision.includes("queue.remove(at: index)"),
+  "Rejecting an admin form must close only that form");
+assert.ok(!adminDecision.includes("gtiTrackerNativeQueue") && !adminDecision.includes("gtiTrackerActiveReport"),
+  "Rejecting an admin form must not clear or modify the ordinary player-report queue");
+
+const rejectBranch = adminDecision.slice(adminDecision.indexOf("} else {"));
+assert.doesNotMatch(rejectBranch, /textDocumentProxy\.insertText/,
+  "Rejecting an admin form must insert absolutely no text");
+const followupStart = source.indexOf("private func pressApprovedAdminAction");
+const followupEnd = source.indexOf("private func insertTrackerCommand", followupStart);
+const followupAction = source.slice(followupStart, followupEnd);
+assert.match(followupAction, /stage == "step2"[\s\S]*?insertText\(template\)/,
+  "The second approval tap must insert the configured /a [ATOOLS]: + follow-up");
+assert.match(followupAction, /queue\[index\]\["stage"\] = "closed"/,
+  "The form must close only after the second approval tap");
+assert.ok(source.includes("ОДОБРИТЬ ФОРМУ\\nАДМИНИСТРАТОРА"),
+  "Punishment form approval must have its dedicated button label");
+assert.ok(source.includes("ОТКАЗАТЬ В ФОРМЕ\\nАДМИНИСТРАТОРА"),
+  "Punishment form rejection must have its dedicated button label");
+assert.ok(source.includes("ОДОБРИТЬ СНЯТИЕ\\nНАКАЗАНИЯ ИГРОКУ"),
+  "Revocation approval must have its dedicated button label");
+assert.ok(source.includes("ОТКАЗАТЬ В СНЯТИИ\\nНАКАЗАНИЯ ИГРОКУ"),
+  "Revocation rejection must have its dedicated button label");
+
+const adminWatcherStart = source.indexOf('let adminActionsVersion = defaults.string(forKey: "gtiAdminActionsVersion")');
+const adminWatcherEnd = source.indexOf("let videoEnabled =", adminWatcherStart);
+assert.ok(adminWatcherStart >= 0 && adminWatcherEnd > adminWatcherStart,
+  "Admin form App Group watcher must exist");
+const adminWatcher = source.slice(adminWatcherStart, adminWatcherEnd);
+assert.match(adminWatcher, /defaults\.array\(forKey: "gtiAdminActionQueue"\)/,
+  "Reopening the keyboard must reload saved admin forms from App Group");
+assert.match(adminWatcher, /self\.trackerAdminActions = Array\(actions\.filter/,
+  "Reopened keyboard must restore non-closed admin form steps");
+assert.match(source, /defaults\.set\(queue, forKey: "gtiAdminActionQueue"\)/,
+  "Every admin approval/rejection step must persist its queue state");
+
+function insert(template, values) {
+  return template.replace(/\{([a-zA-Zа-яА-Я0-9_]+)(\?)?\}/g, (_, key) => {
+    const lower = key.toLowerCase();
+    return values[lower === "initial" ? "inicial" : lower] || "";
+  }).replace(/[ \t]{2,}/g, " ").trim();
+}
+assert.equal(insert("/mute {ID} {Time} 2.1 ОП", {id:"512", time:"30"}),
+  "/mute 512 30 2.1 ОП", "ID and Time are substituted case-insensitively");
+assert.equal(insert("/ans {id} Приветствую", {id:"638"}),
+  "/ans 638 Приветствую", "a command with only ID is inserted");
+assert.equal(insert("/ban {id} {time}", {id:"142", time:"1440"}),
+  "/ban 142 1440", "ID and Time remain available after prior command use");
+
+console.log("Keyboard command insertion and ID/Time persistence checks passed.");

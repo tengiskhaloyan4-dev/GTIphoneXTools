@@ -61,7 +61,7 @@ final class KeyboardViewController: UIInputViewController {
     private var smartFieldIndex = 0
     private var smartInput = ""
     private var pendingSpectateID: String?
-    private var keyboardHeight: CGFloat = 296
+    private var keyboardHeight: CGFloat = 225
     // Space reserved below the typing row for iOS-owned globe/dictation controls.
     // Keep this small (0–8 pt) unless device testing shows overlap with iOS controls.
     private let bottomSystemInset: CGFloat = 6
@@ -198,7 +198,7 @@ final class KeyboardViewController: UIInputViewController {
                         guard self.sharedSettingsTimer != nil else { return }
                         let commandsChanged = commands != self.lastSharedCommands
                         if commandsChanged { self.lastSharedCommands = commands }
-                        let normalizedHeight = 296
+                        let normalizedHeight = 225
                         let heightChanged = CGFloat(normalizedHeight) != self.keyboardHeight
                         let adminLevelChanged = normalizedLevel != self.adminLevel
                         if adminLevelChanged { self.adminLevel = normalizedLevel }
@@ -410,7 +410,7 @@ final class KeyboardViewController: UIInputViewController {
     private func applySavedKeyboardHeight() {
         // Keep one stable extension height across every category. The middle
         // content scrolls; only the body region changes when tabs are switched.
-        keyboardHeight = 296
+        keyboardHeight = 225
 
         recordKeyboardBuildDiagnostic("height: apply=\(keyboardHeight) existingConstraint=\(keyboardHeightConstraint != nil)")
         if let constraint = keyboardHeightConstraint {
@@ -575,9 +575,24 @@ final class KeyboardViewController: UIInputViewController {
                 }
             }
             defaults.set(queue, forKey: "gtiTrackerNativeQueue")
+            self.syncTrackerActiveReport(defaults, queue: queue)
             defaults.set(reviewing ? eventKey : "", forKey: "gtiTrackerReviewingReportKey")
             defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
             defaults.synchronize()
+            DispatchQueue.main.async { [weak self] in
+                guard let self,
+                      let current = self.trackerReport,
+                      self.trackerFingerprint(
+                        id: current["id"] as? String ?? "",
+                        nickname: current["nickname"] as? String ?? "",
+                        text: current["text"] as? String ?? ""
+                      ) == fingerprint else { return }
+                var updated = current
+                updated["reviewing"] = reviewing
+                self.trackerReport = updated
+                self.trackerActionsExpanded = reviewing
+                self.scheduleTrackerKeyboardRefresh()
+            }
         }
     }
 
@@ -595,9 +610,16 @@ final class KeyboardViewController: UIInputViewController {
         guard let index = queue.firstIndex(where: { ($0["fingerprint"] as? String) == fingerprint }) else { return }
         guard (queue[index]["approvalState"] as? String ?? "pending") == "pending" else { return }
         if approve {
+            guard let command = queue[index]["command"] as? String, !command.isEmpty else { return }
             queue[index]["approvalState"] = "approved"
-            queue[index]["stage"] = "step1"
+            queue[index]["stage"] = "step2"
+            updateAdminActionQueue(queue, defaults: defaults)
+            // The first approval tap inserts the administrator's form command.
+            // The second tap inserts the follow-up confirmation; neither sends it.
+            textDocumentProxy.insertText(command)
+            return
         } else {
+            // Reject only this admin form. The independent player-report queue is untouched.
             queue.remove(at: index)
         }
         updateAdminActionQueue(queue, defaults: defaults)
@@ -1098,14 +1120,31 @@ final class KeyboardViewController: UIInputViewController {
                     let approval = action["approvalState"] as? String ?? "pending"
                     let stage = action["stage"] as? String ?? "approval"
                     if approval == "pending" {
+                        let isPunishment = ["jail", "mute", "warn", "ban"].contains((action["commandName"] as? String ?? "").lowercased())
+                        let originalLine = action["line"] as? String ?? ""
+                        if !originalLine.isEmpty {
+                            let formDetails = UILabel()
+                            formDetails.text = originalLine
+                            formDetails.textColor = .white
+                            formDetails.font = .systemFont(ofSize: 10, weight: .semibold)
+                            formDetails.textAlignment = .center
+                            formDetails.numberOfLines = 0
+                            formDetails.lineBreakMode = .byWordWrapping
+                            formDetails.backgroundColor = UIColor(red: 0.035, green: 0.10, blue: 0.17, alpha: 1)
+                            formDetails.layer.cornerRadius = 7
+                            formDetails.layer.masksToBounds = true
+                            stack.addArrangedSubview(formDetails)
+                        }
                         let row = UIStackView()
                         row.axis = .horizontal
                         row.spacing = 6
                         row.distribution = .fillEqually
-                        row.addArrangedSubview(makeLargeTrackerButton("Одобрить", color: UIColor(red: 0.08, green: 0.62, blue: 0.30, alpha: 1)) { [weak self] in
+                        let approveTitle = isPunishment ? "ОДОБРИТЬ ФОРМУ\nАДМИНИСТРАТОРА" : "ОДОБРИТЬ СНЯТИЕ\nНАКАЗАНИЯ ИГРОКУ"
+                        let rejectTitle = isPunishment ? "ОТКАЗАТЬ В ФОРМЕ\nАДМИНИСТРАТОРА" : "ОТКАЗАТЬ В СНЯТИИ\nНАКАЗАНИЯ ИГРОКУ"
+                        row.addArrangedSubview(makeLargeTrackerButton(approveTitle, color: UIColor(red: 0.08, green: 0.62, blue: 0.30, alpha: 1)) { [weak self] in
                             self?.decideAdminAction(fingerprint: fingerprint, approve: true)
                         })
-                        row.addArrangedSubview(makeLargeTrackerButton("Отказать", color: UIColor(red: 0.72, green: 0.16, blue: 0.18, alpha: 1)) { [weak self] in
+                        row.addArrangedSubview(makeLargeTrackerButton(rejectTitle, color: UIColor(red: 0.72, green: 0.16, blue: 0.18, alpha: 1)) { [weak self] in
                             self?.decideAdminAction(fingerprint: fingerprint, approve: false)
                         })
                         stack.addArrangedSubview(row)
@@ -1141,7 +1180,7 @@ final class KeyboardViewController: UIInputViewController {
                 details.textColor = .white
                 details.font = .systemFont(ofSize: 11, weight: .semibold)
                 let reviewState = (report["reviewing"] as? Bool == true) ? "[✅ РАССМОТРЕНИЕ ОДОБРЕНО]" : "[🟢 НЕОТВЕЧЕННЫЙ РЕПОРТ]"
-                details.text = "[🟢 новый репорт]\n\(nickname)[\(playerID)]: \(reportText)"
+                details.text = "\(reviewState)\n\(nickname)[\(playerID)]: \(reportText)"
                 details.translatesAutoresizingMaskIntoConstraints = false
                 card.addSubview(details)
                 NSLayoutConstraint.activate([
@@ -1217,13 +1256,13 @@ final class KeyboardViewController: UIInputViewController {
                 let empty = UILabel()
                 empty.text = "[🔴 нет активных репортов]\nОжидание нового обращения из Chat Tracker."
                 empty.textColor = .white
-                empty.font = .systemFont(ofSize: 10, weight: .semibold)
+                empty.font = .systemFont(ofSize: 9, weight: .semibold)
                 empty.textAlignment = .center
                 empty.numberOfLines = 2
                 empty.backgroundColor = UIColor(red: 0.30, green: 0.04, blue: 0.09, alpha: 1)
                 empty.layer.cornerRadius = 9
                 empty.clipsToBounds = true
-                empty.heightAnchor.constraint(equalToConstant: 34).isActive = true
+                empty.heightAnchor.constraint(equalToConstant: 27).isActive = true
                 stack.addArrangedSubview(empty)
             }
             let trackerActionRow = UIStackView()
@@ -1855,8 +1894,16 @@ final class KeyboardViewController: UIInputViewController {
 
     private func runCommand(_ item: [String: Any]) {
         smartValues = [:]
+        // A command tap must not leave the ID/Time field in typing mode.
+        // Keep the entered values visible and reusable after insertion.
+        activeQuickField = ""
 
-        guard let template = item["template"] as? String else {
+        let template = (item["template"] as? String)
+            ?? (item["command"] as? String)
+            ?? (item["text"] as? String)
+        guard let template, !template.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            recordKeyboardBuildDiagnostic("command: rejected because template is missing", flush: true)
+            showKeyboardNotice("У этой кнопки не найден шаблон команды. Проверь её настройки в приложении.")
             return
         }
 
@@ -1956,6 +2003,10 @@ final class KeyboardViewController: UIInputViewController {
         }
 
         smartValues[field.key] = value
+        let normalizedKey = field.key.lowercased()
+        if normalizedKey == "id" || normalizedKey == "time" {
+            quickValues[normalizedKey] = value
+        }
         smartInput = ""
         smartFieldIndex += 1
 
@@ -1971,7 +2022,12 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func finishSmartCommand() {
-        guard let template = smartCommand?["template"] as? String else {
+        let template = (smartCommand?["template"] as? String)
+            ?? (smartCommand?["command"] as? String)
+            ?? (smartCommand?["text"] as? String)
+        guard let template, !template.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            recordKeyboardBuildDiagnostic("command: finish rejected because template is missing", flush: true)
+            showKeyboardNotice("У этой кнопки не найден шаблон команды. Проверь её настройки в приложении.")
             return
         }
 
@@ -2011,7 +2067,12 @@ final class KeyboardViewController: UIInputViewController {
             in: .whitespacesAndNewlines
         )
 
+        guard !output.isEmpty else {
+            showKeyboardNotice("Команда пустая. Проверь заполнение ID и Time.")
+            return
+        }
         textDocumentProxy.insertText(output)
+        recordKeyboardBuildDiagnostic("command: inserted template length=\(output.count)", flush: true)
 
         if (selectedCategory == "tracker" || (smartCommand?["spectate"] as? Bool ?? false)),
            let id = smartValues.first(
@@ -2022,6 +2083,7 @@ final class KeyboardViewController: UIInputViewController {
         }
 
         smartMode = false
+        activeQuickField = ""
         smartCommand = nil
         smartFields = []
         smartValues = [:]

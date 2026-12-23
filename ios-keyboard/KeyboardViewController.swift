@@ -210,6 +210,11 @@ final class KeyboardViewController: UIInputViewController {
                 }
             }
 
+            let trackerVersion = defaults.string(forKey: "trackerSyncVersion") ?? ""
+            let trackerEnabled = defaults.bool(forKey: "gtiTrackerEnabled")
+            let broadcastStatus = defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting"
+            let lastFrameAt = defaults.double(forKey: "gtiBroadcastLastFrameAt")
+            let now = Date().timeIntervalSince1970
             let trackerStartedAt = defaults.double(forKey: "trackerStartedAt")
             let lastReportAt = defaults.double(forKey: "gtiTrackerLastReportAt")
             let idleSince = lastReportAt > 0 ? lastReportAt : trackerStartedAt
@@ -218,12 +223,6 @@ final class KeyboardViewController: UIInputViewController {
                 guard self.sharedSettingsTimer != nil, self.selectedCategory == "tracker" else { return }
                 self.trackerIdleLabel?.text = String(format: "🔴  НЕТ АКТИВНЫХ РЕПОРТОВ\\n⏳ Ожидание нового обращения · %02d:%02d:%02d", idleSeconds / 3600, (idleSeconds % 3600) / 60, idleSeconds % 60)
             }
-
-            let trackerVersion = defaults.string(forKey: "trackerSyncVersion") ?? ""
-            let trackerEnabled = defaults.bool(forKey: "gtiTrackerEnabled")
-            let broadcastStatus = defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting"
-            let lastFrameAt = defaults.double(forKey: "gtiBroadcastLastFrameAt")
-            let now = Date().timeIntervalSince1970
             let trackerLive = trackerEnabled && broadcastStatus == "broadcasting" && lastFrameAt > 0 && now - lastFrameAt < 8
             if self.lastSeenTrackerSyncVersion != trackerVersion || self.lastTrackerBroadcastLive != trackerLive {
                 self.lastSeenTrackerSyncVersion = trackerVersion

@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "KeyboardViewController.swift"), "utf8");
+const broadcastSource = fs.readFileSync(path.join(__dirname, "../ios-broadcast/SampleHandler.swift"), "utf8");
 const finishCommand = source.slice(source.indexOf("private func finishSmartCommand"), source.indexOf("@objc private func clearAllInputFromLongPress"));
 assert.match(finishCommand, /smartCommand\?\["command"\]/, "command-key templates must also be inserted after smart fields are completed");
 assert.match(finishCommand, /smartCommand\?\["text"\]/, "text-key templates must also be inserted after smart fields are completed");
@@ -104,7 +105,7 @@ assert.match(source, /keyboardBodyScroll/,
   "the command body must use its dedicated scroll view");
 assert.match(source, /trackerIdleLabel\?\.text = String\(format:/,
   "the tracker waiting banner must display an elapsed idle timer");
-assert.match(source, /defaults\.set\(capturedAt, forKey: "gtiTrackerLastReportAt"\)/,
+assert.match(broadcastSource, /defaults\.set\(capturedAt, forKey: "gtiTrackerLastReportAt"\)/,
   "a newly accepted report must update the shared last-report timestamp");
 
 console.log("Keyboard command insertion, compact layout and ID/Time persistence checks passed.");

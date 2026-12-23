@@ -221,7 +221,7 @@ final class KeyboardViewController: UIInputViewController {
             let idleSeconds = trackerEnabled && idleSince > 0 ? max(0, Int(now - idleSince)) : 0
             DispatchQueue.main.async {
                 guard self.sharedSettingsTimer != nil, self.selectedCategory == "tracker" else { return }
-                self.trackerIdleLabel?.text = String(format: "🔴  НЕТ АКТИВНЫХ РЕПОРТОВ\\n⏳ Ожидание нового обращения · %02d:%02d:%02d", idleSeconds / 3600, (idleSeconds % 3600) / 60, idleSeconds % 60)
+                self.trackerIdleLabel?.text = String(format: "🔴  НЕТ АКТИВНЫХ РЕПОРТОВ\n⏳ Ожидание нового обращения · %02d:%02d:%02d", idleSeconds / 3600, (idleSeconds % 3600) / 60, idleSeconds % 60)
             }
             let trackerLive = trackerEnabled && broadcastStatus == "broadcasting" && lastFrameAt > 0 && now - lastFrameAt < 8
             if self.lastSeenTrackerSyncVersion != trackerVersion || self.lastTrackerBroadcastLive != trackerLive {

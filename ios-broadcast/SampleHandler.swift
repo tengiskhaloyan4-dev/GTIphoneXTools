@@ -11,13 +11,21 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private var lastOCRAt: TimeInterval = 0
     private var lastRecognizedText = ""
     // Keep changing OCR fragments out of the queue until the complete body stabilizes.
-    private var reportStability: [String: (text: String, hits: Int, stableSince: TimeInterval)] = [:]
+    private let reportStateQueue = DispatchQueue(label: "com.gtiphonextools.tracker-stability")
+    private var reportStability: [String: (text: String, hits: Int, stableSince: TimeInterval, report: [String: Any])] = [:]
+    private var reportStabilityTimers: [String: DispatchWorkItem] = [:]
+    private var adminActionBaselineReady = false
+    private var adminActionSeen = Set<String>()
     private var frameCount = 0
     private var lastVideoFrameAt: TimeInterval = 0
     private var assetWriter: AVAssetWriter?
     private var videoInput: AVAssetWriterInput?
     private var recordingURL: URL?
     private var recordingStartedAt: TimeInterval = 0
+    private var recordingFinishing = false
+    // Keep the completion signal available when ReplayKit calls finish twice
+    // (REC was stopped, then the broadcast itself ended before the writer callback).
+    private var recordingFinishSemaphore: DispatchSemaphore?
 
     // Resolve the same Team-ID-suffixed App Group used by the containing app.
     private var appGroupIdentifier: String {
@@ -46,11 +54,29 @@ final class SampleHandler: RPBroadcastSampleHandler {
         return UserDefaults(suiteName: appGroupIdentifier)
     }
 
+    private func clearTrackerReportPayload(_ defaults: UserDefaults) {
+        defaults.set("", forKey: "trackerReport")
+        defaults.set("", forKey: "lastTrackerReport")
+        defaults.set("", forKey: "gtiTrackerActiveReport")
+        defaults.set([], forKey: "gtiTrackerNativeQueue")
+        defaults.set(0.0, forKey: "gtiBroadcastLastFrameAt")
+        defaults.set(Date().timeIntervalSince1970, forKey: "gtiTrackerActiveReportUpdatedAt")
+    }
+
     override func broadcastStarted(withSetupInfo setupInfo: [String : NSObject]?) {
         lastOCRAt = 0
         lastRecognizedText = ""
+        reportStateQueue.sync {
+            reportStabilityTimers.values.forEach { $0.cancel() }
+            reportStabilityTimers.removeAll()
+            reportStability.removeAll(keepingCapacity: true)
+        }
+        // Admin forms and their dedupe fingerprints live in the App Group.
+        // Reopening/restarting the broadcast must not erase a form being reviewed
+        // or make the same visible OCR line appear as a brand-new form.
         frameCount = 0
         lastVideoFrameAt = 0
+        recordingFinishing = false
         guard let defaults = sharedDefaults() else { return }
         defaults.set("starting", forKey: "gtiBroadcastStatus")
         // Tracker and Video modes are selected explicitly before the broadcast.
@@ -64,6 +90,17 @@ final class SampleHandler: RPBroadcastSampleHandler {
         defaults.set("", forKey: "gtiRecordingLastError")
         defaults.set(0.0, forKey: "gtiBroadcastLatestOCRConfidence")
         defaults.set([], forKey: "gtiBroadcastOCRHistory")
+        adminActionSeen = Set(defaults.array(forKey: "gtiAdminActionSeenFingerprints") as? [String] ?? [])
+        adminActionBaselineReady = defaults.bool(forKey: "gtiAdminActionBaselineReady")
+        defaults.set(UUID().uuidString, forKey: "gtiAdminActionsVersion")
+        // Start each explicitly enabled Tracker broadcast with a clean live queue.
+        // This prevents a stale unanswered report from a previous session appearing
+        // immediately when the keyboard extension starts reading the App Group.
+        if defaults.bool(forKey: "gtiTrackerEnabled") {
+            clearTrackerReportPayload(defaults)
+            // Preserve trackerStartedAt: it is the boundary for this enabled session.
+            defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
+        }
         let existingQueue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
         let pendingQueue = existingQueue
             .filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }
@@ -87,8 +124,11 @@ final class SampleHandler: RPBroadcastSampleHandler {
     }
 
     override func broadcastPaused() {
-        sharedDefaults()?.set("paused", forKey: "gtiBroadcastStatus")
-        sharedDefaults()?.synchronize()
+        guard let defaults = sharedDefaults() else { return }
+        defaults.set("paused", forKey: "gtiBroadcastStatus")
+        // A previous frame must not count as a live heartbeat after resume.
+        defaults.set(0.0, forKey: "gtiBroadcastLastFrameAt")
+        defaults.synchronize()
     }
 
     override func broadcastResumed() {
@@ -100,10 +140,18 @@ final class SampleHandler: RPBroadcastSampleHandler {
         guard let defaults = sharedDefaults() else { return }
         defaults.set("stopped", forKey: "gtiBroadcastStatus")
         defaults.set(false, forKey: "gtiTrackerEnabled")
+        defaults.set(0.0, forKey: "trackerStartedAt")
         defaults.set(false, forKey: "gtiVideoRecordingEnabled")
+        reportStateQueue.sync {
+            reportStabilityTimers.values.forEach { $0.cancel() }
+            reportStabilityTimers.removeAll()
+            reportStability.removeAll(keepingCapacity: true)
+        }
         defaults.set(Date().timeIntervalSince1970, forKey: "gtiBroadcastStoppedAt")
+        clearTrackerReportPayload(defaults)
+        defaults.set(UUID().uuidString, forKey: "trackerSyncVersion")
         defaults.synchronize()
-        finishVideoRecording(defaults: defaults)
+        finishVideoRecording(defaults: defaults, waitUntilFinished: true)
     }
 
 
@@ -173,22 +221,42 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
     }
 
-    private func finishVideoRecording(defaults: UserDefaults) {
+    private func finishVideoRecording(defaults: UserDefaults, waitUntilFinished: Bool = false) {
         guard let writer = assetWriter, let input = videoInput, let url = recordingURL else {
-            if let url = recordingURL { try? FileManager.default.removeItem(at: url) }
+            if let url = recordingURL {
+                try? FileManager.default.removeItem(at: url)
+                if defaults.string(forKey: "gtiRecordingStatus") != "failed" {
+                    let message = "ReplayKit не передал видеокадры: MP4 не создан. Проверь, что трансляция GT Screen Tracker действительно запущена."
+                    defaults.set("failed", forKey: "gtiRecordingStatus")
+                    defaults.set(message, forKey: "gtiRecordingLastError")
+                    defaults.set(message, forKey: "gtiBroadcastLastError")
+                }
+            } else if defaults.string(forKey: "gtiRecordingStatus") != "failed" {
+                defaults.set("stopped", forKey: "gtiRecordingStatus")
+            }
             recordingURL = nil
             assetWriter = nil
             videoInput = nil
             defaults.set(false, forKey: "gtiVideoRecordingEnabled")
-            if defaults.string(forKey: "gtiRecordingStatus") != "failed" {
-                defaults.set("stopped", forKey: "gtiRecordingStatus")
-            }
             defaults.synchronize()
             return
         }
+        if recordingFinishing {
+            if waitUntilFinished, let completion = recordingFinishSemaphore {
+                _ = completion.wait(timeout: .now() + 8)
+            }
+            return
+        }
+        recordingFinishing = true
         input.markAsFinished()
         let startedAt = recordingStartedAt
+        let completion = DispatchSemaphore(value: 0)
+        recordingFinishSemaphore = completion
         writer.finishWriting { [weak self] in
+            defer {
+                self?.recordingFinishSemaphore = nil
+                completion.signal()
+            }
             if writer.status == .completed,
                let values = try? url.resourceValues(forKeys: [.fileSizeKey]),
                let fileSize = values.fileSize,
@@ -216,6 +284,12 @@ final class SampleHandler: RPBroadcastSampleHandler {
             self?.assetWriter = nil
             self?.videoInput = nil
             self?.recordingURL = nil
+            self?.recordingFinishing = false
+        }
+        // ReplayKit may tear down the extension shortly after broadcastFinished.
+        // Wait briefly there so the MP4 container is finalized before termination.
+        if waitUntilFinished {
+            _ = completion.wait(timeout: .now() + 8)
         }
     }
 
@@ -238,9 +312,16 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
 
         // OCR and local video saving are independent switches.
-        guard defaults.bool(forKey: "gtiTrackerEnabled") else { return }
+        guard defaults.bool(forKey: "gtiTrackerEnabled") else {
+            reportStateQueue.sync {
+                reportStabilityTimers.values.forEach { $0.cancel() }
+                reportStabilityTimers.removeAll()
+                reportStability.removeAll(keepingCapacity: true)
+            }
+            return
+        }
         let now = Date().timeIntervalSince1970
-        guard now - lastOCRAt >= 0.30 else { return }
+        guard now - lastOCRAt >= 0.15 else { return }
         lastOCRAt = now
         frameCount += 1
         guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else {
@@ -248,7 +329,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
             return
         }
         let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
+        request.recognitionLevel = .fast
+        request.regionOfInterest = CGRect(x: 0, y: 0, width: 1, height: 1)
         request.recognitionLanguages = ["ru-RU", "en-US"]
         request.usesLanguageCorrection = false
         do {
@@ -267,7 +349,8 @@ final class SampleHandler: RPBroadcastSampleHandler {
             defaults.set(text, forKey: "gtiBroadcastLatestOCRText")
             defaults.set(averageConfidence, forKey: "gtiBroadcastLatestOCRConfidence")
             defaults.set("", forKey: "gtiBroadcastLastError")
-            detectReports(in: text, defaults: defaults, capturedAt: now, confidence: averageConfidence, lineConfidences: lineConfidences)
+            detectAdminActions(observations, defaults: defaults, capturedAt: now)
+            detectColorValidatedReports(observations, pixelBuffer: pixelBuffer, defaults: defaults, capturedAt: now)
             if !text.isEmpty && text != lastRecognizedText {
                 let latest = [[
                     "id": UUID().uuidString,
@@ -284,10 +367,237 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
     }
 
+
+    // Admin commands are parsed from every OCR frame independently of report color checks.
+    // The first non-empty OCR frame is the startup baseline: lines already visible
+    // before tracking are remembered, while commands appearing in later frames are new.
+    private func detectAdminActions(_ observations: [VNRecognizedTextObservation], defaults: UserDefaults, capturedAt: TimeInterval) {
+        let lines = observations.compactMap { $0.topCandidates(1).first?.string }
+        guard !lines.isEmpty else { return }
+        if !adminActionBaselineReady {
+            for line in lines {
+                if let action = parseAdminActionLine(line) {
+                    adminActionSeen.insert(action.fingerprint)
+                }
+            }
+            adminActionBaselineReady = true
+            defaults.set(true, forKey: "gtiAdminActionBaselineReady")
+            defaults.set(Array(adminActionSeen.suffix(500)), forKey: "gtiAdminActionSeenFingerprints")
+            defaults.synchronize()
+            return
+        }
+
+        var queue = defaults.array(forKey: "gtiAdminActionQueue") as? [[String: Any]] ?? []
+        var changed = false
+        for line in lines {
+            guard let action = parseAdminActionLine(line),
+                  adminActionSeen.insert(action.fingerprint).inserted else { continue }
+            var item: [String: Any] = [
+                "fingerprint": action.fingerprint,
+                "admLevel": action.admLevel,
+                "adminNickname": action.adminNickname,
+                "adminID": action.adminID,
+                "commandName": action.commandName,
+                "command": action.command,
+                "buttonTitle": action.buttonTitle,
+                "approvalState": "pending",
+                "stage": "approval",
+                "capturedAt": capturedAt
+            ]
+            item["line"] = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            queue.append(item)
+            changed = true
+        }
+        guard changed else { return }
+        queue = Array(queue.suffix(50))
+        defaults.set(queue, forKey: "gtiAdminActionQueue")
+        if let latest = queue.last,
+           let data = try? JSONSerialization.data(withJSONObject: latest),
+           let json = String(data: data, encoding: .utf8) {
+            defaults.set(json, forKey: "gtiAdminActionLatest")
+        }
+        defaults.set(Array(adminActionSeen.suffix(500)), forKey: "gtiAdminActionSeenFingerprints")
+        defaults.set(UUID().uuidString, forKey: "gtiAdminActionsVersion")
+        defaults.synchronize()
+    }
+
+    private func parseAdminActionLine(_ rawLine: String) -> (admLevel: Int, adminNickname: String, adminID: String, commandName: String, command: String, buttonTitle: String, fingerprint: String)? {
+        let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pattern = #"^<ADM>\s+\((\d+)\)\s+([A-Za-z][A-Za-z0-9]*(?:_[A-Za-z][A-Za-z0-9]*)+)\[(\d{1,12})\]:\s+/(jail|mute|warn|ban|unjail|unmute|unwarn|offunban)(?:\s+(.+))?$"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
+              let match = regex.firstMatch(in: line, range: NSRange(line.startIndex..<line.endIndex, in: line)),
+              let levelRange = Range(match.range(at: 1), in: line),
+              let nickRange = Range(match.range(at: 2), in: line),
+              let adminIDRange = Range(match.range(at: 3), in: line),
+              let commandRange = Range(match.range(at: 4), in: line) else { return nil }
+        let admLevel = Int(line[levelRange]) ?? -1
+        let adminNickname = String(line[nickRange])
+        let adminID = String(line[adminIDRange])
+        let commandName = String(line[commandRange]).lowercased()
+        guard admLevel >= 0, Int(adminID).map({ $0 > 0 }) == true else { return nil }
+        let args = match.range(at: 5).location == NSNotFound ? "" : (Range(match.range(at: 5), in: line).map { String(line[$0]).trimmingCharacters(in: .whitespacesAndNewlines) } ?? "")
+        guard !args.isEmpty else { return nil }
+        let isPunishment = ["jail", "mute", "warn", "ban"].contains(commandName)
+        let command: String
+        if isPunishment {
+            let nameParts = adminNickname.split(separator: "_").map(String.init)
+            guard nameParts.count >= 2 else { return nil }
+            let signature = String(nameParts[0].prefix(1)).uppercased() + "." + nameParts.dropFirst().joined(separator: "_")
+            // Keep the command arguments exactly as written in the admin form.
+            // Different punishment commands may have different argument grammars.
+            command = "/\(commandName) \(args) | \(signature)"
+        } else {
+            // In particular, preserve /offunban; it is not an alias for /unban.
+            command = "/\(commandName) \(args)"
+        }
+        // Store the complete normalized source line as the identity. A short
+        // 32-bit hash could theoretically collide and merge two different forms.
+        let fingerprint = line.lowercased()
+            .split(whereSeparator: { $0.isWhitespace })
+            .joined(separator: " ")
+        let title = isPunishment ? "ОДОБРИТЬ ФОРМУ АДМИНИСТРАТОРА" : "ОДОБРИТЬ СНЯТИЕ НАКАЗАНИЯ ИГРОКУ"
+        return (admLevel, adminNickname, adminID, commandName, command, title, fingerprint)
+    }
+
+    // Preliminary HSV thresholds estimated from the one supplied compressed screenshot.
+    // Recalibrate from original iPhone PNG/HEIC fixtures; keep all thresholds centralized here.
+    private enum TrackerColorThresholds {
+        static let minimumRedFraction = 0.08
+        static let minimumYellowFraction = 0.08
+        static let redSaturation = 0.42
+        static let redValue = 0.22
+        static let yellowSaturation = 0.42
+        static let yellowValue = 0.24
+    }
+
+    private func detectColorValidatedReports(_ observations: [VNRecognizedTextObservation], pixelBuffer: CVPixelBuffer, defaults: UserDefaults, capturedAt: TimeInterval) {
+        let pattern = #"^\s*(?:\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+)?([\p{L}\p{N}_.-]{1,32})\[(\d{1,12})\]\s*:?\s+(.{1,500}?)\s*$"#
+        let alternatePattern = #"^\s*(?:\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+)?([\p{L}\p{N}_.-]{1,32})\s*:\s*\[\s*(\d{1,12})\s*\]\s*:\s*(.{1,500}?)\s*$"#
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let alternateRegex = try? NSRegularExpression(pattern: alternatePattern) else {
+            recordTrackerDiagnostic(defaults, "Отклонено: не удалось создать регулярное выражение структуры.")
+            return
+        }
+        var acceptedLines: [String] = []
+        var acceptedConfidences: [Double] = []
+        var lastAcceptedBox: CGRect?
+        for observation in observations {
+            guard let candidate = observation.topCandidates(1).first else { continue }
+            let line = candidate.string
+            if line.range(of: #"^\\s*<ADM>\\b"#, options: [.regularExpression, .caseInsensitive]) != nil {
+                recordTrackerDiagnostic(defaults, "Пропущена строка <ADM>, она обрабатывается отдельно: \(line)")
+                continue
+            }
+            let fullRange = NSRange(line.startIndex..<line.endIndex, in: line)
+            let standardMatch = regex.firstMatch(in: line, range: fullRange)
+            let alternateMatch = alternateRegex.firstMatch(in: line, range: fullRange)
+            guard let match = standardMatch ?? alternateMatch,
+                  let idRange = Range(match.range(at: 3), in: line),
+                  Int(line[idRange]).map({ $0 > 0 }) == true else {
+                let headerPattern = #"^\s*(?:\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s+)?[\p{L}\p{N}_.-]{1,32}\s*\[\s*\d{1,12}\s*\]\s*[:：]?\s*$"#
+                let isHeader = line.range(of: headerPattern, options: [.regularExpression, .caseInsensitive]) != nil
+                if isHeader {
+                    acceptedLines.append(line)
+                    acceptedConfidences.append(Double(candidate.confidence))
+                    lastAcceptedBox = observation.boundingBox
+                    continue
+                }
+                if !line.uppercased().contains("<ADM>"), let previousBox = lastAcceptedBox, !acceptedLines.isEmpty {
+                    let box = observation.boundingBox
+                    let gap = previousBox.minY - box.maxY
+                    if gap >= -0.01 && gap <= max(previousBox.height * 1.8, 0.025) &&
+                       abs(previousBox.minX - box.minX) <= 0.10 {
+                        acceptedLines[acceptedLines.count - 1] += " " + line
+                        acceptedConfidences[acceptedConfidences.count - 1] =
+                            min(acceptedConfidences[acceptedConfidences.count - 1], Double(candidate.confidence))
+                        lastAcceptedBox = box
+                        continue
+                    }
+                }
+                if line.contains("[") && line.contains("]") && !line.uppercased().contains("<ADM>") {
+                    recordTrackerDiagnostic(defaults, "Отклонено: структура репорта не совпала: \(line)")
+                }
+                continue
+            }
+            // OCR confidence and pixel colors are deliberately not acceptance criteria.
+            acceptedLines.append(line)
+            acceptedConfidences.append(Double(candidate.confidence))
+            lastAcceptedBox = observation.boundingBox
+        }
+        guard !acceptedLines.isEmpty else { return }
+        let text = acceptedLines.joined(separator: "\n")
+        let confidence = acceptedConfidences.reduce(0, +) / Double(acceptedConfidences.count)
+        detectReports(in: text, defaults: defaults, capturedAt: capturedAt, confidence: confidence, lineConfidences: acceptedConfidences)
+    }
+
+    private func recordTrackerDiagnostic(_ defaults: UserDefaults, _ message: String) {
+        NSLog("GTI Tracker OCR: %@", message)
+        var entries = defaults.array(forKey: "gtiTrackerColorDiagnostics") as? [String] ?? []
+        entries.append("[\(Date().timeIntervalSince1970)] \(message)")
+        defaults.set(Array(entries.suffix(40)), forKey: "gtiTrackerColorDiagnostics")
+    }
+
+    private func colorFractions(pixelBuffer: CVPixelBuffer, redRect: CGRect, yellowRect: CGRect) -> (red: Double, yellow: Double)? {
+        guard CVPixelBufferGetPixelFormatType(pixelBuffer) == kCVPixelFormatType_32BGRA else { return nil }
+        CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, .readOnly) }
+        guard let base = CVPixelBufferGetBaseAddress(pixelBuffer) else { return nil }
+        let width = CVPixelBufferGetWidth(pixelBuffer)
+        let height = CVPixelBufferGetHeight(pixelBuffer)
+        let strideBytes = CVPixelBufferGetBytesPerRow(pixelBuffer)
+        let bytes = base.assumingMemoryBound(to: UInt8.self)
+        func fraction(_ rect: CGRect, yellow: Bool) -> Double? {
+            let x0 = max(0, min(width - 1, Int(floor(rect.minX * Double(width)))))
+            let x1 = max(0, min(width, Int(ceil(rect.maxX * Double(width)))))
+            let y0 = max(0, min(height - 1, Int(floor((1 - rect.maxY) * Double(height)))))
+            let y1 = max(0, min(height, Int(ceil((1 - rect.minY) * Double(height)))))
+            guard x1 > x0, y1 > y0 else { return nil }
+            var matches = 0
+            var total = 0
+            for y in stride(from: y0, to: y1, by: 2) {
+                for x in stride(from: x0, to: x1, by: 2) {
+                    let offset = y * strideBytes + x * 4
+                    let b = Double(bytes[offset]) / 255
+                    let g = Double(bytes[offset + 1]) / 255
+                    let r = Double(bytes[offset + 2]) / 255
+                    let maximum = max(r, g, b), minimum = min(r, g, b), delta = maximum - minimum
+                    let saturation = maximum == 0 ? 0 : delta / maximum
+                    var hue = 0.0
+                    if delta > 0 {
+                        if maximum == r { hue = ((g - b) / delta).truncatingRemainder(dividingBy: 6) / 6 }
+                        else if maximum == g { hue = ((b - r) / delta + 2) / 6 }
+                        else { hue = ((r - g) / delta + 4) / 6 }
+                        if hue < 0 { hue += 1 }
+                    }
+                    total += 1
+                    if saturation >= 0.42 && maximum >= 0.20 {
+                        if yellow {
+                            if saturation >= TrackerColorThresholds.yellowSaturation && maximum >= TrackerColorThresholds.yellowValue && hue >= 0.105 && hue <= 0.19 { matches += 1 }
+                        } else if saturation >= TrackerColorThresholds.redSaturation && maximum >= TrackerColorThresholds.redValue && (hue <= 0.055 || hue >= 0.94) {
+                            matches += 1
+                        }
+                    }
+                }
+            }
+            return total > 0 ? Double(matches) / Double(total) : nil
+        }
+        guard let red = fraction(redRect, yellow: false), let yellow = fraction(yellowRect, yellow: true) else { return nil }
+        return (red, yellow)
+    }
+
     private func detectReports(in frameText: String, defaults: UserDefaults, capturedAt: TimeInterval, confidence: Double, lineConfidences: [Double]) {
-        guard defaults.bool(forKey: "gtiTrackerEnabled") else { return }
-        let sensitivity = defaults.string(forKey: "gtiTrackerSensitivity") ?? "high"
-        let threshold: Double = sensitivity == "normal" ? 0.35 : (sensitivity == "maximum" ? 0.55 : 0.40)
+        reportStateQueue.sync {
+            detectReportsLocked(in: frameText, defaults: defaults, capturedAt: capturedAt, confidence: confidence, lineConfidences: lineConfidences, forceSingleFrame: false)
+        }
+    }
+
+    private func detectReportsLocked(in frameText: String, defaults: UserDefaults, capturedAt: TimeInterval, confidence: Double, lineConfidences: [Double], forceSingleFrame: Bool) {
+        guard defaults.bool(forKey: "gtiTrackerEnabled") else {
+            reportStabilityTimers.values.forEach { $0.cancel() }
+            reportStabilityTimers.removeAll()
+            reportStability.removeAll()
+            return
+        }
         let rawLines = frameText.components(separatedBy: .newlines)
         let lineEntries: [(text: String, confidence: Double)] = rawLines.enumerated().compactMap { index, rawLine in
             let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -295,11 +605,28 @@ final class SampleHandler: RPBroadcastSampleHandler {
             return (line, lineConfidences[index])
         }
         let combined = lineEntries.map { $0.text }.joined(separator: " ")
+        let reportKeywords = defaults.stringArray(forKey: "gtiTrackerReportPatterns")?
+            .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            ?? ["репорт", "жалоба", "/report"]
+        func normalizeReportMarker(_ value: String) -> String {
+            let compatible = value.precomposedStringWithCompatibilityMapping
+                .lowercased(with: Locale(identifier: "ru_RU"))
+                .replacingOccurrences(of: "ё", with: "е")
+            let cleaned = compatible.replacingOccurrences(of: "[^\\p{L}\\p{N}_]+", with: " ", options: .regularExpression)
+            return cleaned.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        }
+        func containsReportMarker(_ value: String) -> Bool {
+            let normalized = normalizeReportMarker(value)
+            return reportKeywords.contains { keyword in
+                let normalizedKeyword = normalizeReportMarker(keyword)
+                return !normalizedKeyword.isEmpty && normalized.contains(normalizedKeyword)
+            }
+        }
         let noActiveReport = try? NSRegularExpression(
             pattern: "нет\\s+активн(?:ых|ый|ого)\\s+репорт",
             options: [.caseInsensitive]
         )
-        if confidence >= threshold, let noActiveReport,
+        if let noActiveReport,
            noActiveReport.firstMatch(in: combined, range: NSRange(combined.startIndex..<combined.endIndex, in: combined)) != nil {
             defaults.set(capturedAt, forKey: "gtiTrackerNoActiveBannerAt")
             let queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
@@ -316,7 +643,11 @@ final class SampleHandler: RPBroadcastSampleHandler {
             options: [.caseInsensitive]
         )
         let reportLinePattern = try? NSRegularExpression(
-            pattern: "^\\s*([\\p{L}\\p{N}_.-]{1,32})\\s*\\[\\s*(\\d{1,12})\\s*\\]\\s*[:：;]\\s*(.{1,500})\\s*$",
+            pattern: #"^\s*(?:\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+)?([\p{L}\p{N}_.-]{1,32})\[(\d{1,12})\]\s*:?\s+(.{1,500})\s*$"#,
+            options: [.caseInsensitive]
+        )
+        let alternateReportLinePattern = try? NSRegularExpression(
+            pattern: #"^\s*(?:\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+)?([\p{L}\p{N}_.-]{1,32})\s*:\s*\[\s*(\d{1,12})\s*\]\s*:\s*(.{1,500})\s*$"#,
             options: [.caseInsensitive]
         )
         let headerOnlyPattern = try? NSRegularExpression(
@@ -331,21 +662,27 @@ final class SampleHandler: RPBroadcastSampleHandler {
             index += 1
             let line = entry.text
             let range = NSRange(line.startIndex..<line.endIndex, in: line)
-            let match = legacyPattern?.firstMatch(in: line, range: range)
-                ?? reportLinePattern?.firstMatch(in: line, range: range)
+            let match = reportLinePattern?.firstMatch(in: line, range: range)
+            let alternateMatch = alternateReportLinePattern?.firstMatch(in: line, range: range)
             var nickname = ""
             var playerID = ""
             var body = ""
-            if let match, entry.confidence >= 0.16,
-               let nickRange = Range(match.range(at: 1), in: line),
-               let idRange = Range(match.range(at: 2), in: line),
-               let bodyRange = Range(match.range(at: 3), in: line) {
+            if let match,
+               let nickRange = Range(match.range(at: 2), in: line),
+               let idRange = Range(match.range(at: 3), in: line),
+               let bodyRange = Range(match.range(at: 4), in: line) {
+                nickname = String(line[nickRange])
+                playerID = String(line[idRange])
+                body = String(line[bodyRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+            } else if let alternateMatch,
+                      let nickRange = Range(alternateMatch.range(at: 2), in: line),
+                      let idRange = Range(alternateMatch.range(at: 3), in: line),
+                      let bodyRange = Range(alternateMatch.range(at: 4), in: line) {
                 nickname = String(line[nickRange])
                 playerID = String(line[idRange])
                 body = String(line[bodyRange]).trimmingCharacters(in: .whitespacesAndNewlines)
             } else if let header = headerOnlyPattern?.firstMatch(in: line, range: range),
-                      index < lineEntries.count,
-                      lineEntries[index].confidence >= max(0.35, threshold * 0.75) {
+                      index < lineEntries.count {
                 let nextLine = lineEntries[index].text.trimmingCharacters(in: .whitespacesAndNewlines)
                 let nextRange = NSRange(nextLine.startIndex..<nextLine.endIndex, in: nextLine)
                 if !nextLine.isEmpty && headerOnlyPattern?.firstMatch(in: nextLine, range: nextRange) == nil,
@@ -369,45 +706,92 @@ final class SampleHandler: RPBroadcastSampleHandler {
             ])
         }
 
-        // Vision can expose a report line progressively (e.g. "пом" -> "помогите, нужна помощь").
-        // Do not publish the first fragment. Wait until the same full body is stable across
-        // multiple OCR frames and has not changed for at least 0.75 seconds.
-        let candidateKeys = Set(parsedReports.map {
-            "\(($0["id"] as? String ?? ""))|\(($0["nickname"] as? String ?? "").lowercased())"
-        })
-        for key in Array(reportStability.keys) where !candidateKeys.contains(key) {
-            if let candidate = reportStability[key], capturedAt - candidate.stableSince > 3.0 {
-                reportStability.removeValue(forKey: key)
-            }
-        }
+        // A second compatible OCR frame confirms immediately. If no further frame
+        // arrives, a scheduled 0.75 s fallback publishes the single observation.
+        // The timer is serialized with OCR updates and is cancelled when tracking stops.
         var stableReports: [[String: Any]] = []
+        var seenIdentitiesThisFrame = Set<String>()
         for report in parsedReports {
             let id = report["id"] as? String ?? ""
             let nickname = report["nickname"] as? String ?? ""
-            let body = (report["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let key = "\(id)|\(nickname.lowercased())"
-            if let previous = reportStability[key] {
-                // OCR text may grow while Vision finishes reading the same line.
-                // Keep the longest prefix-compatible version instead of resetting
-                // the stability counter on every small OCR improvement.
-                if body == previous.text || body.hasPrefix(previous.text) || previous.text.hasPrefix(body) {
-                    let bestBody = body.count >= previous.text.count ? body : previous.text
-                    let hits = previous.hits + 1
-                    reportStability[key] = (bestBody, hits, previous.stableSince)
-                    if hits >= 3 && capturedAt - previous.stableSince >= 0.55 {
-                        var stableReport = report
-                        stableReport["text"] = bestBody
-                        stableReports.append(stableReport)
-                    }
-                } else {
-                    reportStability[key] = (body, 1, capturedAt)
+            let body = report["text"] as? String ?? ""
+            let identity = reportIdentity(id: id, nickname: nickname)
+            guard !identity.isEmpty, seenIdentitiesThisFrame.insert(identity).inserted else { continue }
+            if forceSingleFrame {
+                reportStabilityTimers[identity]?.cancel()
+                reportStabilityTimers.removeValue(forKey: identity)
+                reportStability.removeValue(forKey: identity)
+                stableReports.append(report)
+                continue
+            }
+            if let previous = reportStability[identity],
+               capturedAt - previous.stableSince <= 0.75,
+               ocrTextVersionsCompatible(previous.text, body) {
+                let preferredText = body.count >= previous.text.count ? body : previous.text
+                let hits = min(previous.hits + 1, 3)
+                var confirmed = report
+                confirmed["text"] = preferredText
+                reportStability[identity] = (text: preferredText, hits: hits, stableSince: previous.stableSince, report: confirmed)
+                if hits >= 2 {
+                    reportStabilityTimers[identity]?.cancel()
+                    reportStabilityTimers.removeValue(forKey: identity)
+                    reportStability.removeValue(forKey: identity)
+                    stableReports.append(confirmed)
                 }
             } else {
-                reportStability[key] = (body, 1, capturedAt)
+                reportStabilityTimers[identity]?.cancel()
+                let candidate = (text: body, hits: 1, stableSince: capturedAt, report: report)
+                reportStability[identity] = candidate
+                let timer = DispatchWorkItem { [weak self] in
+                    guard let self else { return }
+                    defer { self.reportStabilityTimers.removeValue(forKey: identity) }
+                    guard defaults.bool(forKey: "gtiTrackerEnabled") else {
+                        self.reportStability.removeValue(forKey: identity)
+                        self.reportStabilityTimers.removeValue(forKey: identity)
+                        return
+                    }
+                    guard let pending = self.reportStability[identity],
+                          pending.hits == 1,
+                          pending.stableSince == capturedAt else { return }
+                    self.reportStability.removeValue(forKey: identity)
+                    self.reportStabilityTimers.removeValue(forKey: identity)
+                    let saved = pending.report
+                    let savedNick = saved["nickname"] as? String ?? nickname
+                    let savedID = saved["id"] as? String ?? id
+                    let savedBody = saved["text"] as? String ?? body
+                    let syntheticLine = "\(savedNick)[\(savedID)] : \(savedBody)"
+                    self.detectReportsLocked(
+                        in: syntheticLine,
+                        defaults: defaults,
+                        capturedAt: Date().timeIntervalSince1970,
+                        confidence: saved["confidence"] as? Double ?? 0,
+                        lineConfidences: [saved["confidence"] as? Double ?? 0],
+                        forceSingleFrame: true
+                    )
+                }
+                reportStabilityTimers[identity] = timer
+                reportStateQueue.asyncAfter(deadline: .now() + 0.75, execute: timer)
             }
         }
+        let expiredKeys = reportStability.compactMap { key, value in
+            capturedAt - value.stableSince > 0.75 && value.hits < 2 ? key : nil
+        }
+        for key in expiredKeys {
+            reportStabilityTimers[key]?.cancel()
+            reportStabilityTimers.removeValue(forKey: key)
+            reportStability.removeValue(forKey: key)
+        }
+        if reportStability.count > 80 {
+            let keep = reportStability.sorted { $0.value.stableSince > $1.value.stableSince }.prefix(80)
+            let keepKeys = Set(keep.map { $0.key })
+            for key in reportStability.keys where !keepKeys.contains(key) {
+                reportStabilityTimers[key]?.cancel()
+                reportStabilityTimers.removeValue(forKey: key)
+            }
+            reportStability = Dictionary(uniqueKeysWithValues: keep.map { ($0.key, $0.value) })
+        }
+        guard !stableReports.isEmpty else { return }
         parsedReports = stableReports
-        guard !parsedReports.isEmpty else { return }
         let now = Date().timeIntervalSince1970
         let handled = (defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? [])
             .filter { now - ($0["timestamp"] as? Double ?? 0) < 30 * 24 * 60 * 60 }
@@ -434,18 +818,28 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 return (item["status"] as? String ?? "unanswered") == "unanswered" &&
                     (item["id"] as? String ?? "") == id &&
                     (item["nickname"] as? String ?? "").caseInsensitiveCompare(nickname) == .orderedSame &&
-                    body.count > oldText.count && body.hasPrefix(oldText)
+                    ocrTextVersionsCompatible(oldText, body)
             }) {
-                queue[existingIndex]["text"] = body
-                queue[existingIndex]["confidence"] = report["confidence"]
+                let oldText = (queue[existingIndex]["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if body.count > oldText.count {
+                    queue[existingIndex]["text"] = body
+                    queue[existingIndex]["confidence"] = report["confidence"]
+                    queueChanged = true
+                }
                 knownHashes.insert(hash)
-                queueChanged = true
+                recordTrackerDiagnostic(defaults, "Повтор OCR объединён с существующим репортом ID=\(id)")
                 continue
             }
-            let identity = reportIdentity(id: id, nickname: nickname)
-            guard !handled.contains(where: {
-                ($0["identity"] as? String) == identity || ($0["hash"] as? String) == hash
-            }), knownHashes.insert(hash).inserted else { continue }
+            // A handled fingerprint suppresses only this exact report.
+            // Suppressing by player identity would hide every later report from that player.
+            if handled.contains(where: { ($0["hash"] as? String) == hash }) {
+                recordTrackerDiagnostic(defaults, "Отклонено: репорт уже обработан, fingerprint=\(hash)")
+                continue
+            }
+            guard knownHashes.insert(hash).inserted else {
+                recordTrackerDiagnostic(defaults, "Отклонено: дубликат уже находится в очереди, fingerprint=\(hash)")
+                continue
+            }
             var item = report
             item["status"] = "unanswered"
             queue.append(item)
@@ -454,6 +848,12 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
 
         if queueChanged {
+            if !newReports.isEmpty {
+                defaults.set(capturedAt, forKey: "gtiTrackerLastReportAt")
+            }
+            let pending = queue.filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }
+            let completed = queue.filter { ($0["status"] as? String ?? "unanswered") != "unanswered" }
+            queue = pending + Array(completed.suffix(max(0, 200 - pending.count)))
             queue.sort {
                 let leftSkipped = ($0["skippedAt"] as? Double) ?? 0
                 let rightSkipped = ($1["skippedAt"] as? Double) ?? 0
@@ -500,7 +900,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     private func reportIdentity(id: String, nickname: String) -> String {
         func normalize(_ value: String) -> String {
             let compatible = value.precomposedStringWithCompatibilityMapping
-                .lowercased()
+                .lowercased(with: Locale(identifier: "ru_RU"))
                 .replacingOccurrences(of: "ё", with: "е")
             let pattern = "[^\\p{L}\\p{N}_]+"
             let cleaned = compatible.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
@@ -509,10 +909,53 @@ final class SampleHandler: RPBroadcastSampleHandler {
         return "\(id.trimmingCharacters(in: .whitespacesAndNewlines))|\(normalize(nickname))"
     }
 
+    private func ocrTextVersionsCompatible(_ lhs: String, _ rhs: String) -> Bool {
+        func normalize(_ value: String) -> String {
+            value.precomposedStringWithCompatibilityMapping
+                .lowercased(with: Locale(identifier: "ru_RU"))
+                .replacingOccurrences(of: "ё", with: "е")
+                .replacingOccurrences(of: #"[^\p{L}\p{N}]+"#, with: " ", options: .regularExpression)
+                .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        }
+        let left = normalize(lhs)
+        let right = normalize(rhs)
+        guard !left.isEmpty, !right.isEmpty else { return false }
+        // Never fuzzy-merge changed numeric values or player/character nick tokens.
+        func protectedTokens(_ value: String) -> [String] {
+            let pattern = #"(?<![\p{L}\p{N}])[\p{L}\p{N}_.-]*\d[\p{L}\p{N}_.-]*|(?<![\p{L}\p{N}])[\p{L}]+_[\p{L}\p{N}_.-]+"#
+            guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+            let normalized = value.precomposedStringWithCompatibilityMapping
+                .lowercased(with: Locale(identifier: "ru_RU"))
+                .replacingOccurrences(of: "ё", with: "е")
+            let range = NSRange(normalized.startIndex..<normalized.endIndex, in: normalized)
+            return regex.matches(in: normalized, range: range).compactMap { Range($0.range, in: normalized).map { String(normalized[$0]) } }
+        }
+        if protectedTokens(lhs) != protectedTokens(rhs) { return false }
+        if left == right || left.hasPrefix(right) || right.hasPrefix(left) { return true }
+        let a = Array(left)
+        let b = Array(right)
+        guard max(a.count, b.count) <= 500 else { return false }
+        var previous = Array(0...b.count)
+        var current = Array(repeating: 0, count: b.count + 1)
+        for i in 1...a.count {
+            current[0] = i
+            for j in 1...b.count {
+                current[j] = min(
+                    previous[j] + 1,
+                    current[j - 1] + 1,
+                    previous[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1)
+                )
+            }
+            swap(&previous, &current)
+        }
+        let similarity = 1.0 - Double(previous[b.count]) / Double(max(a.count, b.count))
+        return similarity >= 0.78
+    }
+
     private func reportHash(id: String, nickname: String, text: String) -> String {
         func normalize(_ value: String) -> String {
             let compatible = value.precomposedStringWithCompatibilityMapping
-                .lowercased()
+                .lowercased(with: Locale(identifier: "ru_RU"))
                 .replacingOccurrences(of: "ё", with: "е")
             let pattern = "[^\\p{L}\\p{N}_]+"
             let cleaned = compatible.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)

@@ -1087,7 +1087,8 @@ final class KeyboardViewController: UIInputViewController {
         bottomTyping.axis = .horizontal
         bottomTyping.spacing = 4
         bottomTyping.distribution = .fillEqually
-        bottomTyping.heightAnchor.constraint(equalToConstant: 26).isActive = true
+        let bottomRowHeight: CGFloat = (selectedCategory == "tracker" || selectedCategory == "teleport") ? 0 : 26
+        bottomTyping.heightAnchor.constraint(equalToConstant: bottomRowHeight).isActive = true
         keyboardBottomTypingStack = bottomTyping
         rootStack.addArrangedSubview(bottomTyping)
         buildBottomTypingRow(in: bottomTyping)

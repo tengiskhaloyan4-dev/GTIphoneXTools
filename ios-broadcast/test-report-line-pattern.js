@@ -191,4 +191,7 @@ secondFrame.advance(0.75);
 assert.equal(secondFrame.published().length, 1, "Second compatible frame must confirm once and cancel timer; no duplicate");
 assert.equal(secondFrame.published()[0].text, "Меня обманули, прошу помочь!");
 
+assert.match(source, /line\.range\(of: #"\^\\s\*<ADM>\\b"#/,
+  "ADM lines must be excluded from player-report OCR with valid Swift regex escapes");
+
 console.log("Tracker OCR: protected numeric/nickname identity, one-frame 0.75s fallback, timer cancellation, second-frame confirmation and duplicate suppression: passed");

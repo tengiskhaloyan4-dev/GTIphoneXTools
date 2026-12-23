@@ -1364,7 +1364,7 @@ final class KeyboardViewController: UIInputViewController {
         // with competing fixed-height constraints during category changes.
         let commandsGrid = UIStackView()
         commandsGrid.axis = .vertical
-        commandsGrid.spacing = 5
+        commandsGrid.spacing = 4
         commandsGrid.translatesAutoresizingMaskIntoConstraints = false
 
         var commandRow: UIStackView?
@@ -1374,9 +1374,9 @@ final class KeyboardViewController: UIInputViewController {
             if commandCount % 3 == 0 {
                 let row = UIStackView()
                 row.axis = .horizontal
-                row.spacing = 5
+                row.spacing = 4
                 row.distribution = .fillEqually
-                row.heightAnchor.constraint(equalToConstant: 39).isActive = true
+                row.heightAnchor.constraint(equalToConstant: 33).isActive = true
                 commandsGrid.addArrangedSubview(row)
                 commandRow = row
             }
@@ -1395,7 +1395,7 @@ final class KeyboardViewController: UIInputViewController {
                 let button = makeKey(name, special: true) { [weak self] in
                     self?.runCommand(item)
                 }
-                button.titleLabel?.font = .systemFont(ofSize: 11, weight: .semibold)
+                button.titleLabel?.font = .systemFont(ofSize: 10, weight: .semibold)
                 button.titleLabel?.numberOfLines = 2
                 button.titleLabel?.lineBreakMode = .byWordWrapping
                 button.titleLabel?.textAlignment = .center

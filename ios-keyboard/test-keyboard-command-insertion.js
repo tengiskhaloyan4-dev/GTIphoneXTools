@@ -88,7 +88,7 @@ assert.equal(insert("/ban {id} {time}", {id:"142", time:"1440"}),
   "/ban 142 1440", "ID and Time remain available after prior command use");
 
 
-assert.match(source, /selectedCategory !== "tracker" && selectedCategory !== "teleport"/,
+assert.match(source, /selectedCategory != "tracker" && selectedCategory != "teleport"/,
   "the ordinary typing row must be hidden in Tracker and Teleport tabs");
 assert.ok(source.includes("title.count == 1 ? 18 : 12"),
   "default key labels must use compact sizing for the 225px keyboard");

@@ -23,7 +23,7 @@ assert.match(source, /rootStack\.addArrangedSubview\(buildQuickFieldsRow\(\)\)/,
   "ID and Time fields stay fixed outside the scrollable command list");
 assert.match(source, /keyboardHeight = 225/,
   "the overall keyboard height must remain unchanged");
-assert.match(source, /empty\.heightAnchor\.constraint\(equalToConstant: 38\)/,
+assert.match(source, /empty\.heightAnchor\.constraint\(equalToConstant: 34\)/,
   "the no-active-report banner has a slightly larger readable area");
 const reviewAction = source.slice(source.indexOf("private func setTrackerReviewing"), source.indexOf("private func updateAdminActionQueue"));
 assert.match(reviewAction, /syncTrackerActiveReport/,
@@ -113,6 +113,8 @@ assert.match(source, /rootStack\.topAnchor\.constraint\(equalTo: view\.topAnchor
   "the keyboard root must stay anchored at the top");
 assert.match(source, /keyboardBodyScroll/,
   "the command body must use its dedicated scroll view");
+assert.match(source, /🔴 Нет активных репортов[\s\S]*⏰ Ожидание нового обращения —/,
+  "the compact idle card must use the requested Russian labels and clock icon");
 assert.match(source, /trackerIdleLabel\?\.text = String\(format:/,
   "the tracker waiting banner must display an elapsed idle timer");
 assert.match(broadcastSource, /defaults\.set\(capturedAt, forKey: "gtiTrackerLastReportAt"\)/,

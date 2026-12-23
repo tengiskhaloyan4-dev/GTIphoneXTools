@@ -16,8 +16,10 @@ assert.match(source, /quickValues\[normalizedKey\] = value/,
   "values entered in the guided command flow must persist in ID/Time fields");
 assert.match(source, /activeQuickField = ""\s+smartCommand = nil/,
   "after insertion, the field focus must close without clearing the values");
-assert.match(source, /let usesQuickFields = \["admin", "punishment", "famwar"\]/,
+assert.match(source, /if \["admin", "punishment", "famwar"\]\.contains\(selectedCategory\)/,
   "ID and Time fields remain available in their existing categories");
+assert.match(source, /rootStack\.addArrangedSubview\(buildQuickFieldsRow\(\)\)/,
+  "ID and Time fields stay fixed outside the scrollable command list");
 assert.match(source, /keyboardHeight = 225/,
   "the overall keyboard height must remain unchanged");
 assert.match(source, /empty\.heightAnchor\.constraint\(equalToConstant: 38\)/,

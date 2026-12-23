@@ -87,4 +87,12 @@ assert.equal(insert("/ans {id} Приветствую", {id:"638"}),
 assert.equal(insert("/ban {id} {time}", {id:"142", time:"1440"}),
   "/ban 142 1440", "ID and Time remain available after prior command use");
 
-console.log("Keyboard command insertion and ID/Time persistence checks passed.");
+
+assert.match(source, /selectedCategory !== "tracker" && selectedCategory !== "teleport"/,
+  "the ordinary typing row must be hidden in Tracker and Teleport tabs");
+assert.match(source, /title\.count === 1 \? 18 : 12/,
+  "default key labels must use compact sizing for the 225px keyboard");
+assert.match(source, /gtiTrackerLastReportAt/,
+  "the idle timer must be based on the last report timestamp shared through App Group");
+
+console.log("Keyboard command insertion, compact layout and ID/Time persistence checks passed.");

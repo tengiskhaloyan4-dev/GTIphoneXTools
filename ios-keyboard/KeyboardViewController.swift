@@ -90,6 +90,8 @@ final class KeyboardViewController: UIInputViewController {
     private weak var trackerIdleLabel: UILabel?
     private weak var keyboardBodyScroll: UIScrollView?
     private weak var keyboardContentStack: UIStackView?
+    private weak var keyboardFixedTypingStack: UIStackView?
+    private weak var keyboardBottomTypingStack: UIStackView?
     private weak var keyboardBrandButton: UIButton?
     private var keyboardCategoryButtons: [String: UIButton] = [:]
     private weak var broadcastPickerView: RPSystemBroadcastPickerView?
@@ -843,6 +845,20 @@ final class KeyboardViewController: UIInputViewController {
                 child.removeFromSuperview()
             }
             buildKeyboardContent(in: existingStack, bodyScroll: existingBodyScroll)
+            if let typingStack = keyboardFixedTypingStack {
+                typingStack.arrangedSubviews.forEach { child in
+                    typingStack.removeArrangedSubview(child)
+                    child.removeFromSuperview()
+                }
+                buildFixedTypingRows(in: typingStack)
+            }
+            if let bottomStack = keyboardBottomTypingStack {
+                bottomStack.arrangedSubviews.forEach { child in
+                    bottomStack.removeArrangedSubview(child)
+                    child.removeFromSuperview()
+                }
+                buildBottomTypingRow(in: bottomStack)
+            }
             return
         }
 
@@ -860,7 +876,7 @@ final class KeyboardViewController: UIInputViewController {
         // middle content region scrolls when a category has more content.
         let rootStack = UIStackView()
         rootStack.axis = .vertical
-        rootStack.spacing = 2
+        rootStack.spacing = 1
         rootStack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(rootStack)
 
@@ -882,7 +898,7 @@ final class KeyboardViewController: UIInputViewController {
         brand.layer.borderWidth = 2
         brand.layer.borderColor = UIColor(red: 0.07, green: 0.81, blue: 1.0, alpha: 1).cgColor
         keyboardBrandButton = brand
-        brand.heightAnchor.constraint(equalToConstant: 21).isActive = true
+        brand.heightAnchor.constraint(equalToConstant: 18).isActive = true
         rootStack.addArrangedSubview(brand)
 
         // Video saving is a separate user-controlled feature. The ReplayKit
@@ -893,7 +909,7 @@ final class KeyboardViewController: UIInputViewController {
         videoRow.alignment = .center
         videoRow.spacing = 6
         videoRow.distribution = .fill
-        videoRow.heightAnchor.constraint(equalToConstant: 23).isActive = true
+        videoRow.heightAnchor.constraint(equalToConstant: 20).isActive = true
 
         let broadcastPicker = RPSystemBroadcastPickerView(frame: .zero)
         broadcastPicker.preferredExtension = broadcastExtensionIdentifier
@@ -915,7 +931,7 @@ final class KeyboardViewController: UIInputViewController {
             self?.toggleVideoRecording()
         }
         videoButton.titleLabel?.font = .systemFont(ofSize: 9, weight: .heavy)
-        videoButton.heightAnchor.constraint(equalToConstant: 22).isActive = true
+        videoButton.heightAnchor.constraint(equalToConstant: 19).isActive = true
         videoButton.widthAnchor.constraint(equalToConstant: 92).isActive = true
         self.videoRecordingButton = videoButton
         videoRow.addArrangedSubview(videoButton)
@@ -936,7 +952,7 @@ final class KeyboardViewController: UIInputViewController {
         // UIStackView fills arranged subviews horizontally by default.
         // Attach the scroll view before constraining its content guides.
         tabsScroll.heightAnchor.constraint(
-            equalToConstant: 29
+            equalToConstant: 26
         ).isActive = true
         rootStack.addArrangedSubview(tabsScroll)
 
@@ -1057,31 +1073,28 @@ final class KeyboardViewController: UIInputViewController {
         bodyScroll.translatesAutoresizingMaskIntoConstraints = false
         rootStack.addArrangedSubview(bodyScroll)
 
-        // Tracker and Teleport are control/map-only surfaces; hide ordinary typing keys there.
-        if selectedCategory != "tracker" && selectedCategory != "teleport" {
-            let bottom = UIStackView()
-            bottom.axis = .horizontal
-            bottom.spacing = 5
-            bottom.distribution = .fillEqually
-            bottom.heightAnchor.constraint(equalToConstant: 30).isActive = true
-            for (key, width) in [("123", 42.0), ("space", 150.0), (".", 30.0), ("↵", 42.0)] {
-                let title = key == "space" ? "Space" : key
-                let button = makeKey(title, special: true) { [weak self] in self?.handle(key) }
-                button.widthAnchor.constraint(greaterThanOrEqualToConstant: width * 0.85).isActive = true
-                button.heightAnchor.constraint(equalToConstant: 30).isActive = true
-                button.layer.cornerRadius = 8
-                button.layer.borderWidth = 1.5
-                button.layer.borderColor = (isHolidayTheme
-                    ? UIColor(red: 0.92, green: 0.76, blue: 0.38, alpha: 0.98)
-                    : UIColor(red: 0.07, green: 0.81, blue: 1.0, alpha: 0.95)).cgColor
-                bottom.addArrangedSubview(button)
-            }
-            rootStack.addArrangedSubview(bottom)
-        }
+        // Letter keys and the bottom action row are siblings of the command
+        // scroll view. They remain pinned while only saved command buttons scroll.
+        let fixedTyping = UIStackView()
+        fixedTyping.axis = .vertical
+        fixedTyping.spacing = 1
+        fixedTyping.translatesAutoresizingMaskIntoConstraints = false
+        keyboardFixedTypingStack = fixedTyping
+        rootStack.addArrangedSubview(fixedTyping)
+        buildFixedTypingRows(in: fixedTyping)
+
+        let bottomTyping = UIStackView()
+        bottomTyping.axis = .horizontal
+        bottomTyping.spacing = 4
+        bottomTyping.distribution = .fillEqually
+        bottomTyping.heightAnchor.constraint(equalToConstant: 26).isActive = true
+        keyboardBottomTypingStack = bottomTyping
+        rootStack.addArrangedSubview(bottomTyping)
+        buildBottomTypingRow(in: bottomTyping)
 
         let systemControlsClearance = UIView()
         systemControlsClearance.translatesAutoresizingMaskIntoConstraints = false
-        systemControlsClearance.heightAnchor.constraint(equalToConstant: bottomSystemInset).isActive = true
+        systemControlsClearance.heightAnchor.constraint(equalToConstant: 2).isActive = true
         systemControlsClearance.backgroundColor = .clear
         systemControlsClearance.isUserInteractionEnabled = false
         rootStack.addArrangedSubview(systemControlsClearance)
@@ -1110,7 +1123,7 @@ final class KeyboardViewController: UIInputViewController {
         fieldsRow.axis = .horizontal
         fieldsRow.spacing = 5
         fieldsRow.distribution = .fillEqually
-        fieldsRow.heightAnchor.constraint(equalToConstant: 24).isActive = true
+        fieldsRow.heightAnchor.constraint(equalToConstant: 20).isActive = true
         for (key, title) in [("id", "ID"), ("time", "Time")] {
             let value = quickValues[key] ?? ""
             let shownValue = value.isEmpty ? " " : value
@@ -1123,7 +1136,7 @@ final class KeyboardViewController: UIInputViewController {
             fieldButton.titleLabel?.font = .systemFont(ofSize: 10, weight: .bold)
             fieldButton.titleLabel?.adjustsFontSizeToFitWidth = true
             fieldButton.titleLabel?.minimumScaleFactor = 0.65
-            fieldButton.heightAnchor.constraint(equalToConstant: 24).isActive = true
+            fieldButton.heightAnchor.constraint(equalToConstant: 20).isActive = true
             fieldsRow.addArrangedSubview(fieldButton)
         }
         return fieldsRow
@@ -1490,39 +1503,51 @@ final class KeyboardViewController: UIInputViewController {
             stack.addArrangedSubview(actions)
         }
 
-        // Ordinary, Admin, Punishment and Fam-War retain full typing keys.
-        if ["commands", "admin", "punishment", "famwar"].contains(selectedCategory) || smartMode {
-        let rows = isNumbers ? numbers : letters
+        recordKeyboardBuildDiagnostic("build: complete category=\(selectedCategory) level=\(adminLevel)")
+    }
 
+    // Fixed typing keys live outside the scroll view. Only command buttons
+    // are allowed to move vertically; the keyboard itself never scrolls.
+    private func buildFixedTypingRows(in container: UIStackView) {
+        guard ["commands", "admin", "punishment", "famwar"].contains(selectedCategory) || smartMode else {
+            return
+        }
+        let rows = isNumbers ? numbers : letters
         for keys in rows {
             let row = UIStackView()
             row.axis = .horizontal
             row.spacing = 3
             row.distribution = .fillEqually
-
-            let keyRowHeight: CGFloat = 48
-            row.heightAnchor.constraint(
-                equalToConstant: keyRowHeight
-            ).isActive = true
-
+            row.heightAnchor.constraint(equalToConstant: 25).isActive = true
             for key in keys {
-                let shown = isNumbers ? key : (key.uppercased())
-
-                row.addArrangedSubview(
-                    makeKey(
-                        shown,
-                        special: ["⇧", "⌫"].contains(key)
-                    ) { [weak self] in
-                        self?.handle(key)
-                    }
-                )
+                let shown = isNumbers ? key : key.uppercased()
+                let button = makeKey(shown, special: ["⇧", "⌫"].contains(key)) { [weak self] in
+                    self?.handle(key)
+                }
+                button.titleLabel?.font = .systemFont(ofSize: 14, weight: .bold)
+                button.layer.cornerRadius = 8
+                row.addArrangedSubview(button)
             }
-
-            stack.addArrangedSubview(row)
+            container.addArrangedSubview(row)
         }
+    }
 
+    private func buildBottomTypingRow(in container: UIStackView) {
+        // Tracker and Teleport must never show 123, Space, dot or Return.
+        guard selectedCategory != "tracker" && selectedCategory != "teleport" else {
+            return
         }
-        recordKeyboardBuildDiagnostic("build: complete category=\(selectedCategory) level=\(adminLevel)")
+        for key in ["123", "space", ".", "↵"] {
+            let title = key == "space" ? "Space" : key
+            let button = makeKey(title, special: true) { [weak self] in self?.handle(key) }
+            button.heightAnchor.constraint(equalToConstant: 26).isActive = true
+            button.layer.cornerRadius = 8
+            button.layer.borderWidth = 1.5
+            button.layer.borderColor = (isHolidayTheme
+                ? UIColor(red: 0.92, green: 0.76, blue: 0.38, alpha: 0.98)
+                : UIColor(red: 0.07, green: 0.81, blue: 1.0, alpha: 0.95)).cgColor
+            container.addArrangedSubview(button)
+        }
     }
 
     // Загрузка новой карты из ресурсов клавиатуры.

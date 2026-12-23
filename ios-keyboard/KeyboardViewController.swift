@@ -87,6 +87,7 @@ final class KeyboardViewController: UIInputViewController {
     private var trackerActionsExpanded = false
     private weak var videoRecordingButton: UIButton?
     private weak var videoRecordingStatusLabel: UILabel?
+    private weak var trackerIdleLabel: UILabel?
     private weak var keyboardBodyScroll: UIScrollView?
     private weak var keyboardContentStack: UIStackView?
     private weak var keyboardBrandButton: UIButton?
@@ -207,6 +208,15 @@ final class KeyboardViewController: UIInputViewController {
                         self.logSyncDiagnostic("Read stage=\(readStatus), bundle=\(bundleIdentifier), group=\(self.appGroup), commands=\(decodedCommands?.values.reduce(0) { $0 + $1.count } ?? 0)")
                     }
                 }
+            }
+
+            let trackerStartedAt = defaults.double(forKey: "trackerStartedAt")
+            let lastReportAt = defaults.double(forKey: "gtiTrackerLastReportAt")
+            let idleSince = lastReportAt > 0 ? lastReportAt : trackerStartedAt
+            let idleSeconds = trackerEnabled && idleSince > 0 ? max(0, Int(now - idleSince)) : 0
+            DispatchQueue.main.async {
+                guard self.sharedSettingsTimer != nil, self.selectedCategory == "tracker" else { return }
+                self.trackerIdleLabel?.text = String(format: "🔴  НЕТ АКТИВНЫХ РЕПОРТОВ\\n⏳ Ожидание нового обращения · %02d:%02d:%02d", idleSeconds / 3600, (idleSeconds % 3600) / 60, idleSeconds % 60)
             }
 
             let trackerVersion = defaults.string(forKey: "trackerSyncVersion") ?? ""

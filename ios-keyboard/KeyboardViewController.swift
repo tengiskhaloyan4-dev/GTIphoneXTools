@@ -223,7 +223,7 @@ final class KeyboardViewController: UIInputViewController {
             let idleSeconds = trackerEnabled && idleSince > 0 ? max(0, Int(now - idleSince)) : 0
             DispatchQueue.main.async {
                 guard self.sharedSettingsTimer != nil, self.selectedCategory == "tracker" else { return }
-                self.trackerIdleLabel?.text = String(format: "🔴  НЕТ АКТИВНЫХ РЕПОРТОВ\n⏳ Ожидание нового обращения · %02d:%02d:%02d", idleSeconds / 3600, (idleSeconds % 3600) / 60, idleSeconds % 60)
+                self.trackerIdleLabel?.text = String(format: "🔴 Нет активных репортов\n⏰ Ожидание нового обращения — %02d:%02d:%02d", idleSeconds / 3600, (idleSeconds % 3600) / 60, idleSeconds % 60)
             }
             let trackerLive = trackerEnabled && broadcastStatus == "broadcasting" && lastFrameAt > 0 && now - lastFrameAt < 8
             if self.lastSeenTrackerSyncVersion != trackerVersion || self.lastTrackerBroadcastLive != trackerLive {
@@ -1304,7 +1304,7 @@ final class KeyboardViewController: UIInputViewController {
 
             } else {
                 let empty = UILabel()
-                empty.text = "🔴  НЕТ АКТИВНЫХ РЕПОРТОВ\n⏳ Ожидание нового обращения · 00:00:00"
+                empty.text = "🔴 Нет активных репортов\n⏰ Ожидание нового обращения — 00:00:00"
                 empty.textColor = .white
                 empty.font = .systemFont(ofSize: 11, weight: .semibold)
                 empty.textAlignment = .center
@@ -1314,7 +1314,7 @@ final class KeyboardViewController: UIInputViewController {
                 empty.backgroundColor = UIColor(red: 0.30, green: 0.04, blue: 0.09, alpha: 1)
                 empty.layer.cornerRadius = 9
                 empty.clipsToBounds = true
-                empty.heightAnchor.constraint(equalToConstant: 38).isActive = true
+                empty.heightAnchor.constraint(equalToConstant: 34).isActive = true
                 trackerIdleLabel = empty
                 stack.addArrangedSubview(empty)
             }

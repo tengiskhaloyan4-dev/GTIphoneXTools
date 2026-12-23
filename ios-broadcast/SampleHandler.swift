@@ -848,6 +848,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
 
         if queueChanged {
+            if !newReports.isEmpty {
+                defaults.set(capturedAt, forKey: "gtiTrackerLastReportAt")
+            }
             let pending = queue.filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }
             let completed = queue.filter { ($0["status"] as? String ?? "unanswered") != "unanswered" }
             queue = pending + Array(completed.suffix(max(0, 200 - pending.count)))

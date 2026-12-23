@@ -1054,28 +1054,27 @@ final class KeyboardViewController: UIInputViewController {
         bodyScroll.translatesAutoresizingMaskIntoConstraints = false
         rootStack.addArrangedSubview(bodyScroll)
 
-        // Fixed bottom typing row: it is outside bodyScroll, so it cannot
-        // disappear while the category content is scrolled.
-        let bottom = UIStackView()
-        bottom.axis = .horizontal
-        bottom.spacing = 5
-        bottom.distribution = .fillEqually
-        bottom.heightAnchor.constraint(equalToConstant: 34).isActive = true
-        for (key, width) in [("123", 42.0), ("space", 150.0), (".", 30.0), ("↵", 42.0)] {
-            let title = key == "space" ? "Space" : key
-            let button = makeKey(title, special: true) { [weak self] in
-                self?.handle(key)
+        // Tracker and Teleport are control/map-only surfaces; hide ordinary typing keys there.
+        if selectedCategory != "tracker" && selectedCategory != "teleport" {
+            let bottom = UIStackView()
+            bottom.axis = .horizontal
+            bottom.spacing = 5
+            bottom.distribution = .fillEqually
+            bottom.heightAnchor.constraint(equalToConstant: 30).isActive = true
+            for (key, width) in [("123", 42.0), ("space", 150.0), (".", 30.0), ("↵", 42.0)] {
+                let title = key == "space" ? "Space" : key
+                let button = makeKey(title, special: true) { [weak self] in self?.handle(key) }
+                button.widthAnchor.constraint(greaterThanOrEqualToConstant: width * 0.85).isActive = true
+                button.heightAnchor.constraint(equalToConstant: 30).isActive = true
+                button.layer.cornerRadius = 8
+                button.layer.borderWidth = 1.5
+                button.layer.borderColor = (isHolidayTheme
+                    ? UIColor(red: 0.92, green: 0.76, blue: 0.38, alpha: 0.98)
+                    : UIColor(red: 0.07, green: 0.81, blue: 1.0, alpha: 0.95)).cgColor
+                bottom.addArrangedSubview(button)
             }
-            button.widthAnchor.constraint(greaterThanOrEqualToConstant: width * 0.85).isActive = true
-            button.heightAnchor.constraint(equalToConstant: 34).isActive = true
-            button.layer.cornerRadius = 9
-            button.layer.borderWidth = 1.8
-            button.layer.borderColor = (isHolidayTheme
-                ? UIColor(red: 0.92, green: 0.76, blue: 0.38, alpha: 0.98)
-                : UIColor(red: 0.07, green: 0.81, blue: 1.0, alpha: 0.95)).cgColor
-            bottom.addArrangedSubview(button)
+            rootStack.addArrangedSubview(bottom)
         }
-        rootStack.addArrangedSubview(bottom)
 
         let systemControlsClearance = UIView()
         systemControlsClearance.translatesAutoresizingMaskIntoConstraints = false
@@ -1264,15 +1263,18 @@ final class KeyboardViewController: UIInputViewController {
 
             } else {
                 let empty = UILabel()
-                empty.text = "[🔴 нет активных репортов]\nОжидание нового обращения из Chat Tracker."
+                empty.text = "🔴  НЕТ АКТИВНЫХ РЕПОРТОВ\n⏳ Ожидание нового обращения · 00:00:00"
                 empty.textColor = .white
-                empty.font = .systemFont(ofSize: 9, weight: .semibold)
+                empty.font = .systemFont(ofSize: 11, weight: .semibold)
                 empty.textAlignment = .center
                 empty.numberOfLines = 2
+                empty.adjustsFontSizeToFitWidth = true
+                empty.minimumScaleFactor = 0.78
                 empty.backgroundColor = UIColor(red: 0.30, green: 0.04, blue: 0.09, alpha: 1)
                 empty.layer.cornerRadius = 9
                 empty.clipsToBounds = true
-                empty.heightAnchor.constraint(equalToConstant: 27).isActive = true
+                empty.heightAnchor.constraint(equalToConstant: 38).isActive = true
+                trackerIdleLabel = empty
                 stack.addArrangedSubview(empty)
             }
             let trackerActionRow = UIStackView()
@@ -1839,7 +1841,7 @@ final class KeyboardViewController: UIInputViewController {
 
         button.setTitle(title, for: .normal)
         button.titleLabel?.font = .systemFont(
-            ofSize: title.count == 1 ? 25 : 15,
+            ofSize: title.count == 1 ? 18 : 12,
             weight: title.count == 1 ? .bold : .semibold
         )
         button.setTitleColor(.white, for: .normal)

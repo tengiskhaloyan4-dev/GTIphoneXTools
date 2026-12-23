@@ -1045,6 +1045,10 @@ final class KeyboardViewController: UIInputViewController {
             tabs.addArrangedSubview(button)
         }
 
+        if ["admin", "punishment", "famwar"].contains(selectedCategory) {
+            rootStack.addArrangedSubview(buildQuickFieldsRow())
+        }
+
         let bodyScroll = UIScrollView()
         bodyScroll.showsVerticalScrollIndicator = true
         bodyScroll.showsHorizontalScrollIndicator = false
@@ -1101,7 +1105,31 @@ final class KeyboardViewController: UIInputViewController {
         buildKeyboardContent(in: stack, bodyScroll: bodyScroll)
     }
 
-    private func buildKeyboardContent(in stack: UIStackView, bodyScroll: UIScrollView) {
+    private func buildQuickFieldsRow() -> UIStackView {
+        let fieldsRow = UIStackView()
+        fieldsRow.axis = .horizontal
+        fieldsRow.spacing = 5
+        fieldsRow.distribution = .fillEqually
+        fieldsRow.heightAnchor.constraint(equalToConstant: 24).isActive = true
+        for (key, title) in [("id", "ID"), ("time", "Time")] {
+            let value = quickValues[key] ?? ""
+            let shownValue = value.isEmpty ? " " : value
+            let fieldButton = makeKey("[\(title): \(shownValue)]", special: activeQuickField == key) { [weak self] in
+                guard let self else { return }
+                self.activeQuickField = self.activeQuickField == key ? "" : key
+                self.smartMode = false
+                self.buildKeyboard()
+            }
+            fieldButton.titleLabel?.font = .systemFont(ofSize: 10, weight: .bold)
+            fieldButton.titleLabel?.adjustsFontSizeToFitWidth = true
+            fieldButton.titleLabel?.minimumScaleFactor = 0.65
+            fieldButton.heightAnchor.constraint(equalToConstant: 24).isActive = true
+            fieldsRow.addArrangedSubview(fieldButton)
+        }
+        return fieldsRow
+    }
+
+    private func buildKeyboardContent(in stack: UIStackView, bodyScroll: UIScrollView) {private func buildKeyboardContent(in stack: UIStackView, bodyScroll: UIScrollView) {
         if selectedCategory == "teleport" {
             buildTeleportMap(in: stack)
             return
@@ -1329,31 +1357,7 @@ final class KeyboardViewController: UIInputViewController {
             return
         }
 
-        // Admin, Punishment and Fam-War keep a normal typing keyboard and expose ID/Time quick fields.
-        let usesQuickFields = ["admin", "punishment", "famwar"].contains(selectedCategory)
-        if usesQuickFields {
-            let fieldsRow = UIStackView()
-            fieldsRow.axis = .horizontal
-            fieldsRow.spacing = 5
-            fieldsRow.distribution = .fillEqually
-            fieldsRow.heightAnchor.constraint(equalToConstant: 27).isActive = true
-            for (key, title) in [("id", "ID"), ("time", "Time")] {
-                let value = quickValues[key] ?? ""
-                let shownValue = value.isEmpty ? " " : value
-                let fieldButton = makeKey("[\(title): \(shownValue)]", special: activeQuickField == key) { [weak self] in
-                    guard let self else { return }
-                    self.activeQuickField = self.activeQuickField == key ? "" : key
-                    self.smartMode = false
-                    self.buildKeyboard()
-                }
-                fieldButton.titleLabel?.font = .systemFont(ofSize: 10, weight: .bold)
-                fieldButton.titleLabel?.adjustsFontSizeToFitWidth = true
-                fieldButton.titleLabel?.minimumScaleFactor = 0.65
-                fieldButton.heightAnchor.constraint(equalToConstant: 27).isActive = true
-                fieldsRow.addArrangedSubview(fieldButton)
-            }
-            stack.addArrangedSubview(fieldsRow)
-        }
+        // ID and Time fields are pinned above bodyScroll by buildKeyboard().
 
         // The outer bodyScroll already provides vertical scrolling. Keep the
         // command grid directly in its content stack to avoid nested scroll views

@@ -423,6 +423,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         // between the clear and the final enabled-state write.
         defaults.set(false, forKey: "gtiTrackerEnabled")
         defaults.set(enabled ? Date().timeIntervalSince1970 : 0.0, forKey: "trackerStartedAt")
+        defaults.set(0.0, forKey: "gtiTrackerLastReportAt")
         clearTrackerReportPayload(defaults)
         defaults.set(enabled, forKey: "gtiTrackerEnabled")
         // Handled fingerprints and daily answer statistics are deliberately preserved.

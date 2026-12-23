@@ -97,7 +97,7 @@ assert.ok(source.includes("title.count == 1 ? 18 : 12"),
   "default key labels must use compact sizing for the 225px keyboard");
 assert.match(source, /gtiTrackerLastReportAt/,
   "the idle timer must be based on the last report timestamp shared through App Group");
-assert.ok(source.includes("private var keyboardHeight: CGFloat = 225") || source.includes("keyboardHeight = 225"),
+assert.ok(source.includes("keyboardHeight: CGFloat = 225") || source.includes("keyboardHeight = 225"),
   "the keyboard's configured height must be 225 points");
 assert.match(source, /rootStack\.topAnchor\.constraint\(equalTo: view\.topAnchor\)/,
   "the keyboard root must stay anchored at the top");

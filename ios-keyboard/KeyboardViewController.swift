@@ -1129,7 +1129,7 @@ final class KeyboardViewController: UIInputViewController {
         return fieldsRow
     }
 
-    private func buildKeyboardContent(in stack: UIStackView, bodyScroll: UIScrollView) {private func buildKeyboardContent(in stack: UIStackView, bodyScroll: UIScrollView) {
+    private func buildKeyboardContent(in stack: UIStackView, bodyScroll: UIScrollView) {
         if selectedCategory == "teleport" {
             buildTeleportMap(in: stack)
             return

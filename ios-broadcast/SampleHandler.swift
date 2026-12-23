@@ -484,7 +484,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         for observation in observations {
             guard let candidate = observation.topCandidates(1).first else { continue }
             let line = candidate.string
-            if line.range(of: #"^\\s*<ADM>\\b"#, options: [.regularExpression, .caseInsensitive]) != nil {
+            if line.range(of: #"^\s*<ADM>\b"#, options: [.regularExpression, .caseInsensitive]) != nil {
                 recordTrackerDiagnostic(defaults, "Пропущена строка <ADM>, она обрабатывается отдельно: \(line)")
                 continue
             }

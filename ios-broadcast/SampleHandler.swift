@@ -332,7 +332,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         request.recognitionLevel = .fast
         request.regionOfInterest = CGRect(x: 0, y: 0, width: 1, height: 1)
         request.recognitionLanguages = ["ru-RU", "en-US"]
-        request.usesLanguageCorrection = false
+        request.usesLanguageCorrection = true
         do {
             let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: .up, options: [:])
             try handler.perform([request])

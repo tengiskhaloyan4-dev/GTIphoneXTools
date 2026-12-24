@@ -129,7 +129,7 @@ const trackerEnableEnd = nativeSource.indexOf("@objc func setVideoRecordingEnabl
 assert.ok(trackerEnableStart >= 0 && trackerEnableEnd > trackerEnableStart, "native tracker enable handler must exist");
 const trackerEnable = nativeSource.slice(trackerEnableStart, trackerEnableEnd);
 assert.match(trackerEnable, /let wasEnabled = defaults\.bool\(forKey: "gtiTrackerEnabled"\)/, "native tracker enable state must be checked before changing timer state");
-assert.match(trackerEnable, /if wasEnabled == enabled[\s\S]*?unchanged: true[\s\S]*?return/, "repeating the current enabled state must not reset the idle timer or queue");
+assert.match(trackerEnable, /if wasEnabled == enabled[\s\S]*?"unchanged": true[\s\S]*?return/, "repeating the current enabled state must not reset the idle timer or queue");
 assert.match(source, /key == "⇧" \|\| key == "⌫" \? key : \(isShifted \? key\.uppercased\(\) : key\.lowercased\(\)\)/, "letter key labels must reflect shift state");
 const bodyScrollIndex = source.indexOf("rootStack.addArrangedSubview(bodyScroll)");
 const quickFieldsIndex = source.indexOf("rootStack.addArrangedSubview(buildQuickFieldsRow())");

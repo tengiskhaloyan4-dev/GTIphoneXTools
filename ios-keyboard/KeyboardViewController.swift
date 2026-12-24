@@ -1059,10 +1059,6 @@ final class KeyboardViewController: UIInputViewController {
             tabs.addArrangedSubview(button)
         }
 
-        if ["admin", "punishment", "famwar"].contains(selectedCategory) {
-            rootStack.addArrangedSubview(buildQuickFieldsRow())
-        }
-
         let bodyScroll = UIScrollView()
         bodyScroll.showsVerticalScrollIndicator = true
         bodyScroll.showsHorizontalScrollIndicator = false
@@ -1070,6 +1066,12 @@ final class KeyboardViewController: UIInputViewController {
         bodyScroll.delaysContentTouches = false
         bodyScroll.translatesAutoresizingMaskIntoConstraints = false
         rootStack.addArrangedSubview(bodyScroll)
+
+        // Keep ID and Time directly above the fixed letter keyboard in
+        // Admin, Punishment and Fam-War tabs.
+        if ["admin", "punishment", "famwar"].contains(selectedCategory) {
+            rootStack.addArrangedSubview(buildQuickFieldsRow())
+        }
 
         // Letter keys and the bottom action row are siblings of the command
         // scroll view. They remain pinned while only saved command buttons scroll.
@@ -1519,7 +1521,7 @@ final class KeyboardViewController: UIInputViewController {
             row.distribution = .fillEqually
             row.heightAnchor.constraint(equalToConstant: 25).isActive = true
             for key in keys {
-                let shown = isNumbers ? key : key.uppercased()
+                let shown = isNumbers ? key : (key == "⇧" || key == "⌫" ? key : (isShifted ? key.uppercased() : key.lowercased()))
                 let button = makeKey(shown, special: ["⇧", "⌫"].contains(key)) { [weak self] in
                     self?.handle(key)
                 }

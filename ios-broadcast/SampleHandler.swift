@@ -329,7 +329,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             return
         }
         let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .fast
+        request.recognitionLevel = .accurate
         request.regionOfInterest = CGRect(x: 0, y: 0, width: 1, height: 1)
         request.recognitionLanguages = ["ru-RU", "en-US"]
         request.usesLanguageCorrection = true

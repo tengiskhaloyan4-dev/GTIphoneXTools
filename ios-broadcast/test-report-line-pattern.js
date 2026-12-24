@@ -6,6 +6,8 @@ const start = source.indexOf("private func detectColorValidatedReports");
 const end = source.indexOf("private func recordTrackerDiagnostic", start);
 assert.ok(start >= 0 && end > start, "Missing full-screen report OCR function");
 const reportSource = source.slice(start, end);
+assert.match(source, /request\.recognitionLevel = \.accurate/, "Report OCR must use accurate recognition rather than fast mode");
+assert.match(source, /request\.usesLanguageCorrection = true/, "Russian OCR language correction must be enabled");
 
 function swiftRegex(name) {
   const found = reportSource.match(new RegExp('let ' + name + ' = #"(.*?)"#'));

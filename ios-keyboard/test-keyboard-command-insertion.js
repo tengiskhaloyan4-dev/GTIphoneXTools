@@ -130,4 +130,9 @@ assert.ok(trackerEnableStart >= 0 && trackerEnableEnd > trackerEnableStart, "nat
 const trackerEnable = nativeSource.slice(trackerEnableStart, trackerEnableEnd);
 assert.match(trackerEnable, /let wasEnabled = defaults\.bool\(forKey: "gtiTrackerEnabled"\)/, "native tracker enable state must be checked before changing timer state");
 assert.match(trackerEnable, /if wasEnabled == enabled[\s\S]*?unchanged: true[\s\S]*?return/, "repeating the current enabled state must not reset the idle timer or queue");
-console.log("Keyboard tabs, timer idempotency, command insertion and ID/Time persistence checks passed.");
+assert.match(source, /key == "⇧" \|\| key == "⌫" \? key : \(isShifted \? key\.uppercased\(\) : key\.lowercased\(\)\)/, "letter key labels must reflect shift state");
+const bodyScrollIndex = source.indexOf("rootStack.addArrangedSubview(bodyScroll)");
+const quickFieldsIndex = source.indexOf("rootStack.addArrangedSubview(buildQuickFieldsRow())");
+const fixedTypingIndex = source.indexOf("rootStack.addArrangedSubview(fixedTyping)");
+assert.ok(bodyScrollIndex >= 0 && quickFieldsIndex > bodyScrollIndex && fixedTypingIndex > quickFieldsIndex, "ID and Time fields must sit directly above the fixed letter keyboard after command content");
+console.log("Keyboard tabs, ID/Time placement, shift case, timer idempotency, command insertion and persistence checks passed.");

@@ -959,7 +959,7 @@ final class KeyboardViewController: UIInputViewController {
         let tabs = UIStackView()
         tabs.axis = .horizontal
         tabs.spacing = 4
-        tabs.distribution = .fillEqually
+        tabs.distribution = .fill
         tabs.translatesAutoresizingMaskIntoConstraints = false
         tabsScroll.addSubview(tabs)
 
@@ -979,9 +979,6 @@ final class KeyboardViewController: UIInputViewController {
             tabs.heightAnchor.constraint(
                 equalTo: tabsScroll.frameLayoutGuide.heightAnchor
             ),
-            tabs.widthAnchor.constraint(
-                equalTo: tabsScroll.frameLayoutGuide.widthAnchor
-            )
         ])
 
         for (title, key) in categoryTabs {
@@ -1002,6 +999,7 @@ final class KeyboardViewController: UIInputViewController {
                 }
             }
 
+            button.widthAnchor.constraint(equalToConstant: 106).isActive = true
             button.titleLabel?.font = .systemFont(ofSize: 10, weight: .bold)
             button.titleLabel?.numberOfLines = 2
             button.titleLabel?.lineBreakMode = .byWordWrapping

@@ -419,6 +419,13 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         let enabled = call.getBool("enabled") ?? false
+        let wasEnabled = defaults.bool(forKey: "gtiTrackerEnabled")
+        // Repeated requests for the current state must be idempotent. Previously
+        // every "enabled: true" call reset the idle timer and erased the live queue.
+        if wasEnabled == enabled {
+            call.resolve(["saved": true, "enabled": enabled, "trackerStartedAt": defaults.double(forKey: "trackerStartedAt"), "unchanged": true])
+            return
+        }
         // Quiesce OCR before clearing so ReplayKit cannot repopulate the queue
         // between the clear and the final enabled-state write.
         defaults.set(false, forKey: "gtiTrackerEnabled")

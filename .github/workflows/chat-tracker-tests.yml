@@ -5,6 +5,7 @@ on:
     paths:
       - 'ios-tracker/**'
       - 'ios-broadcast/**'
+      - 'ios-keyboard/**'
       - 'ios-native/**'
       - 'index.html'
       - 'package.json'
@@ -39,6 +40,11 @@ jobs:
           node --check ios-tracker/ChatTrackerRuntime.js
       - name: Run tracker unit tests
         run: node ios-tracker/test-ChatTrackerCore.js
+
+      - name: Test broadcast report OCR formats
+        run: node ios-broadcast/test-report-line-pattern.js
+      - name: Test keyboard command insertion and ID/Time persistence
+        run: node ios-keyboard/test-keyboard-command-insertion.js
 
       - name: Validate inline app JavaScript
         run: node scripts/check-inline-js.js

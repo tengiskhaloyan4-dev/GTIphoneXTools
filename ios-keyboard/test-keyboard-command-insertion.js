@@ -5,6 +5,7 @@ const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "KeyboardViewController.swift"), "utf8");
 const broadcastSource = fs.readFileSync(path.join(__dirname, "../ios-broadcast/SampleHandler.swift"), "utf8");
+const nativeSource = fs.readFileSync(path.join(__dirname, "../ios-native/SharedCommandsPlugin.swift"), "utf8");
 const finishCommand = source.slice(source.indexOf("private func finishSmartCommand"), source.indexOf("@objc private func clearAllInputFromLongPress"));
 assert.match(finishCommand, /smartCommand\?\["command"\]/, "command-key templates must also be inserted after smart fields are completed");
 assert.match(finishCommand, /smartCommand\?\["text"\]/, "text-key templates must also be inserted after smart fields are completed");
@@ -111,6 +112,9 @@ assert.ok(source.includes("keyboardHeight: CGFloat = 225") || source.includes("k
   "the keyboard's configured height must be 225 points");
 assert.match(source, /rootStack\.topAnchor\.constraint\(equalTo: view\.topAnchor\)/,
   "the keyboard root must stay anchored at the top");
+assert.match(source, /tabs\.distribution = \.fill/, "category tabs must use their content width instead of shrinking all labels into six equal cells");
+assert.match(source, /button\.widthAnchor\.constraint\(equalToConstant: 106\)/, "each category tab must have a stable tappable width");
+assert.doesNotMatch(source, /tabs\.widthAnchor\.constraint\(\s*equalTo: tabsScroll\.frameLayoutGuide\.widthAnchor/, "tab content must be allowed to exceed the viewport and scroll horizontally");
 assert.match(source, /keyboardBodyScroll/,
   "the command body must use its dedicated scroll view");
 assert.match(source, /🔴 Нет активных репортов[\s\S]*⏰ Ожидание нового обращения —/,
@@ -120,4 +124,10 @@ assert.match(source, /trackerIdleLabel\?\.text = String\(format:/,
 assert.match(broadcastSource, /defaults\.set\(capturedAt, forKey: "gtiTrackerLastReportAt"\)/,
   "a newly accepted report must update the shared last-report timestamp");
 
-console.log("Keyboard command insertion, compact layout and ID/Time persistence checks passed.");
+const trackerEnableStart = nativeSource.indexOf("@objc func setTrackerEnabled");
+const trackerEnableEnd = nativeSource.indexOf("@objc func setVideoRecordingEnabled", trackerEnableStart);
+assert.ok(trackerEnableStart >= 0 && trackerEnableEnd > trackerEnableStart, "native tracker enable handler must exist");
+const trackerEnable = nativeSource.slice(trackerEnableStart, trackerEnableEnd);
+assert.match(trackerEnable, /let wasEnabled = defaults\.bool\(forKey: "gtiTrackerEnabled"\)/, "native tracker enable state must be checked before changing timer state");
+assert.match(trackerEnable, /if wasEnabled == enabled[\s\S]*?unchanged: true[\s\S]*?return/, "repeating the current enabled state must not reset the idle timer or queue");
+console.log("Keyboard tabs, timer idempotency, command insertion and ID/Time persistence checks passed.");

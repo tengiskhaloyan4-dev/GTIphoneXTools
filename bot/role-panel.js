@@ -136,8 +136,124 @@ async function overdue(c,a){if(a?.status!=="pending"||a.overdue)return;a.overdue
 ].join("\n"));await log(c,a,"Срок рассмотрения истёк; заявка остаётся активной");}
 async function checkDeadlines(c){for(const a of Object.values(db)){if(a.status==="awaiting"&&Date.parse(a.expiresAt)<=Date.now())await expire(c,a);if(a.status==="pending"&&!a.overdue&&Date.parse(a.dueAt)<=Date.now())await overdue(c,a);}}
 async function begin(i,c){if(!cfg.adminRoleId||!cfg.applicationsChannelId||!cfg.historyChannelId){await i.reply({content:"⚙️ **СИСТЕМА ВЫДАЧИ РОЛЕЙ ЕЩЁ НЕ НАСТРОЕНА**\n\nВ данный момент не все необходимые роли и каналы назначены. Пожалуйста, сообщите администрации сервера GTIphoneXTools | OFFICIAL, чтобы OWNER завершил настройку панели. После настройки вы сможете вернуться сюда и подать заявление.",ephemeral:true});return;}if(Object.values(db).some(a=>a.userId===i.user.id&&a.status==="approved")){await i.reply({content:"👮 **У ВАС УЖЕ ЕСТЬ РОЛЬ АДМИНИСТРАТОРА**\n\nВ системе уже имеется одобренное заявление, и вам была выдана роль администратора. Повторно подавать заявление на ту же роль не требуется. Если у вас возникла проблема с доступом или отображением роли, обратитесь к руководству сервера GTIphoneXTools | OFFICIAL.",ephemeral:true});return;}if(Object.values(db).some(a=>a.userId===i.user.id&&["awaiting","pending"].includes(a.status))){await i.reply({content:"📨 **У ВАС УЖЕ ЕСТЬ АКТИВНАЯ ЗАЯВКА**\n\nВы уже начали процедуру получения роли администратора.\n\n• Если бот ожидает от вас скриншот, отправьте его ответом на сообщение-запрос в личных сообщениях.\n• Если скриншот уже отправлен, дождитесь решения руководства.\n• Если вы больше не хотите продолжать подачу, воспользуйтесь кнопкой «Отменить заявку» под панелью выдачи ролей.\n\nОдновременно иметь несколько активных заявок на роль администратора нельзя.",ephemeral:true});return;}await i.reply({content:"📲 **ПОДТВЕРЖДЕНИЕ ИГРОВОЙ ЛИЧНОСТИ**\n\nДля подтверждения нахождения в должности администратора необходимо загрузить **скриншот статистики вашего игрового персонажа** в личные сообщения бота (<@"+c.user.id+">).\n\n🔐 **Перед продолжением проверьте настройки конфиденциальности Discord:** бот должен иметь возможность отправить вам личное сообщение.\n\nПосле этого откройте личные сообщения от бота и внимательно следуйте инструкции по прикреплению скриншота. На отправку доказательства будет отведено 15 минут.",ephemeral:true});let m;try{m=await(await c.users.fetch(i.user.id)).send(request());}catch{await i.followUp({content:"❌ **НЕ УДАЛОСЬ ОТПРАВИТЬ ЛИЧНОЕ СООБЩЕНИЕ**\n\nБот не смог начать с вами переписку. Это может быть связано с настройками конфиденциальности Discord.\n\n**Что нужно сделать:**\n• Откройте настройки конфиденциальности сервера GTIphoneXTools | OFFICIAL.\n• Разрешите личные сообщения от участников сервера.\n• Убедитесь, что вы не заблокировали бота.\n• После изменения настроек вернитесь в канал выдачи ролей и выберите администратора ещё раз.\n\nБез получения скриншота статистики в личных сообщениях бот не сможет создать заявление.",ephemeral:true});return;}const id=crypto.randomUUID(),a=db[id]={id,userId:i.user.id,guildId:i.guildId,status:"awaiting",createdAt:new Date().toISOString(),expiresAt:new Date(Date.now()+screenTTL()).toISOString(),dmChannelId:m.channelId,dmMessageId:m.id};saveDb();setTimeout(()=>expire(c,db[id]).catch(console.error),screenTTL()+500).unref?.();}
-async function intake(m,c){if(m.author?.bot||!m.channel?.isDMBased())return;const a=Object.values(db).find(x=>x.status==="awaiting"&&x.userId===m.author.id&&x.dmChannelId===m.channelId);if(!a)return;if(Date.now()>Date.parse(a.expiresAt)){await expire(c,a);return;}const originalUrl="https://discord.com/channels/@me/"+a.dmChannelId+"/"+a.dmMessageId;const repliedTo=m.reference?.messageId===a.dmMessageId;if(!repliedTo||!m.attachments?.size){if(m.attachments?.size||m.content?.trim()){await m.reply("❌ **Ошибка подачи заявки**\n\n🖼️ Пожалуйста, отправьте **скриншот статистики вашего персонажа** **__ответом__** на указанное сообщение-запрос от бота для сервера **GTIphoneXTools | OFFICIAL**.\n\n**🔗 Ссылка на сообщение:**\n"+originalUrl+"\n\n**💡 Как ответить на сообщение-запрос:**\n\n• Нажмите на ссылку выше\n• Нажмите правой кнопкой мыши / зажмите сообщение бота\n• Выберите «Ответить»\n• Прикрепите файл и отправьте.").catch(()=>{});}return;}const f=m.attachments.find(isImage);if(!f){await m.reply("❌ **Ошибка подачи заявки**\n\nПрикреплённый файл не распознан как изображение. Отправьте PNG, JPG, WEBP или GIF **ответом на исходное сообщение бота**: "+originalUrl).catch(()=>{});return;}try{a.image=await store(f,root);a.status="pending";a.dueAt=new Date(Date.now()+reviewTTL()).toISOString();const ch=await c.channels.fetch(cfg.applicationsChannelId);const up=attach(a.image,"application"+path.extname(a.image)),brand=attach(cfg.media.application,"application-brand"+(path.extname(cfg.media.application||"")||".png")),e=card(a,"Ожидает рассмотрения");if(up)e.setImage("attachment://"+up.name);if(brand)e.setThumbnail("attachment://"+brand.name);const pings=[...new Set([ownerId,...cfg.reviewerRoleIds])];const sent=await ch.send({content:"🔔 **ПОСТУПИЛО НОВОЕ ЗАЯВЛЕНИЕ НА РОЛЬ АДМИНИСТРАТОРА**\nПоступила новая заявка от <@"+a.userId+">. Просим уполномоченное руководство проверить скриншот статистики и принять решение.\n\n"+pings.map(x=>x===ownerId?"<@"+x+">":"<@&"+x+">").join(" "),embeds:[e],files:[up,brand].filter(Boolean),components:[buttons(a.id)],allowedMentions:{users:[ownerId],roles:cfg.reviewerRoleIds}});a.messageId=sent.id;saveDb();await m.reply({embeds:[new EmbedBuilder().setColor(0x2ECC71).setTitle("✅ ДОКАЗАТЕЛЬСТВО ПОЛУЧЕНО").setDescription("Ваш скриншот успешно получен!\n\n📸 **Статистика персонажа принята.**\n\n📩 Ваша заявка на получение роли **Администратора** успешно создана и передана руководству сервера **GTIphoneXTools | OFFICIAL**.\n\n⏳ Теперь дождитесь рассмотрения заявки.\n\n🔔 Когда руководство примет решение, бот отправит вам уведомление в личные сообщения.\n\nДо одобрения роль администратора не выдаётся.")]}).catch(()=>{});}catch(e){console.error(e);a.status="awaiting";delete a.dueAt;if(a.image&&fs.existsSync(a.image))fs.unlinkSync(a.image);delete a.image;saveDb();await m.reply("❌ Не удалось обработать файл или отправить заявку. Проверьте, что вы ответили на исходное сообщение бота, и попробуйте ещё раз: "+originalUrl).catch(()=>{});}}
-async function decide(i,c,yes,id,reason){const a=db[id];if(!a||a.status!=="pending"){await i.reply({content:"Заявка уже обработана или не найдена.",ephemeral:true});return;}if(!canReview(i)){await i.reply({content:"Нет разрешения рассматривать заявки.",ephemeral:true});return;}if(busy.has(id)){await i.reply({content:"Заявка уже обрабатывается.",ephemeral:true});return;}busy.add(id);try{if(yes){const g=await c.guilds.fetch(a.guildId),m=await g.members.fetch(a.userId),r=await g.roles.fetch(cfg.adminRoleId);await m.roles.add(r);a.grantedRoleName=r.name;a.status="approved";}else{a.status="rejected";a.rejectionReason=reason||"Причина не указана";}a.reviewedBy=i.user.id;a.reviewedAt=new Date().toISOString();saveDb();const ch=await c.channels.fetch(cfg.applicationsChannelId).catch(()=>null),msg=ch?.isTextBased()?await ch.messages.fetch(a.messageId).catch(()=>null):null;if(msg)await msg.edit({embeds:[card(a,a.status)],components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("rp:done").setLabel("Рассмотрено").setStyle(ButtonStyle.Secondary).setDisabled(true))]});await log(c,a,a.status);await notify(c,a.userId,yes?"🎉 ЗАЯВЛЕНИЕ ОДОБРЕНО":"❌ ЗАЯВЛЕНИЕ ОТКЛОНЕНО",yes?"Поздравляем!\n\nРуководство сервера **GTIphoneXTools | OFFICIAL** рассмотрело вашу заявку и приняло положительное решение.\n\n🛡️ **Вам выдана роль:** "+(a.grantedRoleName||"Администратор")+"\n\nДобро пожаловать в команду! Желаем успехов и ответственного выполнения своих обязанностей.\n\n🤝 Спасибо за желание помогать нашему серверу!":"К сожалению, руководство сервера **GTIphoneXTools | OFFICIAL** отклонило вашу заявку.\n\n**📋 Причина отказа:**\n"+(reason||"Руководство не указало дополнительную причину.")+"\n\nРоль администратора не выдана. Вы можете подать новую заявку через канал выдачи ролей.");await i.reply({content:yes?"Заявка одобрена, роль выдана.":"Заявка отклонена.",ephemeral:true});}catch(e){console.error(e);await i.reply({content:"Ошибка: "+e.message,ephemeral:true}).catch(()=>{});}finally{busy.delete(id);}}
+async function intake(m,c){if(m.author?.bot||!m.channel?.isDMBased())return;const a=Object.values(db).find(x=>x.status==="awaiting"&&x.userId===m.author.id&&x.dmChannelId===m.channelId);if(!a)return;if(Date.now()>Date.parse(a.expiresAt)){await expire(c,a);return;}const originalUrl="https://discord.com/channels/@me/"+a.dmChannelId+"/"+a.dmMessageId;const repliedTo=m.reference?.messageId===a.dmMessageId;if(!repliedTo||!m.attachments?.size){if(m.attachments?.size||m.content?.trim()){await m.reply([
+"❌ **ОШИБКА ПОДАЧИ ЗАЯВКИ**",
+"",
+"🖼️ Пожалуйста, отправьте **скриншот статистики вашего персонажа** **__ответом__** на указанное сообщение-запрос от бота для сервера **GTIphoneXTools | OFFICIAL**.",
+"",
+"**🔗 ССЫЛКА НА СООБЩЕНИЕ, НА КОТОРОЕ НУЖНО ОТВЕТИТЬ:**",
+originalUrl,
+"",
+"**💡 КАК ПРАВИЛЬНО ОТВЕТИТЬ НА СООБЩЕНИЕ-ЗАПРОС:**",
+"",
+"🖥️ **На ПК:**",
+"• Откройте ссылку выше.",
+"• Нажмите правой кнопкой мыши на сообщение бота с запросом скриншота.",
+"• Выберите пункт **«Ответить»**.",
+"• Нажмите **«+»**, прикрепите скриншот статистики и отправьте сообщение.",
+"",
+"📱 **На телефоне:**",
+"• Откройте ссылку выше.",
+"• Нажмите и удерживайте пальцем сообщение бота с запросом скриншота.",
+"• В появившемся меню выберите **«Ответить»**.",
+"• Нажмите **«+»**, выберите скриншот статистики и отправьте сообщение.",
+"",
+"⚠️ **ВАЖНО:** недостаточно просто отправить изображение в личные сообщения бота. Необходимо использовать функцию «Ответить» именно на исходное сообщение-запрос, чтобы бот мог связать доказательство с вашей заявкой.",
+"",
+"⏰ У вас всё ещё есть время до окончания установленного срока. Пожалуйста, отправьте скриншот правильным способом."
+].join("\n")).catch(()=>{});}return;}const f=m.attachments.find(isImage);if(!f){await m.reply([
+"❌ **ОШИБКА ПОДАЧИ ЗАЯВКИ — НЕПОДДЕРЖИВАЕМЫЙ ФАЙЛ**",
+"",
+"Бот получил ваше сообщение как ответ на запрос, однако прикреплённый файл не распознан как изображение.",
+"",
+"📸 Пожалуйста, прикрепите именно скриншот статистики вашего игрового персонажа в одном из поддерживаемых форматов: **PNG, JPG, JPEG, WEBP или GIF**.",
+"",
+"🔗 **Ответить необходимо на исходное сообщение-запрос:**",
+originalUrl,
+"",
+"**Как исправить:**",
+"• Нажмите на ссылку выше.",
+"• На ПК нажмите правой кнопкой мыши на сообщение бота; на телефоне нажмите и удерживайте его.",
+"• Выберите **«Ответить»**.",
+"• Прикрепите изображение статистики и отправьте ответ.",
+"",
+"Пожалуйста, не отправляйте файл отдельным сообщением. Заявка будет создана только после получения корректного изображения ответом на сообщение бота."
+].join("\n")).catch(()=>{});return;}try{a.image=await store(f,root);a.status="pending";a.dueAt=new Date(Date.now()+reviewTTL()).toISOString();const ch=await c.channels.fetch(cfg.applicationsChannelId);const up=attach(a.image,"application"+path.extname(a.image)),brand=attach(cfg.media.application,"application-brand"+(path.extname(cfg.media.application||"")||".png")),e=card(a,"pending");if(up)e.setImage("attachment://"+up.name);if(brand)e.setThumbnail("attachment://"+brand.name);const pings=[...new Set([ownerId,...cfg.reviewerRoleIds])];const sent=await ch.send({content:[
+"🔔 **ПОСТУПИЛО НОВОЕ ЗАЯВЛЕНИЕ НА РОЛЬ АДМИНИСТРАТОРА**",
+"",
+"В системе **GTIphoneXTools | OFFICIAL** получено новое заявление. Заявитель успешно отправил скриншот статистики игрового персонажа ответом на исходное сообщение бота.",
+"",
+"👤 **Заявитель:** <@"+a.userId+">",
+"📅 **Поступило:** <t:"+Math.floor(Date.now()/1000)+":F>",
+"📌 **Статус:** ожидает рассмотрения",
+"",
+"📋 **ДЕЙСТВИЯ ДЛЯ РУКОВОДСТВА:**",
+"1. Откройте приложенный скриншот и внимательно проверьте статистику персонажа.",
+"2. Убедитесь, что доказательство читаемое и относится к заявителю.",
+"3. Нажмите **«Одобрить»**, если заявление соответствует требованиям, либо **«Отказать»** и обязательно укажите понятную причину отказа.",
+"",
+"После принятия решения бот автоматически обновит статус заявления, запишет результат в журнал и отправит заявителю личное сообщение."
+].join("\n")+"\n\n"+pings.map(x=>x===ownerId?"<@"+x+">":"<@&"+x+">").join(" "),embeds:[e],files:[up,brand].filter(Boolean),components:[buttons(a.id)],allowedMentions:{users:[ownerId],roles:cfg.reviewerRoleIds}});a.messageId=sent.id;saveDb();await m.reply({embeds:[new EmbedBuilder().setColor(0x2ECC71).setTitle("✅ ЗАЯВЛЕНИЕ УСПЕШНО СОЗДАНО").setDescription([
+"Ваш скриншот статистики успешно получен! Спасибо, что отправили его правильным способом — ответом на исходное сообщение бота.",
+"",
+"📸 **ДОКАЗАТЕЛЬСТВО ПОЛУЧЕНО И СОХРАНЕНО.**",
+"",
+"📨 Ваша заявка на получение роли **Администратора** успешно создана и передана уполномоченному руководству сервера **GTIphoneXTools | OFFICIAL**.",
+"",
+"⏳ **ЧТО БУДЕТ ДАЛЬШЕ:**",
+"• Руководство проверит скриншот статистики вашего игрового персонажа.",
+"• После проверки будет принято решение об одобрении или отказе.",
+"• Если заявка будет одобрена, бот автоматически выдаст вам настроенную роль администратора.",
+"• Если заявка будет отклонена, бот отправит вам личное сообщение с причиной отказа.",
+"",
+"🔔 **Ожидайте результат в личных сообщениях Discord.** Повторно отправлять заявку, пока эта заявка находится на рассмотрении, не нужно.",
+"",
+"Обратите внимание: получение скриншота подтверждает создание заявления, но не означает автоматическое одобрение. До положительного решения руководства роль администратора не выдаётся.",
+"",
+"Спасибо за интерес к команде **GTIphoneXTools | OFFICIAL**!"
+].join("\n")).setFooter({text:"GTIphoneXTools | OFFICIAL • Заявление принято"})]}).catch(()=>{});}catch(e){console.error(e);a.status="awaiting";delete a.dueAt;if(a.image&&fs.existsSync(a.image))fs.unlinkSync(a.image);delete a.image;saveDb();await m.reply([
+"❌ **НЕ УДАЛОСЬ СОЗДАТЬ ЗАЯВЛЕНИЕ**",
+"",
+"Бот получил ваше изображение, однако во время сохранения доказательства или отправки заявления произошла техническая ошибка.",
+"",
+"Пожалуйста, не отправляйте несколько заявок подряд. Проверьте, что вы ответили именно на исходное сообщение-запрос, и попробуйте отправить скриншот ещё раз.",
+"",
+"🔗 **Исходное сообщение-запрос:**",
+originalUrl,
+"",
+"Если ошибка повторяется, обратитесь к руководству сервера **GTIphoneXTools | OFFICIAL** и сообщите, что бот не смог обработать скриншот. Ваше заявление пока не передано на рассмотрение."
+].join("\n")).catch(()=>{});}}
+async function decide(i,c,yes,id,reason){const a=db[id];if(!a||a.status!=="pending"){await i.reply({content:"⚠️ **ЗАЯВЛЕНИЕ УЖЕ НЕ ОЖИДАЕТ РАССМОТРЕНИЯ**\n\nЭта заявка уже была обработана, отменена либо не найдена в базе данных. Обновите список заявлений и выберите актуальную заявку.",ephemeral:true});return;}if(!canReview(i)){await i.reply({content:"🔒 **НЕДОСТАТОЧНО ПРАВ ДЛЯ РАССМОТРЕНИЯ**\n\nУ вас нет назначенной роли проверяющего для системы выдачи ролей GTIphoneXTools | OFFICIAL. Если вы считаете, что это ошибка, обратитесь к OWNER сервера.",ephemeral:true});return;}if(busy.has(id)){await i.reply({content:"⏳ **ЗАЯВЛЕНИЕ УЖЕ ОБРАБАТЫВАЕТСЯ**\n\nДругой проверяющий уже выполняет действие с этой заявкой. Подождите несколько секунд и обновите сообщение.",ephemeral:true});return;}busy.add(id);try{if(yes){const g=await c.guilds.fetch(a.guildId),m=await g.members.fetch(a.userId),r=await g.roles.fetch(cfg.adminRoleId);await m.roles.add(r);a.grantedRoleName=r.name;a.status="approved";}else{a.status="rejected";a.rejectionReason=reason||"Причина не указана";}a.reviewedBy=i.user.id;a.reviewedAt=new Date().toISOString();saveDb();const ch=await c.channels.fetch(cfg.applicationsChannelId).catch(()=>null),msg=ch?.isTextBased()?await ch.messages.fetch(a.messageId).catch(()=>null):null;if(msg)await msg.edit({embeds:[card(a,a.status)],components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("rp:done").setLabel("Рассмотрено").setStyle(ButtonStyle.Secondary).setDisabled(true))]});await log(c,a,a.status);await notify(c,a.userId,yes?"🎉 ВАША ЗАЯВКА ОДОБРЕНА":"❌ ВАША ЗАЯВКА ОТКЛОНЕНА",yes?[
+"Поздравляем! Руководство сервера **GTIphoneXTools | OFFICIAL** внимательно рассмотрело ваше заявление и приняло положительное решение.",
+"",
+"✅ **ВАША ЗАЯВКА НА РОЛЬ АДМИНИСТРАТОРА ОДОБРЕНА.**",
+"",
+"🛡️ **Вам успешно выдана роль:** "+(a.grantedRoleName||"Администратор"),
+"",
+"Теперь вам доступны соответствующие разделы и возможности сервера в соответствии с выданной ролью.",
+"",
+"🤝 Добро пожаловать в команду **GTIphoneXTools | OFFICIAL**! Мы рады, что вы присоединились к администрации. Желаем успехов, внимательности, справедливости и ответственного выполнения своих обязанностей.",
+"",
+"Пожалуйста, ознакомьтесь с правилами и внутренними инструкциями команды, если они опубликованы на сервере.",
+"",
+"Спасибо за желание помогать нашему сообществу и делать его лучше!"
+].join("\n"): [
+"Благодарим вас за ожидание. Руководство сервера **GTIphoneXTools | OFFICIAL** рассмотрело ваше заявление на получение роли администратора и приняло решение об отказе.",
+"",
+"❌ **ВАША ЗАЯВКА ОТКЛОНЕНА.**",
+"",
+"📋 **ПРИЧИНА ОТКАЗА, УКАЗАННАЯ ПРОВЕРЯЮЩИМ:**",
+reason||"Руководство не указало дополнительную причину.",
+"",
+"На основании этого решения роль администратора не была выдана.",
+"",
+"🔄 **МОЖНО ЛИ ПОДАТЬ ЗАЯВКУ ПОВТОРНО?**",
+"Да. Если вы исправили указанную причину и по-прежнему хотите присоединиться к команде, вы можете вернуться в канал выдачи ролей, выбрать «Получить роль администратора» и пройти процедуру подачи заново.",
+"",
+"Перед повторной отправкой внимательно проверьте скриншот статистики и убедитесь, что он соответствует требованиям.",
+"",
+"Спасибо за интерес к **GTIphoneXTools | OFFICIAL** и понимание решения руководства."
+].join("\n"));await i.reply({content:yes?"✅ **ЗАЯВЛЕНИЕ ОДОБРЕНО**\n\nРешение сохранено в журнале, участнику отправлено личное сообщение, настроенная роль администратора успешно выдана.":"❌ **ЗАЯВЛЕНИЕ ОТКЛОНЕНО**\n\nПричина отказа сохранена в журнале, участнику отправлено личное сообщение с указанной причиной.",ephemeral:true});}catch(e){console.error(e);await i.reply({content:"⚠️ **НЕ УДАЛОСЬ ЗАВЕРШИТЬ РАССМОТРЕНИЕ**\n\nПроизошла техническая ошибка при обработке заявления: "+e.message+"\n\nПроверьте права бота на управление ролями и сообщениями, а затем попробуйте ещё раз. Если ошибка сохраняется, обратитесь к OWNER сервера.",ephemeral:true}).catch(()=>{});}finally{busy.delete(id);}}
 async function event(i,c,remove){const g=await c.guilds.fetch(i.guildId),m=await g.members.fetch(i.user.id);if(remove){const removed=[];for(const id of [cfg.adminRoleId,cfg.eventRoleId].filter(Boolean)){const r=await g.roles.fetch(id).catch(()=>null);if(r&&m.roles.cache.has(id)){await m.roles.remove(r);removed.push(r.name);}}const e=new EmbedBuilder().setColor(cfg.color).setTitle("👤 СНЯТИЕ РОЛИ").setDescription(removed.length?"Сняты роли: "+removed.join(", "):"У вас нет ролей, выданных этой панелью.");await i.reply({embeds:[e],ephemeral:true});return;}if(!cfg.eventRoleId){await i.reply({content:"Роль участника мероприятий ещё не настроена.",ephemeral:true});return;}const r=await g.roles.fetch(cfg.eventRoleId);if(!m.roles.cache.has(r.id))await m.roles.add(r);const e=new EmbedBuilder().setColor(cfg.color).setTitle("🎉 РОЛЬ УСПЕШНО ПОЛУЧЕНА").setDescription("Поздравляем! Вам выдана роль участника мероприятий GTIphoneXTools.");await i.reply({embeds:[e],ephemeral:true});}
 function status(){const c=x=>x?"<#"+x+">":"Не задано",r=x=>x?"<@&"+x+">":"Не задана";return new EmbedBuilder().setColor(cfg.color).setTitle("⚙️ CONFIGURE PANEL").addFields({name:"Панель",value:c(cfg.panelChannelId),inline:true},{name:"Заявки",value:c(cfg.applicationsChannelId),inline:true},{name:"Журнал",value:c(cfg.historyChannelId),inline:true},{name:"ADMINISTRATION",value:r(cfg.adminRoleId),inline:true},{name:"EVENT MEMBER",value:r(cfg.eventRoleId),inline:true},{name:"Проверяющие",value:cfg.reviewerRoleIds.map(r).join(", ")||"Только OWNER"});}
 const colors=[{label:"Синий",value:"5865F2",emoji:"🔵"},{label:"Зелёный",value:"248046",emoji:"🟢"},{label:"Красный",value:"ED4245",emoji:"🔴"},{label:"Золотой",value:"D4AF37",emoji:"🟡"},{label:"Фиолетовый",value:"9B59B6",emoji:"🟣"},{label:"Бирюзовый",value:"1ABC9C",emoji:"🩵"},{label:"Белый",value:"FFFFFF",emoji:"⚪"},{label:"Чёрный",value:"111111",emoji:"⚫"}];

@@ -52,7 +52,7 @@ new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId("
 new ActionRowBuilder().addComponents(
 new ButtonBuilder().setCustomId("rp:remove").setLabel("Снять роль").setEmoji("👤").setStyle(ButtonStyle.Secondary),
 new ButtonBuilder().setCustomId("rp:cancel").setLabel("Отменить заявку").setEmoji("✖️").setStyle(ButtonStyle.Danger)
-))
+)
 ]};
 }
 function request(){const e=new EmbedBuilder().setColor(cfg.color).setTitle("🛂 ТРЕБУЕТСЯ ДОКАЗАТЕЛЬСТВО").setDescription("📸 Пожалуйста, отправьте **скриншот статистики вашего персонажа** **__ОТВЕТОМ__** на это сообщение в течение **"+cfg.screenshotMinutes+" минут** для создания заявки на роль **Администратора** на сервере **GTIphoneXTools | OFFICIAL**.\n\n❗️**Инструкция по прикреплению доказательства:**\n\n🖥️ **На ПК:** Правый клик по сообщению →\n«Ответить» → нажмите на кнопку + для прикрепления файла.\n\n📱 **На телефоне:** Долгое нажатие на сообщение → «Ответить» → нажмите на кнопку + для прикрепления файла.\n\n**❌ Иначе ваша заявка будет отменена.**").setFooter({text:"GTIphoneXTools | OFFICIAL"});return{embeds:[e]};}

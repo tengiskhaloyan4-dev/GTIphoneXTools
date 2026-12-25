@@ -264,10 +264,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
             // Sort top-to-bottom, then left-to-right for lines on the same baseline.
             // The previous Y-only sort could shuffle adjacent chat fragments.
             let observations = (request.results ?? []).sorted {
-                let verticalDelta = abs($0.boundingBox.midY - $1.boundingBox.midY)
-                if verticalDelta > 0.012 {
-                    return $0.boundingBox.midY > $1.boundingBox.midY
-                }
+                let leftRow = Int(($0.boundingBox.midY / 0.012).rounded())
+                let rightRow = Int(($1.boundingBox.midY / 0.012).rounded())
+                if leftRow != rightRow { return leftRow > rightRow }
                 return $0.boundingBox.minX < $1.boundingBox.minX
             }
             // Ask Vision for alternatives: the first candidate is not always the

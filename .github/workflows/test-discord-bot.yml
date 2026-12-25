@@ -5,6 +5,7 @@ on:
     branches:
       - feature/discord-role-panel
       - fix/role-panel-single-config-menu
+      - fix/role-panel-agreed-layout
   pull_request:
     paths:
       - "bot/**"

@@ -109,6 +109,19 @@ function card(a,status){const labels={pending:"Ожидает рассмотре
 ].join("\n")).setFooter({text:"GTIphoneXTools | OFFICIAL • Заявка "+a.id});if(a.overdue)e.addFields({name:"⏳ Срок рассмотрения",value:"Истёк установленный срок ("+cfg.reviewHours+" ч.). Заявка остаётся активной и ожидает решения."});if(a.reviewedBy)e.addFields({name:"👮 Проверил",value:"<@"+a.reviewedBy+">",inline:true});if(a.reviewedAt)e.addFields({name:"🕒 Время решения",value:"<t:"+Math.floor(Date.parse(a.reviewedAt)/1000)+":F>",inline:true});if(a.grantedRoleName)e.addFields({name:"✅ Выданная роль",value:a.grantedRoleName});if(a.rejectionReason)e.addFields({name:"❌ Причина отказа",value:a.rejectionReason.slice(0,1024)});if(a.image)e.addFields({name:"📎 Доказательство",value:"Скриншот статистики приложен к сообщению."});return e;}
 const buttons=id=>new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("rp:yes:"+id).setLabel("Одобрить").setStyle(ButtonStyle.Success),new ButtonBuilder().setCustomId("rp:no:"+id).setLabel("Отказать").setStyle(ButtonStyle.Danger));
 async function notify(c,id,title,body){const u=await c.users.fetch(id).catch(()=>null);if(u)await u.send({embeds:[new EmbedBuilder().setColor(cfg.color).setTitle(title).setDescription(body)]}).catch(()=>{});}
+async function cleanupApplicationDM(c,a){
+  try{
+    const ch=await c.channels.fetch(a.dmChannelId).catch(()=>null);
+    if(!ch?.isDMBased())return;
+    const batch=await ch.messages.fetch({limit:100}).catch(()=>null);
+    if(!batch)return;
+    const botId=c.user.id;
+    const ownMessages=[...batch.values()].filter(m=>m.author?.id===botId);
+    for(const message of ownMessages){
+      await message.delete().catch(()=>{});
+    }
+  }catch(error){console.error("Could not clean role application DM:",error);}
+}
 async function log(c,a,s){const ch=cfg.historyChannelId&&await c.channels.fetch(cfg.historyChannelId).catch(()=>null);if(ch?.isTextBased()){const e=card(a,s),f=attach(a.image,"history-"+a.id+(path.extname(a.image||"")||".png"));if(f)e.setImage("attachment://"+f.name);await ch.send({embeds:[e],files:f?[f]:[],allowedMentions:{parse:[]}}).catch(()=>{});}}
 async function expire(c,a){if(a?.status!=="awaiting")return;a.status="cancelled";a.cancelledAt=new Date().toISOString();saveDb();await notify(c,a.userId,"⏰ ВРЕМЯ ОТПРАВКИ ИСТЕКЛО",[
 "⚠️ Время, отведённое на загрузку скриншота с доказательством, истекло. Мы не получили корректный скриншот статистики вашего игрового персонажа в установленный срок.",
@@ -253,7 +266,7 @@ reason||"Руководство не указало дополнительную
 "Перед повторной отправкой внимательно проверьте скриншот статистики и убедитесь, что он соответствует требованиям.",
 "",
 "Спасибо за интерес к **GTIphoneXTools | OFFICIAL** и понимание решения руководства."
-].join("\n"));await i.reply({content:yes?"✅ **ЗАЯВЛЕНИЕ ОДОБРЕНО**\n\nРешение сохранено в журнале, участнику отправлено личное сообщение, настроенная роль администратора успешно выдана.":"❌ **ЗАЯВЛЕНИЕ ОТКЛОНЕНО**\n\nПричина отказа сохранена в журнале, участнику отправлено личное сообщение с указанной причиной.",ephemeral:true});}catch(e){console.error(e);await i.reply({content:"⚠️ **НЕ УДАЛОСЬ ЗАВЕРШИТЬ РАССМОТРЕНИЕ**\n\nПроизошла техническая ошибка при обработке заявления: "+e.message+"\n\nПроверьте права бота на управление ролями и сообщениями, а затем попробуйте ещё раз. Если ошибка сохраняется, обратитесь к OWNER сервера.",ephemeral:true}).catch(()=>{});}finally{busy.delete(id);}}
+].join("\n"));setTimeout(()=>cleanupApplicationDM(c,a).catch(console.error),15000).unref?.();await i.reply({content:yes?"✅ **ЗАЯВЛЕНИЕ ОДОБРЕНО**\n\nРешение сохранено в журнале, участнику отправлено личное сообщение, настроенная роль администратора успешно выдана.":"❌ **ЗАЯВЛЕНИЕ ОТКЛОНЕНО**\n\nПричина отказа сохранена в журнале, участнику отправлено личное сообщение с указанной причиной.",ephemeral:true});}catch(e){console.error(e);await i.reply({content:"⚠️ **НЕ УДАЛОСЬ ЗАВЕРШИТЬ РАССМОТРЕНИЕ**\n\nПроизошла техническая ошибка при обработке заявления: "+e.message+"\n\nПроверьте права бота на управление ролями и сообщениями, а затем попробуйте ещё раз. Если ошибка сохраняется, обратитесь к OWNER сервера.",ephemeral:true}).catch(()=>{});}finally{busy.delete(id);}}
 async function event(i,c,remove){const g=await c.guilds.fetch(i.guildId),m=await g.members.fetch(i.user.id);if(remove){const removed=[];for(const id of [cfg.adminRoleId,cfg.eventRoleId].filter(Boolean)){const r=await g.roles.fetch(id).catch(()=>null);if(r&&m.roles.cache.has(id)){await m.roles.remove(r);removed.push(r.name);}}const e=new EmbedBuilder().setColor(cfg.color).setTitle(removed.length?"👤 РОЛЬ УСПЕШНО СНЯТА":"ℹ️ НЕТ РОЛЕЙ ДЛЯ СНЯТИЯ").setDescription(removed.length?[
 "Запрос на снятие роли обработан. С вашего аккаунта на сервере **GTIphoneXTools | OFFICIAL** успешно сняты следующие роли:",
 "",

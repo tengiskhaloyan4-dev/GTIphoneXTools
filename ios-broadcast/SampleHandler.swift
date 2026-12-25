@@ -250,14 +250,44 @@ final class SampleHandler: RPBroadcastSampleHandler {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.recognitionLanguages = ["ru-RU", "en-US"]
+        // Keep correction disabled for exact player names and numeric IDs, but give
+        // Vision game/chat vocabulary so it can rank ambiguous glyphs more reliably.
         request.usesLanguageCorrection = false
+        request.customWords = [
+            "Приветствую", "помогите", "пожалуйста", "репорт", "администратор",
+            "координаты", "застрял", "телепортирован", "игроку", "жалоба",
+            "передать", "помощь", "ожидайте", "спасибо"
+        ]
         do {
             let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: .up, options: [:])
             try handler.perform([request])
+            // Sort top-to-bottom, then left-to-right for lines on the same baseline.
+            // The previous Y-only sort could shuffle adjacent chat fragments.
             let observations = (request.results ?? []).sorted {
-                $0.boundingBox.midY > $1.boundingBox.midY
+                let leftRow = Int(($0.boundingBox.midY / 0.012).rounded())
+                let rightRow = Int(($1.boundingBox.midY / 0.012).rounded())
+                if leftRow != rightRow { return leftRow > rightRow }
+                return $0.boundingBox.minX < $1.boundingBox.minX
             }
-            let candidates = observations.compactMap { $0.topCandidates(1).first }
+            // Ask Vision for alternatives: the first candidate is not always the
+            // correct one on the small, outlined Grand Mobile chat font.
+            let candidates = observations.compactMap { observation -> VNRecognizedText? in
+                let alternatives = observation.topCandidates(5)
+                guard !alternatives.isEmpty else { return nil }
+                let reportHeader = try? NSRegularExpression(
+                    pattern: "[\\p{L}\\p{N}_.-]{1,32}\\s*\\[\\s*\\d{1,12}\\s*\\]",
+                    options: []
+                )
+                return alternatives.max { left, right in
+                    func score(_ candidate: VNRecognizedText) -> Double {
+                        let value = candidate.string
+                        let range = NSRange(value.startIndex..<value.endIndex, in: value)
+                        let hasPlayerHeader = reportHeader?.firstMatch(in: value, range: range) != nil
+                        return Double(candidate.confidence) + (hasPlayerHeader ? 0.28 : 0.0)
+                    }
+                    return score(left) < score(right)
+                }
+            }
             let text = candidates.map { $0.string }.joined(separator: "\n")
             let lineConfidences = candidates.map { Double($0.confidence) }
             let averageConfidence = lineConfidences.isEmpty ? 0.0 :

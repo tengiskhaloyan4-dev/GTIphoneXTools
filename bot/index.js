@@ -71,21 +71,7 @@ const client = new Client({
 });
 
 const commands = [
-  new SlashCommandBuilder()
-    .setName("menu")
-    .setDescription("Открыть панель управления обновлениями GTIphoneXTools")
-    .toJSON(),
-  new SlashCommandBuilder()
-    .setName("update")
-    .setDescription("Собрать новую IPA через GitHub Actions (только создатель)")
-    .addBooleanOption(option => option.setName("force").setDescription("Собрать, даже если после последнего релиза нет изменений приложения"))
-    .toJSON(),
-  ...rolePanel.commands,
-  new SlashCommandBuilder()
-    .setName("test_announcement")
-    .setDescription("Посмотреть тестовый вариант объявления об обновлении")
-    .addIntegerOption(option => option.setName("variant").setDescription("Номер варианта от 1 до 6").setMinValue(1).setMaxValue(6).setRequired(true))
-    .toJSON()
+  ...rolePanel.commands
 ];
 
 async function registerCommands() {

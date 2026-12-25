@@ -42,7 +42,7 @@ const description=[
 "Чтобы снять роль, нажмите **«Снять роль»** под этой панелью.",
 "Чтобы отменить активную заявку администратора, нажмите **«Отменить заявку»**."
 ].join("\n");
-const e=new EmbedBuilder().setColor(cfg.color).setTitle("🎭 ВЫДАЧА РОЛЕЙ GTIPHONEXTOOLS").setDescription(description).setFooter({text:"GTIphoneXTools | OFFICIAL • Система выдачи ролей"});
+const e=new EmbedBuilder().setColor(cfg.color).setTitle("🎭 ВЫДАЧА РОЛЕЙ GTIPHONEXTOOLS").setDescription(description).setFooter({text:"GTIphoneXTools | OFFICIAL • Выбор ролей"});
 const f=addImage(e,cfg.media.panel,"role-selection-banner"+(path.extname(cfg.media.panel||"")||".jpeg"));
 return{embeds:[e],files:f?[f]:[],components:[
 new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId("rp:choose").setPlaceholder("Выберите категорию...").addOptions(

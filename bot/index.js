@@ -71,6 +71,7 @@ const client = new Client({
 });
 
 const commands = [
+  new SlashCommandBuilder().setName("menu").setDescription("Открыть меню управления обновлениями бота").toJSON(),
   ...rolePanel.commands
 ];
 

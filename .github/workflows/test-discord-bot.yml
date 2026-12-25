@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/discord-role-panel
+      - fix/role-panel-single-config-menu
   pull_request:
     paths:
       - "bot/**"

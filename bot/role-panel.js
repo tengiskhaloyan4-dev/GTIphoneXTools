@@ -116,7 +116,7 @@ async function cleanupApplicationDM(c,a){
     const batch=await ch.messages.fetch({limit:100}).catch(()=>null);
     if(!batch)return;
     const botId=c.user.id;
-    const ownMessages=[...batch.values()].filter(m=>m.author?.id===botId);
+    const ownMessages=[...batch.values()].filter(m=>{if(m.author?.id!==botId)return false;const text=[m.content||"",...m.embeds.flatMap(e=>[e.title||"",e.description||""])].join("\\n");return /заявлен|скриншот|доказательств|администратор|подач[аи]|время истекло|ошибка подачи/i.test(text);});
     for(const message of ownMessages){
       await message.delete().catch(()=>{});
     }

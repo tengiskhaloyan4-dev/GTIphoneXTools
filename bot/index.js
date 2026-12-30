@@ -67,7 +67,7 @@ let config = readJson(CONFIG_FILE, { guildId: null, channelId: null, reviewerRol
 let pending = readJson(PENDING_FILE, {});
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.DirectMessages],
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.DirectMessages, GatewayIntentBits.GuildMessages],
   partials: [Partials.Channel]
 });
 
@@ -451,6 +451,13 @@ rolePanel.start(client);
 client.on("interactionCreate", async interaction => {
   try {
     if (await applications.handle(interaction, client, config, () => writeJson(CONFIG_FILE, config))) return;
+    if (interaction.isButton() && interaction.customId?.startsWith("bot-delete:")) {
+      const targetId = interaction.customId.slice("bot-delete:".length);
+      if (targetId !== interaction.message.id) { await interaction.reply({ content: "Эта кнопка относится к другому сообщению.", ephemeral: true }); return; }
+      if (!interaction.message.author?.bot) { await interaction.reply({ content: "Можно удалить только сообщение бота.", ephemeral: true }); return; }
+      await interaction.message.delete();
+      return;
+    }
     if (await applications.handleBlacklist(interaction, client, config, () => writeJson(CONFIG_FILE, config))) return;
     if (await rolePanel.handle(interaction, client)) return;
     if (interaction.isChatInputCommand() && interaction.commandName === "test_announcement") {
@@ -729,6 +736,18 @@ client.on("interactionCreate", async interaction => {
       await interaction.reply({ content: message, ephemeral: true }).catch(() => {});
     }
   }
+});
+
+client.on("messageCreate", async message => {
+  if (!message.author?.bot || message.webhookId || !message.channel?.isTextBased?.()) return;
+  if (message.components?.some(row => row.components?.some(component => component.customId?.startsWith("bot-delete:")))) return;
+  if (message.components?.length >= 5) return;
+  try {
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId("bot-delete:" + message.id).setEmoji("🗑️").setLabel("Удалить сообщение").setStyle(ButtonStyle.Danger)
+    );
+    await message.edit({ components: [...(message.components || []), row] });
+  } catch (error) { console.error("Could not attach delete button:", error.message); }
 });
 
 client.on("threadCreate", thread => {

@@ -451,6 +451,7 @@ rolePanel.start(client);
 client.on("interactionCreate", async interaction => {
   try {
     if (await applications.handle(interaction, client, config, () => writeJson(CONFIG_FILE, config))) return;
+    if (await applications.handleBlacklist(interaction, client, () => writeJson(CONFIG_FILE, config))) return;
     if (await rolePanel.handle(interaction, client)) return;
     if (interaction.isChatInputCommand() && interaction.commandName === "test_announcement") {
       if (!isOwner(interaction.user.id)) {

@@ -31,6 +31,7 @@ const CONFIG_FILE = path.join(DATA_DIR, "config.json");
 const PENDING_FILE = path.join(DATA_DIR, "pending.json");
 const updates = require("./updates");
 const rolePanel = require("./role-panel");
+const applications = require("./applications");
 // A stale GITHUB_REPOSITORY (e.g. the old bkiki7784-ux/Tools) is remapped to the target repo.
 const GITHUB_REPO = updates.resolveRepo(process.env.GITHUB_REPOSITORY || process.env.GITHUB_REPO);
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || "";
@@ -66,13 +67,14 @@ let config = readJson(CONFIG_FILE, { guildId: null, channelId: null, reviewerRol
 let pending = readJson(PENDING_FILE, {});
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.DirectMessages],
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.DirectMessages, GatewayIntentBits.GuildMessages],
   partials: [Partials.Channel]
 });
 
 const commands = [
   new SlashCommandBuilder().setName("menu").setDescription("Открыть меню управления обновлениями бота").toJSON(),
-  ...rolePanel.commands
+  ...rolePanel.commands,
+  ...applications.commands
 ];
 
 async function registerCommands() {
@@ -441,13 +443,24 @@ client.once("ready", () => {
   console.log(`Logged in as ${client.user.tag}`);
   refreshPendingBotRequests();
   checkGitHubReleases();
+  applications.notifyExpired(client, config).catch(error => console.error("Blacklist expiry check failed:", error));
   setInterval(checkGitHubReleases, RELEASE_POLL_MS);
+  setInterval(() => applications.notifyExpired(client, config).catch(error => console.error("Blacklist expiry check failed:", error)), 60_000);
 });
 
 rolePanel.start(client);
 
 client.on("interactionCreate", async interaction => {
   try {
+    if (await applications.handle(interaction, client, config, () => writeJson(CONFIG_FILE, config))) return;
+    if (interaction.isButton() && interaction.customId?.startsWith("bot-delete:")) {
+      const targetId = interaction.customId.slice("bot-delete:".length);
+      if (targetId !== interaction.message.id) { await interaction.reply({ content: "Эта кнопка относится к другому сообщению.", ephemeral: true }); return; }
+      if (!interaction.message.author?.bot) { await interaction.reply({ content: "Можно удалить только сообщение бота.", ephemeral: true }); return; }
+      await interaction.message.delete();
+      return;
+    }
+    if (await applications.handleBlacklist(interaction, client, config, () => writeJson(CONFIG_FILE, config))) return;
     if (await rolePanel.handle(interaction, client)) return;
     if (interaction.isChatInputCommand() && interaction.commandName === "test_announcement") {
       if (!isOwner(interaction.user.id)) {
@@ -725,6 +738,27 @@ client.on("interactionCreate", async interaction => {
       await interaction.reply({ content: message, ephemeral: true }).catch(() => {});
     }
   }
+});
+
+client.on("messageCreate", async message => {
+  if (!message.author?.bot && !message.guild) {
+    try { if (await applications.handleMessage(message, client, config, () => writeJson(CONFIG_FILE, config))) return; }
+    catch (error) { console.error("Application banner upload failed:", error); await message.reply("❌ Не удалось обработать изображение. Попробуйте ещё раз или повторите настройку форума.").catch(() => {}); }
+    return;
+  }
+  if (!message.author?.bot || message.webhookId || !message.channel?.isTextBased?.()) return;
+  if (message.components?.some(row => row.components?.some(component => component.customId?.startsWith("bot-delete:")))) return;
+  if (message.components?.length >= 5) return;
+  try {
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId("bot-delete:" + message.id).setEmoji("🗑️").setLabel("Удалить сообщение").setStyle(ButtonStyle.Danger)
+    );
+    await message.edit({ components: [...(message.components || []), row] });
+  } catch (error) { console.error("Could not attach delete button:", error.message); }
+});
+
+client.on("threadCreate", thread => {
+  applications.applyDefaultTag(thread, config, client).catch(error => console.error("Application auto-tag failed:", error));
 });
 
 process.on("unhandledRejection", error => console.error("Unhandled rejection:", error));

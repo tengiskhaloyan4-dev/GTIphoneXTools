@@ -6,7 +6,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "test": "node --check index.js && node --check role-panel.js && node test-updates.js"
+    "test": "node --check index.js && node --check applications.js && node --check role-panel.js && node test-updates.js"
   },
   "engines": {
     "node": ">=20"

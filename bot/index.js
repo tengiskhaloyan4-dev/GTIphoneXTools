@@ -31,6 +31,7 @@ const CONFIG_FILE = path.join(DATA_DIR, "config.json");
 const PENDING_FILE = path.join(DATA_DIR, "pending.json");
 const updates = require("./updates");
 const rolePanel = require("./role-panel");
+const applications = require("./applications");
 // A stale GITHUB_REPOSITORY (e.g. the old bkiki7784-ux/Tools) is remapped to the target repo.
 const GITHUB_REPO = updates.resolveRepo(process.env.GITHUB_REPOSITORY || process.env.GITHUB_REPO);
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || "";
@@ -72,7 +73,8 @@ const client = new Client({
 
 const commands = [
   new SlashCommandBuilder().setName("menu").setDescription("Открыть меню управления обновлениями бота").toJSON(),
-  ...rolePanel.commands
+  ...rolePanel.commands,
+  ...applications.commands
 ];
 
 async function registerCommands() {
@@ -448,6 +450,7 @@ rolePanel.start(client);
 
 client.on("interactionCreate", async interaction => {
   try {
+    if (await applications.handle(interaction, client, config, () => writeJson(CONFIG_FILE, config))) return;
     if (await rolePanel.handle(interaction, client)) return;
     if (interaction.isChatInputCommand() && interaction.commandName === "test_announcement") {
       if (!isOwner(interaction.user.id)) {
@@ -725,6 +728,10 @@ client.on("interactionCreate", async interaction => {
       await interaction.reply({ content: message, ephemeral: true }).catch(() => {});
     }
   }
+});
+
+client.on("threadCreate", thread => {
+  applications.applyDefaultTag(thread, config).catch(error => console.error("Application auto-tag failed:", error));
 });
 
 process.on("unhandledRejection", error => console.error("Unhandled rejection:", error));

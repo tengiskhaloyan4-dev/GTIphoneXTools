@@ -5,7 +5,9 @@ on:
     paths:
       - 'ios-tracker/**'
       - 'ios-broadcast/**'
+      - 'ios-keyboard/**'
       - 'ios-native/**'
+      - 'assets/**'
       - 'index.html'
       - 'package.json'
       - '.github/workflows/chat-tracker-tests.yml'
@@ -14,7 +16,9 @@ on:
     paths:
       - 'ios-tracker/**'
       - 'ios-broadcast/**'
+      - 'ios-keyboard/**'
       - 'ios-native/**'
+      - 'assets/**'
       - 'index.html'
       - 'package.json'
       - '.github/workflows/chat-tracker-tests.yml'
@@ -39,6 +43,17 @@ jobs:
           node --check ios-tracker/ChatTrackerRuntime.js
       - name: Run tracker unit tests
         run: node ios-tracker/test-ChatTrackerCore.js
+
+      - name: Test broadcast report OCR formats
+        run: node ios-broadcast/test-report-line-pattern.js
+      - name: Test keyboard command insertion and ID/Time persistence
+        run: node ios-keyboard/test-keyboard-command-insertion.js
+
+      - name: Test iOS app icon source and sizes
+        run: node scripts/test-ios-app-icon.js
+
+      - name: Test Teleport coordinates and map calibration
+        run: node ios-keyboard/test-teleport-coordinates.js
 
       - name: Validate inline app JavaScript
         run: node scripts/check-inline-js.js

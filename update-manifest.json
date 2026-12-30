@@ -1,10 +1,10 @@
 {
-  "version": "1.0.491",
-  "build": 491,
-  "tag": "build-491",
-  "ipaUrl": "https://github.com/tengiskhaloyan4-dev/GTIphoneXTools/releases/download/build-491/GTIphoneXTools.ipa",
-  "sha256": "3380fddba8b9a9b4e367544c7e35b2ad277c0c97fb91ac1c6797e3d789039194",
-  "size": 10309209,
+  "version": "1.0.22",
+  "build": 22,
+  "tag": "build-22",
+  "ipaUrl": "https://github.com/mialidwig6767-prog/GTIphoneXTools/releases/download/build-22/GTIphoneXTools.ipa",
+  "sha256": "4b02abf092d0b130b586c54b4a8fab89f76a0049f2ad696a7eeb24442e988bde",
+  "size": 10715553,
   "notes": "• Сборка приложения",
-  "publishedAt": "2026-12-18T16:52:52.002Z"
+  "publishedAt": "2026-12-29T14:47:26.378Z"
 }

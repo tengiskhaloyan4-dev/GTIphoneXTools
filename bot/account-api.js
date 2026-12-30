@@ -52,7 +52,7 @@ function audit(actor, action, target, details = {}) {
   db.audit = db.audit.slice(0, 5000);
 }
 function publicUser(user) {
-  return { id: user.id, login: user.login, nickname: user.nickname || null, avatarUrl: user.avatarUrl || null, role: user.role, vipUntil: user.vipUntil || null, usedPromo: user.lastPromoCode || null, createdAt: user.createdAt, passwordSet: !!user.passwordHash, mustChangePassword: !!user.mustChangePassword };
+  return { id: user.id, login: user.login, nickname: user.nickname || null, avatarUrl: user.avatarUrl || null, role: user.role === "player" ? "administrator" : user.role, vipUntil: user.vipUntil || null, usedPromo: user.lastPromoCode || null, createdAt: user.createdAt, passwordSet: !!user.passwordHash, mustChangePassword: !!user.mustChangePassword };
 }
 function activeVip(user) { return !!user.vipUntil && Date.parse(user.vipUntil) > Date.now(); }
 function sign(payload) {
@@ -70,7 +70,7 @@ function readToken(token) {
   if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return null;
   try {
     const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
-    if (payload.exp < Date.now()) return null;
+    if (payload.exp < Date.now() || !["google", "password"].includes(payload.auth)) return null;
     return db.users.find(u => u.id === payload.sub) || null;
   } catch { return null; }
 }
@@ -125,50 +125,9 @@ function makeUser({ login, password, nickname, role = "player" }) {
   const secret = hashPassword(password);
   return { id: id("GT"), login, nickname: nickname || null, role, salt: secret.salt, passwordHash: secret.hash, createdAt: new Date().toISOString(), vipUntil: null, failedSeries: 0, lockUntil: null, mustChangePassword: false };
 }
-function ensureBootstrapAccount(role, loginEnv, passwordEnv) {
-  const login = normalizeLogin(process.env[loginEnv]);
-  const password = cleanSecret(process.env[passwordEnv]);
-  if (!login && !password) return;
-  if (!/^[a-z0-9._-]{4,32}$/.test(login) || !validPassword(password)) {
-    console.error("Auth bootstrap skipped: " + loginEnv + " and " + passwordEnv + " must be valid; password must be at least 12 chars.");
-    return;
-  }
-  let existing = role === "player"
-    ? db.users.find(u => u.role === role && u.login === login)
-    : db.users.find(u => u.role === role);
-  if (existing && existing.onboardingComplete === true) return;
-  if (existing) {
-    if (db.users.some(u => u.id !== existing.id && u.login === login)) {
-      console.error("Auth bootstrap skipped: login is already used by another account for role " + role + ".");
-      return;
-    }
-    const secret = hashPassword(password);
-    existing.login = login;
-    existing.salt = secret.salt;
-    existing.passwordHash = secret.hash;
-    existing.mustChangePassword = true;
-    existing.onboardingComplete = false;
-    if (!existing.nickname && role !== "player") existing.nickname = role === "creator" ? "Создатель" : "Разработчик";
-    audit(null, "bootstrap_account_refreshed", existing.id, { role });
-  } else {
-    const created = makeUser({
-      login, password, role,
-      nickname: role === "creator" ? "Создатель" : role === "developer" ? "Разработчик" : null
-    });
-    created.mustChangePassword = true;
-    created.onboardingComplete = false;
-    db.users.push(created);
-    audit(null, "bootstrap_account_created", created.id, { role });
-  }
-  save();
-}
-
 if (!SESSION_SECRET || SESSION_SECRET.length < 32) {
   console.error("AUTH_SESSION_SECRET is missing or shorter than 32 characters; account API will refuse requests.");
 }
-ensureBootstrapAccount("player", "PLAYER_LOGIN", "PLAYER_PASSWORD");
-ensureBootstrapAccount("creator", "CREATOR_LOGIN", "CREATOR_PASSWORD");
-ensureBootstrapAccount("developer", "DEVELOPER_LOGIN", "DEVELOPER_PASSWORD");
 
 const server = http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") { res.writeHead(204, { "access-control-allow-origin": process.env.APP_ORIGIN || "*", "access-control-allow-headers": "authorization,content-type", "access-control-allow-methods": "GET,POST,OPTIONS", "vary": "Origin" }); return res.end(); }
@@ -180,60 +139,138 @@ const server = http.createServer(async (req, res) => {
     const user = auth(req);
 
     if (req.method === "GET" && route === "/api/health") return send(res, 200, { ok: true, service: "GTIphoneXTools accounts" });
-    if (req.method === "GET" && route === "/api/auth/registration-status") {
-      const pairs = {
-        player: !!normalizeLogin(process.env.PLAYER_LOGIN) && validPassword(cleanSecret(process.env.PLAYER_PASSWORD)),
-        creator: !!normalizeLogin(process.env.CREATOR_LOGIN) && validPassword(cleanSecret(process.env.CREATOR_PASSWORD)),
-        developer: !!normalizeLogin(process.env.DEVELOPER_LOGIN) && validPassword(cleanSecret(process.env.DEVELOPER_PASSWORD))
-      };
-      return send(res, 200, { ok: true, registrationCodesConfigured: pairs, allConfigured: Object.values(pairs).every(Boolean) });
-    }
-    if (req.method === "POST" && route === "/api/auth/register-account") {
-      const accessLogin = normalizeLogin(body.accessLogin);
-      const accessPassword = cleanSecret(body.accessPassword);
-      const accessPairs = [
-        { role: "player", login: normalizeLogin(process.env.PLAYER_LOGIN), password: cleanSecret(process.env.PLAYER_PASSWORD) },
-        { role: "creator", login: normalizeLogin(process.env.CREATOR_LOGIN), password: cleanSecret(process.env.CREATOR_PASSWORD) },
-        { role: "developer", login: normalizeLogin(process.env.DEVELOPER_LOGIN), password: cleanSecret(process.env.DEVELOPER_PASSWORD) }
-      ];
-      // Роль назначает только сервер: без кода доступа создаётся обычный игрок;
-      // создатель и разработчик возможны только по постоянному коду из переменных Railway.
+    if (req.method === "POST" && route === "/api/auth/google-register") {
       const ip = String(req.socket.remoteAddress || "");
       const nowMs = Date.now();
-      const recent = (registerAttempts.get(ip) || []).filter(t => nowMs - t < 3600000);
-      if (recent.length >= 15) return send(res, 429, { error: "Слишком много попыток регистрации. Попробуй позже." });
+      const recent = (registerAttempts.get(ip) || []).filter(t => nowMs - t < 600000);
+      if (recent.length >= 12) return send(res, 429, { error: "Слишком много попыток Google-входа. Попробуй позже." });
       recent.push(nowMs); registerAttempts.set(ip, recent);
-      let access;
-      if (!accessLogin && !accessPassword) {
-        access = { role: "player" };
-      } else {
-        const candidates = accessPairs.filter(x => x.login && x.login === accessLogin);
-        access = candidates.find(x => x.password && safeEqual(x.password, accessPassword));
-        if (!access) {
-          if (!candidates.length) return send(res, 401, { error: "Регистрационный логин не найден среди кодов доступа Railway." });
-          if (candidates.every(x => !x.password)) return send(res, 503, { error: "Для этой роли на сервере не задан регистрационный пароль." });
-          return send(res, 401, { error: "Регистрационный пароль не совпадает с Railway для выбранной роли." });
+      const credential = String(body.credential || "");
+      const nickname = String(body.nickname || "").trim();
+      const password = String(body.password || "");
+      const requestedRole = String(body.role || "administrator").toLowerCase();
+      const roleCode = String(body.roleCode || "");
+      if (!credential || credential.length > 12000) return send(res, 400, { error: "Не получен Google ID Token. Повтори вход через Google." });
+      const allowedAudiences = [
+        "1308266942-p74qq8qiu8rh5i83ihvs7b5rmo0g405h.apps.googleusercontent.com",
+        "1308266942-otl82gbe4jfoglce472aqobn0492clbt.apps.googleusercontent.com"
+      ];
+      let claims;
+      try {
+        const response = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(credential), { signal: AbortSignal.timeout(8000) });
+        if (!response.ok) throw new Error("Google token rejected");
+        claims = await response.json();
+      } catch {
+        return send(res, 401, { error: "Google не подтвердил вход. Попробуй ещё раз." });
+      }
+      if (!allowedAudiences.includes(String(claims.aud || "")) ||
+          !["accounts.google.com", "https://accounts.google.com"].includes(String(claims.iss || "")) ||
+          Number(claims.exp || 0) * 1000 <= Date.now() ||
+          claims.email_verified !== "true" || !claims.sub || !claims.email) {
+        return send(res, 401, { error: "Не удалось проверить Google-аккаунт." });
+      }
+      const googleSub = String(claims.sub);
+      const email = String(claims.email).trim().toLowerCase();
+      let existing = db.users.find(u => u.googleSub === googleSub);
+      // Safe migration: attach Google only when this verified Google email already
+      // matches an email stored on the legacy account. Never claim by nickname/login.
+      if (!existing) {
+        let legacyMatch = db.users.find(u => !u.googleSub && u.email &&
+          String(u.email).trim().toLowerCase() === email);
+        // Privileged legacy owners can be migrated only through a server-side
+        // email allowlist. A shared role code alone can never take over an account.
+        if (!legacyMatch) {
+          const protectedRole = email === String(process.env.CREATOR_GOOGLE_EMAIL || "").trim().toLowerCase()
+            ? "creator"
+            : email === String(process.env.DEVELOPER_GOOGLE_EMAIL || "").trim().toLowerCase()
+              ? "developer" : null;
+          if (protectedRole) {
+            const candidates = db.users.filter(u => u.role === protectedRole && !u.googleSub);
+            if (candidates.length === 1) legacyMatch = candidates[0];
+          }
+        }
+        if (legacyMatch) {
+          legacyMatch.googleSub = googleSub;
+          legacyMatch.email = email;
+          legacyMatch.googleName = String(claims.name || "").slice(0, 100);
+          legacyMatch.lastLoginAt = new Date().toISOString();
+          audit(legacyMatch, "google_identity_linked", legacyMatch.id, { email });
+          save();
+          existing = legacyMatch;
         }
       }
-      const nickname = String(body.nickname || "").trim();
-      const login = normalizeLogin(body.login);
-      const newPassword = String(body.newPassword || "");
-      const repeatPassword = String(body.repeatPassword || "");
-      if (!/^[\p{L}\p{N}]+_[\p{L}\p{N}]+$/u.test(nickname)) return send(res, 400, { error: "Ник должен быть в формате Ник_Фамилия." });
-      if (!/^[a-z0-9._-]{4,32}$/.test(login)) return send(res, 400, { error: "Логин: 4–32 символа латиницей, цифрами, точкой, дефисом или подчёркиванием." });
-      if (!validPassword(newPassword)) return send(res, 400, { error: "Новый пароль должен содержать не менее 12 символов." });
-      if (newPassword !== repeatPassword) return send(res, 400, { error: "Новые пароли не совпадают." });
-      if (db.users.some(u => u.login === login)) return send(res, 409, { error: "Такой логин уже занят. Придумай другой." });
-      const created = makeUser({ login, password: newPassword, nickname, role: access.role });
+      if (existing) {
+        existing.lastLoginAt = new Date().toISOString();
+        audit(existing, "google_login", existing.id);
+        save();
+        const token = sign({ sub: existing.id, auth: "google", exp: Date.now() + SESSION_TTL_MS });
+        return send(res, 200, { ok: true, token, user: publicUser(existing), existing: true });
+      }
+      if (db.users.some(u => String(u.email || "").toLowerCase() === email)) {
+        return send(res, 409, { error: "Этот Google email уже связан с другим аккаунтом. Обратись к создателю для безопасной привязки Google." });
+      }
+
+      // Google verification alone must NEVER create a new account.
+      // Every first-time user must complete nickname + personal password first.
+      if (!nickname || !password) {
+        return send(res, 200, {
+          ok: true,
+          needsRegistration: true,
+          email,
+          googleName: String(claims.name || "").slice(0, 100)
+        });
+      }
+
+      let role = "player";
+      const privilegedRoleRequested = requestedRole === "creator" || requestedRole === "developer";
+      if (privilegedRoleRequested) {
+        const envName = requestedRole === "creator" ? "CREATOR_REGISTRATION_CODE" : "DEVELOPER_REGISTRATION_CODE";
+        const emailEnv = requestedRole === "creator" ? "CREATOR_GOOGLE_EMAIL" : "DEVELOPER_GOOGLE_EMAIL";
+        const expectedCode = cleanSecret(process.env[envName]);
+        const allowedEmail = String(process.env[emailEnv] || "").trim().toLowerCase();
+        if (!expectedCode || !allowedEmail) return send(res, 503, { error: "Привилегированная регистрация не настроена. Требуется серверное подтверждение Google email." });
+        if (email !== allowedEmail) return send(res, 403, { error: "Этот Google-аккаунт не имеет права зарегистрировать выбранную роль." });
+        if (!roleCode || !safeEqual(cleanSecret(roleCode), expectedCode)) return send(res, 403, { error: "Код регистрации выбранной роли неверный." });
+        if (db.users.some(u => u.role === requestedRole)) return send(res, 409, { error: "Аккаунт этой привилегированной роли уже зарегистрирован." });
+        role = requestedRole;
+      } else if (requestedRole !== "administrator" && requestedRole !== "admin" && requestedRole !== "player") {
+        return send(res, 400, { error: "Выбрана недопустимая роль аккаунта." });
+      }
+
+      if (nickname && !/^[\p{L}\p{N}]+_[\p{L}\p{N}]+$/u.test(nickname)) {
+        return send(res, 400, { error: "Игровой ник должен быть в формате Ник_Фамилия." });
+      }
+      if (nickname && db.users.some(u => String(u.nickname || "").toLocaleLowerCase() === nickname.toLocaleLowerCase())) {
+        return send(res, 409, { error: "Аккаунт с таким игровым ником уже существует. Обратись к создателю для привязки старого аккаунта." });
+      }
+      if (password && !validPassword(password)) {
+        return send(res, 400, { error: "Пароль должен содержать не менее 12 символов." });
+      }
+      const baseLogin = normalizeLogin(email.split("@")[0]).replace(/[^a-z0-9._-]/g, "").slice(0, 23) || "admin";
+      let login = baseLogin;
+      while (db.users.some(u => u.login === login)) login = baseLogin.slice(0, 23) + crypto.randomBytes(3).toString("hex");
+      // Для администратора Google является единственным способом подтверждения входа.
+      // Случайный пароль никогда не возвращается клиенту и не используется как способ входа.
+      const serverOnlyPassword = password || crypto.randomBytes(48).toString("base64url");
+      const created = makeUser({ login, password: serverOnlyPassword, nickname: nickname || null, role });
+      created.email = email;
+      created.googleSub = googleSub;
       created.onboardingComplete = true;
+      created.googleName = String(claims.name || "").slice(0, 100);
       db.users.push(created);
-      audit(created, "account_registered", created.id, { role: access.role });
+      audit(created, "google_account_registered", created.id, { email, role: role === "player" ? "administrator" : role });
       save();
-      const token = sign({ sub: created.id, exp: Date.now() + SESSION_TTL_MS });
-      return send(res, 201, { ok: true, token, user: publicUser(created) });
+      const token = sign({ sub: created.id, auth: "google", exp: Date.now() + SESSION_TTL_MS });
+      return send(res, 201, { ok: true, token, user: publicUser(created), existing: false });
+    }
+    if (req.method === "GET" && route === "/api/auth/registration-status") {
+      return send(res, 200, { ok: true, googleRequired: true, roles: ["administrator", "creator", "developer"] });
+    }
+    if (req.method === "POST" && route === "/api/auth/register-account") {
+      return send(res, 410, { error: "Старая регистрация отключена. Используй Google-вход." });
     }
     if (req.method === "POST" && route === "/api/auth/register") {
-      return send(res, 410, { error: "Используй регистрацию по постоянному коду доступа." });
+      return send(res, 410, { error: "Старая регистрация отключена. Используй Google-вход." });
     }
     if (user?.mustChangePassword &&
         !(req.method === "POST" && route === "/api/auth/complete-setup") &&
@@ -263,31 +300,40 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true, user: publicUser(user) });
     }
     if (req.method === "POST" && route === "/api/auth/login") {
-      const login = normalizeLogin(body.login);
-      const password = String(body.password || "");
-      const passwordVariants = [...new Set([password, cleanSecret(password)])].filter(Boolean);
-      const key = crypto.createHash("sha256").update(login + "|" + String(req.socket.remoteAddress || "")).digest("hex");
-      const attempt = db.attempts[key] || { count: 0, series: 0, lockUntil: null };
-      if (attempt.lockUntil && Date.parse(attempt.lockUntil) > Date.now()) return send(res, 423, { error: "Вход временно заблокирован.", until: attempt.lockUntil });
-      const found = db.users.find(u => u.login === login);
-      if (!found || !passwordVariants.some(p => verifyPassword(p, found))) {
-        attempt.count += 1;
-        if (attempt.count >= 5) {
-          attempt.series += 1;
-          const days = attempt.series === 1 ? 2 : 5;
-          attempt.lockUntil = new Date(Date.now() + days * 86400000).toISOString();
-          attempt.count = 0;
-        }
-        db.attempts[key] = attempt;
-        audit(null, "failed_login", found?.id || null, { login, count: attempt.count, lockUntil: attempt.lockUntil || null });
-        save();
-        return send(res, 401, { error: attempt.lockUntil ? "Слишком много попыток. Вход временно заблокирован." : "Неверный логин или пароль.", until: attempt.lockUntil || null });
+      const nickname = cleanSecret(body.nickname || "");
+      const password = typeof body.password === "string" ? body.password : "";
+      if (!nickname || !password || password.length > 200) {
+        return send(res, 400, { error: "Введи игровой никнейм и пароль." });
       }
-      delete db.attempts[key];
-      found.lastLoginAt = new Date().toISOString();
-      audit(found, "login", found.id); save();
-      const token = sign({ sub: found.id, exp: Date.now() + SESSION_TTL_MS });
-      return send(res, 200, { token, user: publicUser(found), mustChangePassword: !!found.mustChangePassword });
+      const account = db.users.find(u =>
+        String(u.nickname || "").trim().toLocaleLowerCase() === nickname.toLocaleLowerCase()
+      );
+      // Одинаковый ответ для неизвестного ника и неверного пароля.
+      if (!account || !account.passwordHash || !account.salt) {
+        return send(res, 401, { error: "Неверный никнейм или пароль." });
+      }
+      if (account.lockUntil && Date.parse(account.lockUntil) > Date.now()) {
+        return send(res, 429, { error: "Слишком много неудачных попыток. Попробуй позже." });
+      }
+      let passwordMatches = false;
+      try { passwordMatches = verifyPassword(password, account); } catch { passwordMatches = false; }
+      if (!passwordMatches) {
+        account.failedSeries = Number(account.failedSeries || 0) + 1;
+        if (account.failedSeries >= 5) {
+          account.lockUntil = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+          account.failedSeries = 0;
+        }
+        audit(null, "password_login_failed", account.id);
+        save();
+        return send(res, 401, { error: "Неверный никнейм или пароль." });
+      }
+      account.failedSeries = 0;
+      account.lockUntil = null;
+      account.lastLoginAt = new Date().toISOString();
+      audit(account, "password_login", account.id);
+      save();
+      const token = sign({ sub: account.id, auth: "password", exp: Date.now() + SESSION_TTL_MS });
+      return send(res, 200, { ok: true, token, user: publicUser(account) });
     }
     if (req.method === "GET" && route === "/api/me") {
       if (!user) return send(res, 401, { error: "Требуется вход." });
@@ -498,23 +544,19 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { entries: db.audit.filter(a => a.action === "failed_login").slice(0, 500) });
     }
     if (req.method === "GET" && route === "/api/developer/accounts") {
-      if (!requireRole(user, ["developer"])) return send(res, 403, { error: "Доступ только разработчику." });
-      const accounts = db.users.map(u => ({
-        id: u.id, nickname: u.nickname || null, login: u.login, avatarUrl: u.avatarUrl || null,
-        role: u.role, vipActive: activeVip(u), vipUntil: u.vipUntil || null, createdAt: u.createdAt || null
-      })).sort((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0));
-      return send(res, 200, { accounts });
+      return send(res, 403, { error: "Список аккаунтов доступен только создателю." });
     }
     if (req.method === "POST" && route.startsWith("/api/developer/accounts/") && route.endsWith("/delete")) {
-      if (!requireRole(user, ["developer"])) return send(res, 403, { error: "Доступ только разработчику." });
+      return send(res, 403, { error: "Удалять аккаунты может только создатель." });
+    }
+    if (req.method === "POST" && route.startsWith("/api/creator/accounts/") && route.endsWith("/delete")) {
+      if (!requireRole(user, ["creator"])) return send(res, 403, { error: "Удалять аккаунты может только создатель." });
       const targetId = route.split("/")[4];
-      if (!targetId || targetId === user.id) return send(res, 400, { error: "Нельзя удалить аккаунт, под которым выполнен вход." });
+      if (!targetId || targetId === user.id) return send(res, 400, { error: "Нельзя удалить собственный аккаунт создателя." });
       const index = db.users.findIndex(u => u.id === targetId);
       if (index < 0) return send(res, 404, { error: "Аккаунт не найден." });
       const target = db.users[index];
-      if (target.role === "developer" && db.users.filter(u => u.role === "developer").length <= 1) {
-        return send(res, 409, { error: "Нельзя удалить последнего разработчика." });
-      }
+      if (target.role === "creator") return send(res, 403, { error: "Единственный аккаунт создателя защищён от удаления." });
       db.users.splice(index, 1);
       db.recovery = db.recovery.filter(item => item.userId !== targetId);
       db.promos.forEach(promo => { if (Array.isArray(promo.activations)) promo.activations = promo.activations.filter(item => item.userId !== targetId); });

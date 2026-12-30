@@ -1,0 +1,224 @@
+name: Build GTIphoneXTools IPA (unsigned; permanent release)
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: false
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'chat-tracker.js'
+      - 'chat-tracker.json'
+      - 'ios-tracker/**'
+      - 'package.json'
+      - 'capacitor.config.json'
+      - 'assets/**'
+      - '.github/workflows/build-ipa.yml'
+      - 'ios-keyboard/**'
+      - 'ios-native/**'
+      - 'ios-broadcast/**'
+      - 'scripts/**'
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'chat-tracker.js'
+      - 'chat-tracker.json'
+      - 'ios-tracker/**'
+      - 'package.json'
+      - 'capacitor.config.json'
+      - 'assets/**'
+      - '.github/workflows/build-ipa.yml'
+      - 'ios-keyboard/**'
+      - 'ios-native/**'
+      - 'ios-broadcast/**'
+      - 'scripts/**'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Validate inline app JavaScript
+        run: node scripts/check-inline-js.js
+
+      - name: Validate local iOS build script
+        run: node --check scripts/build-ios.js
+
+      - name: Validate tracker JavaScript
+        run: node --check chat-tracker.js
+
+      - name: Test Chat Tracker core
+        run: npm run test:tracker-core
+
+      - name: Check Chat Tracker runtime syntax
+        run: node --check ios-tracker/ChatTrackerRuntime.js
+
+      - name: Validate iOS project script
+        run: ruby -c scripts/add_keyboard_extension.rb
+
+      - name: Test update system
+        run: node scripts/test-updates.js
+
+      - name: Stamp app version and build number
+        run: node scripts/release-update.js stamp "${GITHUB_RUN_NUMBER}"
+
+      - name: Prepare web app
+        run: |
+          mkdir -p www
+          cp index.html www/index.html
+          cp chat-tracker.js www/chat-tracker.js
+          cp chat-tracker.json www/chat-tracker.json
+          mkdir -p www/ios-tracker
+          cp ios-tracker/ChatTrackerCore.js ios-tracker/ChatTrackerRuntime.js www/ios-tracker/
+          mkdir -p www/assets
+          cp assets/GTIphoneXTools-AppIcon.jpg www/assets/GTIphoneXTools-AppIcon.jpg
+          mkdir -p www/ios-keyboard
+          cp ios-keyboard/GrandMap.jpg www/ios-keyboard/GrandMap.jpg
+          test -s www/ios-keyboard/GrandMap.jpg
+
+      - name: Create iOS project
+        run: |
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Install app icon
+        run: |
+          node scripts/install-ios-app-icon.js
+          node -e 'const fs=require("node:fs");const p="ios/App/App/Assets.xcassets/AppIcon.appiconset/Contents.json";const j=JSON.parse(fs.readFileSync(p,"utf8"));if(j.images.length!==18)throw new Error("Expected 18 AppIcon renditions, found "+j.images.length);for(const image of j.images){if(!fs.existsSync("ios/App/App/Assets.xcassets/AppIcon.appiconset/"+image.filename))throw new Error("Missing app icon file: "+image.filename)}console.log("Verified "+j.images.length+" generated app icon renditions");'
+          grep -q 'ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon' ios/App/App.xcodeproj/project.pbxproj
+
+      - name: Install iOS CocoaPods
+        run: |
+          pod --version
+          pod install --project-directory=ios/App
+
+      - name: Add system keyboard and ReplayKit extension
+        run: ruby scripts/add_keyboard_extension.rb
+
+      - name: Build unsigned iOS app
+        run: |
+          xcodebuild \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Verify embedded extensions
+        run: |
+          APP="build/DerivedData/Build/Products/Release-iphoneos/App.app"
+          KEYBOARD="$APP/PlugIns/GTKeyboard.appex"
+          BROADCAST="$APP/PlugIns/GTScreenBroadcast.appex"
+          test -d "$KEYBOARD"
+          test -d "$BROADCAST"
+          cp ios-keyboard/GrandMap.jpg "$KEYBOARD/GrandMap.jpg"
+          test -s "$KEYBOARD/GrandMap.jpg"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$KEYBOARD/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$KEYBOARD/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$BROADCAST/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$BROADCAST/Info.plist"
+          grep -q 'GTBridgeViewController' ios/App/App/Base.lproj/Main.storyboard || grep -R -q 'GTBridgeViewController' ios/App/App
+
+      - name: Embed discoverable App Group entitlements
+        run: |
+          APP="build/DerivedData/Build/Products/Release-iphoneos/App.app"
+          KEYBOARD="$APP/PlugIns/GTKeyboard.appex"
+          BROADCAST="$APP/PlugIns/GTScreenBroadcast.appex"
+          ENTITLEMENTS="ios-native/App.entitlements"
+          test -s "$ENTITLEMENTS"
+          codesign --force --deep --sign - "$APP"
+          codesign --force --sign - --entitlements "$ENTITLEMENTS" "$KEYBOARD"
+          codesign --force --sign - --entitlements "$ENTITLEMENTS" "$BROADCAST"
+          codesign --force --sign - --entitlements "$ENTITLEMENTS" "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign --verify --strict --verbose=2 "$KEYBOARD"
+          codesign --verify --strict --verbose=2 "$BROADCAST"
+          codesign -d --entitlements :- "$APP" > /tmp/app-entitlements.plist 2>&1
+          codesign -d --entitlements :- "$KEYBOARD" > /tmp/keyboard-entitlements.plist 2>&1
+          codesign -d --entitlements :- "$BROADCAST" > /tmp/broadcast-entitlements.plist 2>&1
+          grep -Fq 'group.com.gtiphonextools.shared' /tmp/app-entitlements.plist
+          grep -Fq 'group.com.gtiphonextools.shared' /tmp/keyboard-entitlements.plist
+          grep -Fq 'group.com.gtiphonextools.shared' /tmp/broadcast-entitlements.plist
+
+      - name: Package IPA
+        run: |
+          mkdir -p build/Payload
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/App.app build/Payload/
+          cd build
+          /usr/bin/zip -qr GTIphoneXTools.ipa Payload
+          /usr/bin/unzip -t GTIphoneXTools.ipa
+          test -n "$(/usr/bin/unzip -Z1 GTIphoneXTools.ipa | grep '^Payload/App.app/Info.plist$')"
+          test -n "$(/usr/bin/unzip -Z1 GTIphoneXTools.ipa | grep '^Payload/App.app/PlugIns/GTKeyboard.appex/Info.plist$')"
+          test -n "$(/usr/bin/unzip -Z1 GTIphoneXTools.ipa | grep '^Payload/App.app/PlugIns/GTScreenBroadcast.appex/Info.plist$')"
+
+      - name: Upload IPA for device testing
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: GTIphoneXTools-unsigned-IPA
+          path: build/GTIphoneXTools.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish permanent IPA download
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="build-${GITHUB_RUN_NUMBER}"
+          PREV="$(gh release list --limit 1 --json tagName --jq '.[0].tagName' || true)"
+          if [ -n "$PREV" ] && git rev-parse -q --verify "refs/tags/$PREV" >/dev/null; then
+            RANGE="$PREV..HEAD"
+          else
+            RANGE="-20"
+          fi
+          NOTES="$(git log $RANGE --no-merges --pretty='• %s' -- . ':!update-manifest.json' | head -30)"
+          [ -n "$NOTES" ] || NOTES="• Сборка приложения"
+          node scripts/release-update.js manifest build/GTIphoneXTools.ipa "${GITHUB_RUN_NUMBER}" "$NOTES"
+          gh release create "$TAG" build/GTIphoneXTools.ipa update-manifest.json \
+            --target "$GITHUB_SHA" \
+            --title "GTiPhoneXTools build #${GITHUB_RUN_NUMBER}" \
+            --notes "$NOTES" \
+            --latest
+
+      - name: Commit update-manifest.json
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git checkout -- index.html
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp update-manifest.json /tmp/update-manifest.json
+          git checkout -- . 2>/dev/null || true
+          for i in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            cp /tmp/update-manifest.json update-manifest.json
+            git add update-manifest.json
+            git diff --cached --quiet && exit 0
+            git commit -m "chore: update-manifest.json for build ${GITHUB_RUN_NUMBER}"
+            git push origin HEAD:main && exit 0
+            sleep 5
+          done
+          exit 1

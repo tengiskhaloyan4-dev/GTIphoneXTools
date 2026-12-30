@@ -5,13 +5,19 @@
   "description": "GTIphonexTools iOS wrapper",
   "scripts": {
     "build:ios": "node scripts/build-ios.js",
-    "test:tracker-core": "node ios-tracker/test-ChatTrackerCore.js"
+    "test:tracker-core": "node ios-tracker/test-ChatTrackerCore.js",
+    "test:teleport-map": "node ios-keyboard/test-teleport-coordinates.js",
+    "test:ios-app-icon": "node scripts/test-ios-app-icon.js",
+    "build:google-auth": "node scripts/build-google-auth.js",
+    "test:google-auth": "node scripts/test-google-auth-config.js"
   },
   "dependencies": {
-    "@capacitor/core": "^7.4.3"
+    "@capacitor/core": "^7.4.3",
+    "@capgo/capacitor-social-login": "^7.0.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3",
-    "@capacitor/ios": "^7.4.3"
+    "@capacitor/ios": "^7.4.3",
+    "esbuild": "^0.25.0"
   }
 }

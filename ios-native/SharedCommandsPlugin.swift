@@ -32,6 +32,15 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         defaults.synchronize()
     }
 
+    private func clearTrackerReportPayload(_ defaults: UserDefaults) {
+        defaults.set("", forKey: "trackerReport")
+        defaults.set("", forKey: "lastTrackerReport")
+        defaults.set("", forKey: "gtiTrackerActiveReport")
+        defaults.set([], forKey: "gtiTrackerNativeQueue")
+        defaults.set(0.0, forKey: "gtiBroadcastLastFrameAt")
+        defaults.set(Date().timeIntervalSince1970, forKey: "gtiTrackerActiveReportUpdatedAt")
+    }
+
     public let identifier = "SharedCommandsPlugin"
     public let jsName = "SharedCommands"
 
@@ -48,6 +57,8 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
     }
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getKeyboardSetupStatus", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openAppSettings", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveKeyboardSettings", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveTrackerReport", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveTrackerQueue", returnType: CAPPluginReturnPromise),
@@ -70,6 +81,31 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "downloadUpdate", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "shareUpdate", returnType: CAPPluginReturnPromise)
     ]
+
+    @objc func getKeyboardSetupStatus(_ call: CAPPluginCall) {
+        guard let defaults = sharedDefaults() else {
+            call.resolve(["keyboardSeen": false, "hasFullAccess": false, "lastSeenAt": 0.0])
+            return
+        }
+        call.resolve([
+            "keyboardSeen": defaults.bool(forKey: "gtiKeyboardWasLaunched"),
+            "hasFullAccess": defaults.bool(forKey: "gtiKeyboardHasFullAccess"),
+            "lastSeenAt": defaults.double(forKey: "gtiKeyboardLastSeenAt")
+        ])
+    }
+
+    @objc func openAppSettings(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let url = URL(string: UIApplication.openSettingsURLString) else {
+                call.reject("Не удалось сформировать ссылку на настройки iPhone")
+                return
+            }
+            UIApplication.shared.open(url, options: [:]) { opened in
+                if opened { call.resolve(["opened": true]) }
+                else { call.reject("iOS не смог открыть настройки приложения") }
+            }
+        }
+    }
 
     @objc func saveTrackerReport(_ call: CAPPluginCall) {
         let json = call.getString("json") ?? "{}"
@@ -113,10 +149,10 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("App Group is unavailable")
             return
         }
-        defaults.set([], forKey: "gtiTrackerNativeQueue")
-        defaults.set("", forKey: "gtiTrackerActiveReport")
-        defaults.set("", forKey: "trackerReport")
-        defaults.set(Date().timeIntervalSince1970, forKey: "gtiTrackerActiveReportUpdatedAt")
+        clearTrackerReportPayload(defaults)
+        if !defaults.bool(forKey: "gtiTrackerEnabled") {
+            defaults.set(0.0, forKey: "trackerStartedAt")
+        }
         bumpTrackerSyncVersion(defaults)
         call.resolve(["cleared": true])
     }
@@ -128,11 +164,15 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         let now = Date().timeIntervalSince1970
+        var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
         var handled = defaults.array(forKey: "gtiTrackerHandledFingerprints") as? [[String: Any]] ?? []
-        handled = handled.filter { now - ($0["timestamp"] as? Double ?? 0) < 7 * 24 * 60 * 60 }
+        handled = handled.filter { now - ($0["timestamp"] as? Double ?? 0) < 30 * 24 * 60 * 60 }
         let wasAlreadyHandled = handled.contains(where: { ($0["hash"] as? String) == fingerprint })
         if !wasAlreadyHandled {
-            handled.append(["hash": fingerprint, "timestamp": now])
+            let entry: [String: Any] = ["hash": fingerprint, "timestamp": now]
+            // Store only the exact report fingerprint. Player identity is not a
+            // permanent handled key: the same player may submit a new report later.
+            handled.append(entry)
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: "en_US_POSIX")
             formatter.timeZone = TimeZone.current
@@ -145,7 +185,6 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             defaults.set(defaults.integer(forKey: "gtiTrackerAnsweredCount") + 1, forKey: "gtiTrackerAnsweredCount")
         }
         defaults.set(Array(handled.suffix(300)), forKey: "gtiTrackerHandledFingerprints")
-        var queue = defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
         for index in queue.indices {
             let item = queue[index]
             let hash = trackerReportHash(
@@ -159,7 +198,12 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             }
         }
         defaults.set(queue, forKey: "gtiTrackerNativeQueue")
-        let pending = queue.filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }.sorted { ($0["createdAt"] as? Double ?? 0) < ($1["createdAt"] as? Double ?? 0) }
+        let pending = queue.filter { ($0["status"] as? String ?? "unanswered") == "unanswered" }.sorted {
+            let leftSkipped = ($0["skippedAt"] as? Double) ?? 0
+            let rightSkipped = ($1["skippedAt"] as? Double) ?? 0
+            if (leftSkipped > 0) != (rightSkipped > 0) { return leftSkipped == 0 }
+            return ($0["createdAt"] as? Double ?? 0) < ($1["createdAt"] as? Double ?? 0)
+        }
         if let next = pending.first, let data = try? JSONSerialization.data(withJSONObject: next), let json = String(data: data, encoding: .utf8) {
             defaults.set(json, forKey: "gtiTrackerActiveReport")
             defaults.set(json, forKey: "trackerReport")
@@ -173,9 +217,18 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
 
+    private func trackerReportIdentity(id: String, nickname: String) -> String {
+        func normalize(_ value: String) -> String {
+            let compatible = value.precomposedStringWithCompatibilityMapping.lowercased(with: Locale(identifier: "ru_RU")).replacingOccurrences(of: "ё", with: "е")
+            let cleaned = compatible.replacingOccurrences(of: "[^\\p{L}\\p{N}_]+", with: " ", options: .regularExpression)
+            return cleaned.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        }
+        return "\(id.trimmingCharacters(in: .whitespacesAndNewlines))|\(normalize(nickname))"
+    }
+
     private func trackerReportHash(id: String, nickname: String, text: String) -> String {
         func normalize(_ value: String) -> String {
-            let compatible = value.precomposedStringWithCompatibilityMapping.lowercased().replacingOccurrences(of: "ё", with: "е")
+            let compatible = value.precomposedStringWithCompatibilityMapping.lowercased(with: Locale(identifier: "ru_RU")).replacingOccurrences(of: "ё", with: "е")
             let cleaned = compatible.replacingOccurrences(of: "[^\\p{L}\\p{N}_]+", with: " ", options: .regularExpression)
             return cleaned.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         }
@@ -240,13 +293,30 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
         let events = defaults.array(forKey: "gtiBroadcastOCRHistory") as? [[String: Any]] ?? []
         let storedStatus = defaults.string(forKey: "gtiBroadcastStatus") ?? "waiting"
         let lastVideoFrameAt = defaults.double(forKey: "gtiBroadcastLastVideoFrameAt")
-        let frameIsFresh = lastVideoFrameAt > 0 && Date().timeIntervalSince1970 - lastVideoFrameAt < 8
-        let effectiveStatus = storedStatus == "broadcasting" && !frameIsFresh ? "stale" : storedStatus
+        let lastFrameAt = defaults.double(forKey: "gtiBroadcastLastFrameAt")
+        let now = Date().timeIntervalSince1970
+        let recordingRequestedAt = defaults.double(forKey: "gtiRecordingStartRequestedAt")
+        if defaults.bool(forKey: "gtiVideoRecordingEnabled"),
+           recordingRequestedAt > 0,
+           now - recordingRequestedAt >= 45 {
+            let message = "Трансляция не запущена. Запусти GT Screen Tracker и подтверди системный запрос iOS; REC остановлен."
+            defaults.set(false, forKey: "gtiVideoRecordingEnabled")
+            defaults.set(0.0, forKey: "gtiRecordingStartRequestedAt")
+            defaults.set("failed", forKey: "gtiRecordingStatus")
+            defaults.set(message, forKey: "gtiRecordingLastError")
+            defaults.synchronize()
+        }
+        let videoHeartbeatFresh = lastVideoFrameAt > 0 && now - lastVideoFrameAt < 8
+        let trackerHeartbeatFresh = lastFrameAt > 0 && now - lastFrameAt < 8
+        let trackerHeartbeatRequired = defaults.bool(forKey: "gtiTrackerEnabled")
+        let liveHeartbeatFresh = trackerHeartbeatRequired ? trackerHeartbeatFresh : (defaults.bool(forKey: "gtiVideoRecordingEnabled") && videoHeartbeatFresh)
+        let effectiveStatus = storedStatus == "broadcasting" && !liveHeartbeatFresh ? "stale" : storedStatus
         call.resolve([
             "available": true,
             "status": effectiveStatus,
             "frameCount": defaults.integer(forKey: "gtiBroadcastFrameCount"),
-            "lastFrameAt": defaults.double(forKey: "gtiBroadcastLastFrameAt"),
+            "lastFrameAt": lastFrameAt,
+            "trackerHeartbeatFresh": trackerHeartbeatFresh,
             "lastVideoFrameAt": lastVideoFrameAt,
             "latestOCRText": defaults.string(forKey: "gtiBroadcastLatestOCRText") ?? "",
             "latestOCRConfidence": defaults.double(forKey: "gtiBroadcastLatestOCRConfidence"),
@@ -258,7 +328,8 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             "recordings": defaults.array(forKey: "gtiScreenRecordings") as? [[String: Any]] ?? [],
             "startRequested": defaults.bool(forKey: "gtiBroadcastStartRequested"),
             "events": events,
-            "queue": defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? []
+            "queue": defaults.array(forKey: "gtiTrackerNativeQueue") as? [[String: Any]] ?? [],
+            "colorDiagnostics": defaults.array(forKey: "gtiTrackerColorDiagnostics") as? [String] ?? []
         ])
     }
 
@@ -391,9 +462,24 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         let enabled = call.getBool("enabled") ?? false
+        let wasEnabled = defaults.bool(forKey: "gtiTrackerEnabled")
+        // Repeated requests for the current state must be idempotent. Previously
+        // every "enabled: true" call reset the idle timer and erased the live queue.
+        if wasEnabled == enabled {
+            call.resolve(["saved": true, "enabled": enabled, "trackerStartedAt": defaults.double(forKey: "trackerStartedAt"), "unchanged": true])
+            return
+        }
+        // Quiesce OCR before changing state, but preserve unanswered reports
+        // and the active report payload across pause, stop, and relaunch.
+        defaults.set(false, forKey: "gtiTrackerEnabled")
+        defaults.set(enabled ? Date().timeIntervalSince1970 : 0.0, forKey: "trackerStartedAt")
+        if enabled {
+            defaults.set(0.0, forKey: "gtiTrackerLastReportAt")
+        }
         defaults.set(enabled, forKey: "gtiTrackerEnabled")
-        defaults.synchronize()
-        call.resolve(["saved": true, "enabled": enabled])
+        // Handled fingerprints and daily answer statistics are deliberately preserved.
+        bumpTrackerSyncVersion(defaults)
+        call.resolve(["saved": true, "enabled": enabled, "trackerStartedAt": defaults.double(forKey: "trackerStartedAt")])
     }
 
     @objc func setVideoRecordingEnabled(_ call: CAPPluginCall) {
@@ -476,7 +562,7 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func saveKeyboardSettings(_ call: CAPPluginCall) {
-        let height = min(max(call.getInt("height") ?? 225, 210), 225)
+        let height = min(max(call.getInt("height") ?? 225, 150), 300)
         guard let defaults = sharedDefaults() else {
             call.reject("App Group is unavailable")
             return
@@ -509,6 +595,9 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
                 "keyboardContainerAvailable": false,
                 "keyboardLastReadStatus": "",
                 "keyboardCommandsCount": 0,
+                "keyboardBuildLastStage": "",
+                "keyboardBuildDiagnosticAt": 0,
+                "keyboardBuildDiagnosticTrail": [],
                 "adminLevel": 0,
                 "commandsCount": 0
             ])
@@ -533,6 +622,9 @@ public class SharedCommandsPlugin: CAPPlugin, CAPBridgedPlugin {
             "keyboardContainerAvailable": defaults.bool(forKey: "keyboardContainerAvailable"),
             "keyboardLastReadStatus": defaults.string(forKey: "keyboardLastReadStatus") ?? "",
             "keyboardCommandsCount": defaults.integer(forKey: "keyboardCommandsCount"),
+            "keyboardBuildLastStage": defaults.string(forKey: "keyboardBuildLastStage") ?? "",
+            "keyboardBuildDiagnosticAt": defaults.double(forKey: "keyboardBuildDiagnosticAt"),
+            "keyboardBuildDiagnosticTrail": defaults.array(forKey: "keyboardBuildDiagnosticTrail") as? [String] ?? [],
             "adminLevel": defaults.integer(forKey: "adminLevel"),
             "commandsCount": count
         ])

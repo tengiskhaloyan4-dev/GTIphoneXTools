@@ -741,6 +741,11 @@ client.on("interactionCreate", async interaction => {
 });
 
 client.on("messageCreate", async message => {
+  if (!message.author?.bot && !message.guild) {
+    try { if (await applications.handleMessage(message, client, config, () => writeJson(CONFIG_FILE, config))) return; }
+    catch (error) { console.error("Application banner upload failed:", error); await message.reply("❌ Не удалось обработать изображение. Попробуйте ещё раз или повторите настройку форума.").catch(() => {}); }
+    return;
+  }
   if (!message.author?.bot || message.webhookId || !message.channel?.isTextBased?.()) return;
   if (message.components?.some(row => row.components?.some(component => component.customId?.startsWith("bot-delete:")))) return;
   if (message.components?.length >= 5) return;

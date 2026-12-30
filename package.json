@@ -5,7 +5,9 @@
   "description": "GTIphonexTools iOS wrapper",
   "scripts": {
     "build:ios": "node scripts/build-ios.js",
-    "test:tracker-core": "node ios-tracker/test-ChatTrackerCore.js"
+    "test:tracker-core": "node ios-tracker/test-ChatTrackerCore.js",
+    "test:teleport-map": "node ios-keyboard/test-teleport-coordinates.js",
+    "test:ios-app-icon": "node scripts/test-ios-app-icon.js"
   },
   "dependencies": {
     "@capacitor/core": "^7.4.3"

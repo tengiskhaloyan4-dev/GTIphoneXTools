@@ -443,7 +443,9 @@ client.once("ready", () => {
   console.log(`Logged in as ${client.user.tag}`);
   refreshPendingBotRequests();
   checkGitHubReleases();
+  applications.notifyExpired(client, config).catch(error => console.error("Blacklist expiry check failed:", error));
   setInterval(checkGitHubReleases, RELEASE_POLL_MS);
+  setInterval(() => applications.notifyExpired(client, config).catch(error => console.error("Blacklist expiry check failed:", error)), 60_000);
 });
 
 rolePanel.start(client);

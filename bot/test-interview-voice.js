@@ -1,0 +1,16 @@
+"use strict";
+const assert = require("node:assert/strict");
+const { wavFromPcm, pcm24MonoTo48Stereo } = require("./interview-voice");
+const input = Buffer.alloc(4);
+input.writeInt16LE(1200, 0); input.writeInt16LE(-2400, 2);
+const output = pcm24MonoTo48Stereo(input);
+assert.equal(output.length, 16);
+assert.deepEqual([0, 2, 4, 6, 8, 10, 12, 14].map(i => output.readInt16LE(i)), [1200, 1200, 1200, 1200, -2400, -2400, -2400, -2400]);
+const wav = wavFromPcm(input, 48000, 2);
+assert.equal(wav.subarray(0, 4).toString(), "RIFF");
+assert.equal(wav.subarray(8, 12).toString(), "WAVE");
+assert.equal(wav.readUInt32LE(24), 48000);
+assert.equal(wav.readUInt16LE(22), 2);
+assert.equal(wav.readUInt32LE(40), input.length);
+assert.throws(() => pcm24MonoTo48Stereo(Buffer.from([1])), /invalid PCM16/);
+console.log("Auto Interview audio-format tests passed.");

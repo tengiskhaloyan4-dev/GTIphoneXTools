@@ -6,13 +6,19 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "test": "node --check index.js && node --check role-panel.js && node test-updates.js"
+    "test": "node --check index.js && node --check applications.js && node --check recruitment.js && node --check role-panel.js && node --check auto-interview.js && node --check interview-voice.js && node --check interview-state.js && node test-commands.js && node test-updates.js && node test-recruitment.js && node test-interview-questions.js && node test-interview-state.js && node test-interview-voice.js",
+    "test:recruitment": "node test-recruitment.js",
+    "test:interview": "node test-interview-questions.js && node test-interview-state.js && node test-interview-voice.js"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
     "discord.js": "^14.19.3",
-    "dotenv": "^16.4.7"
+    "dotenv": "^16.4.7",
+    "@discordjs/voice": "^0.18.0",
+    "prism-media": "^1.3.5",
+    "opusscript": "^0.0.8",
+    "ws": "^8.18.3"
   }
 }

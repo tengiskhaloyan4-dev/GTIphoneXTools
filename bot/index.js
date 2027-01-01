@@ -31,6 +31,9 @@ const CONFIG_FILE = path.join(DATA_DIR, "config.json");
 const PENDING_FILE = path.join(DATA_DIR, "pending.json");
 const updates = require("./updates");
 const rolePanel = require("./role-panel");
+const applications = require("./applications");
+const recruitment = require("./recruitment");
+const interview = require("./auto-interview");
 // A stale GITHUB_REPOSITORY (e.g. the old bkiki7784-ux/Tools) is remapped to the target repo.
 const GITHUB_REPO = updates.resolveRepo(process.env.GITHUB_REPOSITORY || process.env.GITHUB_REPO);
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || "";
@@ -39,6 +42,7 @@ const RELEASE_POLL_MS = 90_000;
 const RUN_POLL_MS = Number(process.env.RUN_POLL_MS || 15_000);
 const RUN_MAX_MS = 75 * 60_000;
 const publishing = new Set();
+const pendingNews = new Map();
 let updateInProgress = false;
 
 if (!TOKEN || !CLIENT_ID) {
@@ -66,19 +70,30 @@ let config = readJson(CONFIG_FILE, { guildId: null, channelId: null, reviewerRol
 let pending = readJson(PENDING_FILE, {});
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.DirectMessages],
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.DirectMessages, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildVoiceStates],
   partials: [Partials.Channel]
 });
 
 const commands = [
-  new SlashCommandBuilder().setName("menu").setDescription("Открыть меню управления обновлениями бота").toJSON(),
-  ...rolePanel.commands
+  new SlashCommandBuilder().setName("help").setDescription("Show all bot commands and how to use them").toJSON(),
+  new SlashCommandBuilder().setName("menu").setDescription("Open the bot management menu").toJSON(),
+  new SlashCommandBuilder().setName("update").setDescription("Build and track the latest app release").addBooleanOption(option => option.setName("force").setDescription("Build even if no app changes were detected").setRequired(false)).toJSON(),
+  new SlashCommandBuilder().setName("test-announcement").setDescription("Preview an update announcement").addIntegerOption(option => option.setName("variant").setDescription("Announcement style, from 1 to 6").setMinValue(1).setMaxValue(6).setRequired(true)).toJSON(),
+  new SlashCommandBuilder().setName("news").setDescription("Создать официальную новость XenoCore | HQ").addStringOption(option => option.setName("title").setDescription("Заголовок новости").setMaxLength(100).setRequired(true)).addStringOption(option => option.setName("text").setDescription("Что обновлено и что важно знать пользователям").setMaxLength(3500).setRequired(true)).addChannelOption(option => option.setName("channel").setDescription("Канал публикации (необязательно)").addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement).setRequired(false)).toJSON(),
+  ...rolePanel.commands,
+  ...applications.commands
 ];
 
 async function registerCommands() {
   const rest = new REST({ version: "10" }).setToken(TOKEN);
+  const names = commands.map(command => command.name);
+  if (new Set(names).size !== names.length) throw new Error("Duplicate Discord slash command names: " + names.join(", "));
   await rest.put(Routes.applicationCommands(CLIENT_ID), { body: commands });
-  console.log("Slash commands registered: " + commands.map(c => "/" + c.name).join(", "));
+  const guildIds = [...client.guilds.cache.keys()];
+  for (const guildId of guildIds) {
+    await rest.put(Routes.applicationGuildCommands(CLIENT_ID, guildId), { body: commands });
+  }
+  console.log("Registered " + commands.length + " slash commands globally and in " + guildIds.length + " guild(s): " + names.map(name => "/" + name).join(", "));
 }
 
 function isOwner(userId) {
@@ -108,7 +123,8 @@ function menuPayload() {
 
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("menu:settings").setLabel("Настройка").setStyle(ButtonStyle.Secondary).setEmoji("⚙️"),
-    new ButtonBuilder().setCustomId("menu:bot-requests").setLabel("Заявки на обновления от бота").setStyle(ButtonStyle.Primary).setEmoji("🤖")
+    new ButtonBuilder().setCustomId("menu:bot-requests").setLabel("Заявки на обновления от бота").setStyle(ButtonStyle.Primary).setEmoji("🤖"),
+    new ButtonBuilder().setCustomId("menu:interview").setLabel("Auto Interview").setStyle(ButtonStyle.Success).setEmoji("🎙️")
   );
   return { embeds: [embed], components: [row], ephemeral: true };
 }
@@ -439,6 +455,11 @@ async function refreshPendingBotRequests() {
 
 client.once("ready", () => {
   console.log(`Logged in as ${client.user.tag}`);
+  registerCommands().catch(error => console.error("Slash command registration failed:", error));
+  applications.notifyExpired(client, config).catch(error => console.error("Blacklist expiry check failed:", error));
+  recruitment.start(client, config);
+  interview.start(client, { isReviewer, reviewerRoleIds: config.reviewerRoleIds || [] });
+  setInterval(() => applications.notifyExpired(client, config).catch(error => console.error("Blacklist expiry check failed:", error)), 60_000);
   refreshPendingBotRequests();
   checkGitHubReleases();
   setInterval(checkGitHubReleases, RELEASE_POLL_MS);
@@ -448,8 +469,26 @@ rolePanel.start(client);
 
 client.on("interactionCreate", async interaction => {
   try {
+    // All slash commands are reserved for the bot creator. Public panel buttons
+    // and select menus remain available according to their own permission checks.
+    if (interaction.isChatInputCommand() && !isOwner(interaction.user.id)) {
+      await interaction.reply({ content: "⛔ Команды бота доступны только Создателю.", ephemeral: true });
+      return;
+    }
+    if (await applications.handle(interaction, client, config, () => writeJson(CONFIG_FILE, config))) return;
+    if (await interview.handle(interaction)) return;
+    if (await applications.handleBlacklist(interaction, client, config, () => writeJson(CONFIG_FILE, config))) return;
+    if (interaction.isButton() && interaction.customId?.startsWith("dm:delete:")) {
+      const ownerId = interaction.customId.split(":")[2];
+      if (interaction.user.id !== ownerId || interaction.message.author.id !== client.user.id) {
+        await interaction.reply({ content: "Эту кнопку может использовать только получатель сообщения.", ephemeral: true });
+        return;
+      }
+      await interaction.message.delete().catch(() => {});
+      return;
+    }
     if (await rolePanel.handle(interaction, client)) return;
-    if (interaction.isChatInputCommand() && interaction.commandName === "test_announcement") {
+    if (interaction.isChatInputCommand() && interaction.commandName === "test-announcement") {
       if (!isOwner(interaction.user.id)) {
         await interaction.reply({ content: "Тестировать объявления может только владелец бота.", ephemeral: true });
         return;
@@ -472,6 +511,78 @@ client.on("interactionCreate", async interaction => {
       return;
     }
 
+    if (interaction.isChatInputCommand() && interaction.commandName === "help") {
+      const help = new EmbedBuilder()
+        .setColor(0xD4AF37)
+        .setTitle("📖 GTIphoneXTools | Справка по командам")
+        .setDescription("Здесь собраны все slash-команды бота и краткая инструкция. Введите команду через **/** в чате Discord.")
+        .addFields(
+          { name: "👤 Общие команды", value: [
+            "`/help` — показать эту справку.",
+            "`/menu` — открыть панель управления публикациями, настройками и Auto Interview."
+          ].join("\n") },
+          { name: "📦 Обновления", value: [
+            "`/update` — запустить сборку приложения и отслеживать GitHub Actions. Только Создатель.",
+            "`/update force:true` — запустить сборку принудительно, даже если новых изменений приложения не найдено. Только Создатель.",
+            "`/test-announcement variant:<1–6>` — посмотреть тестовый вариант объявления. Выберите номер стиля от 1 до 6. Только Создатель.",
+            "`/news title:<заголовок> text:<описание> channel:<канал>` — подготовить и опубликовать официальную новость после предпросмотра. Только Создатель."
+          ].join("\n") },
+          { name: "🎭 Панель ролей", value: [
+            "`/panel` — отправить или открыть панель выбора ролей для участников сервера.",
+            "`/setuppanel` — настроить канал панели, роли и параметры заявок. Используйте интерактивные меню, которые покажет бот."
+          ].join("\n") },
+          { name: "📰 Новости", value: "`/news` — создать официальную новость о новых функциях, изменениях и правилах. Бот показывает предпросмотр и публикует только после подтверждения. Только Создатель." },
+          { name: "📝 Заявки", value: [
+            "`/assistant-application` — настроить форум заявок на должность ассистента.",
+            "`/media-application` — настроить форум заявок в Media Team.",
+            "Для настройки выберите форум и следуйте дальнейшим подсказкам бота. Только Создатель."
+          ].join("\n") },
+          { name: "🎙️ Auto Interview", value: [
+            "В /menu → Auto Interview настраиваются голосовые каналы ожидания, обзвона и результата, канал отчётов и три роли.",
+            "После включения бот проводит отдельное 15-вопросное голосовое собеседование для Assistant или Media, сохраняет ответы и отправляет руководству отчёт с оценкой ИИ.",
+            "Кандидат должен дать согласие на преобразование голоса в текст; аудиофайлы не сохраняются. Решение об одобрении, отказе или повторном собеседовании принимает руководство."
+           ].join("\n") },
+          { name: "🤖 Автоматический набор", value: [
+            "В панели `/blacklist` откройте кнопку «Автоматический набор». Создатель настраивает порог 0–100, роль для обзвона, канал журнала и период повторной подачи.",
+            "После поступления заявления бот ждёт 15 минут. Если до этого вынесено окончательное ручное решение, автоматическая проверка отменяется.",
+            "Кандидатам нужно заполнять форму самостоятельно, подробно и по существу. Полное подтверждённое копирование содержательных ответов может привести к отказу.",
+            "Подозрение на использование ИИ само по себе не является доказательством и не вызывает автоматический отказ. Одобренному кандидату выдаётся только роль для обзвона, не должность."
+          ].join("\n") },
+          { name: "🚫 Панель управления", value: [
+            "`/blacklist` — открыть панель ЧС, должностей, заявлений и автоматического набора.",
+            "Настройки ЧС и автоматического набора доступны только Создателю; рассмотрение заявлений — пользователям с правами проверяющего."
+          ].join("\n") }
+        )
+        .setFooter({ text: "Если команда не отображается, попробуйте перезапустить Discord или подождать обновления списка команд." });
+      await interaction.reply({ embeds: [help], ephemeral: true });
+      return;
+    }
+
+    if (interaction.isChatInputCommand() && interaction.commandName === "news") {
+      const title = interaction.options.getString("title", true).trim();
+      const body = interaction.options.getString("text", true).trim();
+      const selected = interaction.options.getChannel("channel");
+      const channelId = selected?.id || config.newsChannelId || config.channelId;
+      const channel = channelId ? await client.channels.fetch(channelId).catch(() => null) : null;
+      if (!channel?.isTextBased() || !channel.guild || channel.guild.id !== interaction.guildId) {
+        await interaction.reply({ content: "Не найден канал новостей. Укажите канал через параметр channel.", ephemeral: true }); return;
+      }
+      pendingNews.set(interaction.user.id, { title, body, channelId, guildId: interaction.guildId, createdAt: new Date().toISOString() });
+      const preview = new EmbedBuilder().setColor(0xD4AF37).setTitle("📣 " + title).setDescription(body).setFooter({ text: "XenoCore | HQ • Официальные новости" }).setTimestamp();
+      await interaction.reply({ content: "Предпросмотр новости. Проверьте текст перед публикацией в <#" + channelId + ">.", embeds: [preview], components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("news:publish").setLabel("Опубликовать").setStyle(ButtonStyle.Success), new ButtonBuilder().setCustomId("news:cancel").setLabel("Отменить").setStyle(ButtonStyle.Secondary))], ephemeral: true, allowedMentions: { parse: [] } }); return;
+    }
+    if (interaction.isButton() && ["news:publish", "news:cancel"].includes(interaction.customId)) {
+      if (!isOwner(interaction.user.id)) { await interaction.reply({ content: "Публиковать новости может только Создатель.", ephemeral: true }); return; }
+      const item = pendingNews.get(interaction.user.id);
+      if (!item) { await interaction.reply({ content: "Черновик новости не найден. Создайте /news заново.", ephemeral: true }); return; }
+      if (interaction.customId === "news:cancel") { pendingNews.delete(interaction.user.id); await interaction.update({ content: "Публикация отменена.", embeds: [], components: [] }); return; }
+      const target = await client.channels.fetch(item.channelId).catch(() => null);
+      if (!target?.isTextBased() || !target.guild || target.guild.id !== item.guildId) { await interaction.reply({ content: "Канал новостей недоступен. Создайте новость заново.", ephemeral: true }); return; }
+      const embed = new EmbedBuilder().setColor(0xD4AF37).setTitle("📣 " + item.title).setDescription(item.body).setFooter({ text: "XenoCore | HQ • Официальные новости" }).setTimestamp(new Date(item.createdAt));
+      await target.send({ embeds: [embed], allowedMentions: { parse: [] } }); pendingNews.delete(interaction.user.id);
+      await interaction.update({ content: "✅ Новость опубликована в <#" + item.channelId + ">.", embeds: [], components: [] }); return;
+    }
+
     if (interaction.isChatInputCommand() && interaction.commandName === "update") {
       await handleUpdateCommand(interaction);
       return;
@@ -479,6 +590,12 @@ client.on("interactionCreate", async interaction => {
 
     if (interaction.isChatInputCommand() && interaction.commandName === "menu") {
       await interaction.reply(menuPayload());
+      return;
+    }
+
+    if (interaction.isButton() && interaction.customId === "menu:interview") {
+      if (!isOwner(interaction.user.id)) { await interaction.reply({ content: "Настраивать Auto Interview может только Создатель.", ephemeral: true }); return; }
+      await interaction.reply(interview.panel());
       return;
     }
 
@@ -732,9 +849,19 @@ process.on("uncaughtException", error => {
   console.error("Uncaught exception:", error);
 });
 
+client.on("messageCreate", async message => {
+  if (!message.author?.bot && message.channel?.isDMBased()) {
+    try { await applications.handleMessage(message, client, config, () => writeJson(CONFIG_FILE, config)); }
+    catch (error) { console.error("Application banner upload failed:", error); await message.reply({content:"Could not process the image. Please try again.",components:[applications.dmDeleteRow(message.author.id)]}).catch(() => {}); }
+  }
+});
+
+client.on("threadCreate", thread => {
+  applications.applyDefaultTag(thread, config, client).catch(error => console.error("Application auto-tag failed:", error));
+});
+
 require("./account-api");
 
 (async () => {
-  await registerCommands();
   await client.login(TOKEN);
 })();

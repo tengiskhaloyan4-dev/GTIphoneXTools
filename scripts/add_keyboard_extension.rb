@@ -99,6 +99,15 @@ unless keyboard_target.resources_build_phase.files_references.include?(map_resou
   keyboard_target.resources_build_phase.add_file_reference(map_resource)
 end
 
+coordinate_resource = keyboard_group.files.find do |file|
+  File.basename(file.path.to_s) == 'teleport-coordinates.json'
+end
+coordinate_resource ||= keyboard_group.new_file('teleport-coordinates.json')
+
+unless keyboard_target.resources_build_phase.files_references.include?(coordinate_resource)
+  keyboard_target.resources_build_phase.add_file_reference(coordinate_resource)
+end
+
 
 # Add the ReplayKit Broadcast Upload Extension used by the live chat tracker.
 unless project.targets.any? { |target| target.name == 'GTScreenBroadcast' }
